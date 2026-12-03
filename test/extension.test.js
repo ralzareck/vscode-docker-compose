@@ -1,0 +1,148 @@
+const path = require('path');
+const Module = require('module');
+
+const repo = path.join(__dirname, '..');
+
+class Position {
+  constructor(line, character) { this.line = line; this.character = character; }
+}
+class Range {
+  constructor(a, b) { this.start = a; this.end = b; }
+}
+class Diagnostic {
+  constructor(range, message, severity) { this.range = range; this.message = message; this.severity = severity; }
+}
+
+const stubVscode = {
+  Position, Range, Diagnostic,
+  DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
+  languages: { createDiagnosticCollection: () => ({ set() {}, delete() {} }) },
+  workspace: {
+    onDidOpenTextDocument: () => ({ dispose() {} }),
+    onDidChangeTextDocument: () => ({ dispose() {} }),
+    onDidCloseTextDocument: () => ({ dispose() {} }),
+    textDocuments: [],
+    getConfiguration: () => ({ get: () => undefined })
+  },
+  commands: { registerCommand: () => ({ dispose() {} }) },
+  window: { showErrorMessage: async () => {}, showInformationMessage: async () => {} }
+};
+
+const origLoad = Module._load;
+Module._load = function (request) {
+  if (request === 'vscode') return stubVscode;
+  return origLoad.apply(this, arguments);
+};
+
+const ext = require(path.join(repo, 'extension.js'));
+
+const context = {
+  subscriptions: [],
+  asAbsolutePath: p => path.join(repo, p),
+  globalState: { get: () => undefined, update: async () => {} }
+};
+ext.activate(context);
+
+const validSample = `name: my-stack
+version: "3.9"
+x-common: &default
+  restart: unless-stopped
+services:
+  web:
+    image: nginx:1.27
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:80"
+    environment:
+      DEBUG: true
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 30s
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    networks:
+      - frontend
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          memory: 512M
+  db:
+    image: postgres:16
+    restart: always
+    networks:
+      frontend:
+        aliases:
+          - database
+networks:
+  frontend:
+    driver: bridge
+volumes:
+  data:
+    external: true
+`;
+
+const badType = validSample.replace('      replicas: 3', '      replicas: true');
+const badTopKey = 'servicesz:\n  web:\n    image: nginx\n';
+const badUnknownProp = 'services:\n  web:\n    image: nginx\n    imag: bad\n';
+const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
+
+function fakeDoc(text) {
+  const lines = text.split('\n');
+  const lineStarts = [];
+  let pos = 0;
+  for (const line of lines) { lineStarts.push(pos); pos += line.length + 1; }
+  return {
+    getText: () => text,
+    positionAt(offset) {
+      let lo = 0, hi = lineStarts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (lineStarts[mid] <= offset) lo = mid; else hi = mid - 1;
+      }
+      return new Position(lo, offset - lineStarts[lo]);
+    }
+  };
+}
+
+let failures = 0;
+function check(label, cond, extra) {
+  console.log((cond ? 'PASS' : 'FAIL'), label, extra || '');
+  if (!cond) failures++;
+}
+
+const okDiags = ext.analyzeText(fakeDoc(validSample));
+check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map(d => d.message)));
+
+const typeDiags = ext.analyzeText(fakeDoc(badType));
+check('bad type -> 1 diagnostic', typeDiags.length === 1, JSON.stringify(typeDiags.map(d => d.message)));
+check('bad type -> message mentions type', typeDiags.length === 1 && /integer|string/i.test(typeDiags[0].message), typeDiags.length && typeDiags[0].message);
+const typeLine = badType.split('\n').findIndex(l => l.includes('replicas: true'));
+check('bad type -> points at the replicas value line', typeDiags.length === 1 && typeDiags[0].range.start.line === typeLine,
+  `expected ${typeLine + 1}, got ${typeDiags.length && typeDiags[0].range.start.line + 1}`);
+
+const topDiags = ext.analyzeText(fakeDoc(badTopKey));
+check('unknown top-level key -> 1 diagnostic', topDiags.length >= 1, JSON.stringify(topDiags.map(d => d.message)));
+check('unknown top-level key -> line 1', topDiags.length >= 1 && topDiags[0].range.start.line === 0,
+  `got line ${topDiags.length && topDiags[0].range.start.line + 1}`);
+
+const propDiags = ext.analyzeText(fakeDoc(badUnknownProp));
+check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map(d => d.message)));
+check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].range.start.line === 3,
+  `got line ${propDiags.length && propDiags[0].range.start.line + 1}`);
+
+const yamlDiags = ext.analyzeText(fakeDoc(invalidYaml));
+check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map(d => d.message)));
+check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every(d => /Invalid YAML/.test(d.message)));
+
+if (failures > 0) {
+  console.log(`FAILURES: ${failures}`);
+  process.exit(1);
+}
+console.log('extension.test: ALL-PASS');

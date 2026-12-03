@@ -1,0 +1,137 @@
+const fs = require('fs');
+const path = require('path');
+const vscodeTextmate = require('vscode-textmate');
+const oniguruma = require('vscode-oniguruma');
+
+const repo = path.join(__dirname, '..');
+
+const sample = `# docker-compose syntax test
+name: my-stack
+version: "3.9"
+x-common: &default
+  restart: unless-stopped
+  environment:
+    - HOME=\${HOME}
+services:
+  web:
+    image: nginx:1.27
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:80"
+    environment:
+      DEBUG: true
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 30s
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+    networks:
+      - frontend
+    deploy:
+      replicas: 3
+      resources:
+        limits:
+          memory: 512M
+  db:
+    image: postgres:16
+    restart: always
+    networks:
+      frontend:
+        aliases:
+          - database
+networks:
+  frontend:
+    driver: bridge
+volumes:
+  data:
+    external: true
+`;
+
+async function tokenize(sampleText) {
+  await oniguruma.loadWASM(fs.readFileSync(require.resolve('vscode-oniguruma/release/onig.wasm')).buffer);
+  const onigLib = Promise.resolve({
+    createOnigScanner: patterns => new oniguruma.OnigScanner(patterns),
+    createOnigString: s => new oniguruma.OnigString(s)
+  });
+  const registry = new vscodeTextmate.Registry({
+    onigLib,
+    getInjections: scopeName =>
+      scopeName === 'source.docker-compose' ? ['injection.docker-compose.keywords'] : [],
+    loadGrammar: async scopeName => {
+      if (scopeName === 'source.docker-compose') {
+        return vscodeTextmate.parseRawGrammar(
+          fs.readFileSync(path.join(repo, 'syntaxes/yaml.tmLanguage'), 'utf8'),
+          'yaml.tmLanguage'
+        );
+      }
+      if (scopeName === 'injection.docker-compose.keywords') {
+        return vscodeTextmate.parseRawGrammar(
+          fs.readFileSync(path.join(repo, 'syntaxes/docker-compose.tmLanguage.json'), 'utf8'),
+          'docker-compose.tmLanguage.json'
+        );
+      }
+      return null;
+    }
+  });
+  const grammar = await registry.loadGrammar('source.docker-compose');
+  if (!grammar) throw new Error('source.docker-compose grammar failed to load');
+  let ruleStack = vscodeTextmate.INITIAL;
+  const found = {};
+  for (const line of sampleText.split(/\r?\n/)) {
+    const result = grammar.tokenizeLine(line, ruleStack);
+    ruleStack = result.ruleStack;
+    for (const token of result.tokens) {
+      const text = line.slice(token.startIndex, token.endIndex);
+      for (const scope of token.scopes) {
+        (found[scope] = found[scope] || new Set()).add(text);
+      }
+    }
+  }
+  return found;
+}
+
+let failures = 0;
+function check(label, cond, extra) {
+  console.log((cond ? 'PASS' : 'FAIL'), label, extra || '');
+  if (!cond) failures++;
+}
+
+(async () => {
+  const found = await tokenize(sample);
+
+  const checks = [
+    ['support.type.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
+    ['entity.other.attribute-name.docker-compose', ['image', 'build', 'depends_on', 'condition', 'healthcheck', 'replicas', 'context', 'external', 'driver', 'restart', 'environment', 'volumes', 'aliases', 'memory', 'limits', 'test', 'interval']],
+    ['constant.language.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
+    ['variable.other.docker-compose', ['${HOME}']]
+  ];
+  for (const [scope, needles] of checks) {
+    const got = found[scope] || new Set();
+    const missing = needles.filter(n => !got.has(n));
+    check(`injection scope ${scope}`, missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : got.size + ' distinct tokens');
+  }
+
+  const commentTokens = [...(found['comment.line.number-sign.docker-compose'] || new Set())];
+  check('base YAML: comments still highlighted', commentTokens.some(t => t.includes('syntax test')), commentTokens.join(' | '));
+  check('base YAML: double-quoted strings still highlighted',
+    (found['string.quoted.double.docker-compose'] || new Set()).has('8080:80') &&
+    (found['string.quoted.double.docker-compose'] || new Set()).has('3.9'));
+  check('base YAML: numbers still highlighted', (found['constant.numeric.integer.docker-compose'] || new Set()).has('3'));
+  check('base YAML: booleans still highlighted', (found['constant.language.boolean.docker-compose'] || new Set()).has('true'));
+  check('base YAML: mapping keys still highlighted', (found['entity.name.tag.docker-compose'] || new Set()).has('db'));
+
+  if (failures > 0) {
+    console.log(`FAILURES: ${failures}`);
+    process.exit(1);
+  }
+  console.log('grammar.test: ALL-PASS');
+})().catch(error => {
+  console.error('ERROR:', error.message);
+  process.exit(2);
+});

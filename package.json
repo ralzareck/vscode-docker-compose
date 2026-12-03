@@ -113,8 +113,15 @@
       }
     }
   },
+  "scripts": {
+    "test": "node test/extension.test.js && node test/grammar.test.js"
+  },
   "dependencies": {
     "ajv": "^8.17.1",
     "yaml": "^2.6.0"
+  },
+  "devDependencies": {
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.0"
   }
 }

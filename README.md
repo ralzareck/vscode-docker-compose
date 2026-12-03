@@ -43,6 +43,13 @@ The extension validates compose files against the official [compose-spec JSON sc
 ## Development
 
 - Open this folder in VS Code and press `F5` to launch an Extension Development Host with the grammar loaded.
+- Run the test suite with:
+  ```sh
+  npm install
+  npm test
+  ```
+  - `test/extension.test.js` runs `extension.js` against a stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
+  - `test/grammar.test.js` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
 - Open a `compose.yaml` sample and check the scopes with the built-in inspector: `Developer: Inspect Editor Tokens and Scopes`.
 - Package a `.vsix` with:
   ```sh
@@ -57,6 +64,7 @@ Before publishing, change `publisher` in `package.json` to your Marketplace publ
 
 ```
 ├── extension.js                       # schema validation (ajv 2020-12) and diagnostics
+├── test/                              # node test suite (npm test)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language
 ├── schemas/
 │   └── compose-spec.json              # bundled copy of the official Compose spec schema
