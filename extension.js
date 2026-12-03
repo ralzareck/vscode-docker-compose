@@ -7,21 +7,33 @@ const YAML = require('yaml');
 const DIAGNOSTIC_SOURCE = 'docker-compose-syntax';
 const SCHEMA_STATE_KEY = 'dockerComposeSyntax.customSchema';
 const MAX_DIAGNOSTICS = 50;
+const MAX_FILE_BYTES = 2000000;
+const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose[\w.-]*\.yaml(?:\.j2)?$/i;
 
 let validator = null;
 let diagnostics = null;
+let outputChannel = null;
+
+function log(message) {
+  if (outputChannel) {
+    outputChannel.appendLine(`[${new Date().toISOString()}] ${message}`);
+  }
+}
 
 function activate(context) {
   diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
-  context.subscriptions.push(diagnostics);
+  outputChannel = vscode.window.createOutputChannel('Docker Compose Syntax');
+  context.subscriptions.push(diagnostics, outputChannel);
 
   loadValidator(context);
+  log(`extension activated (schema: ${validator ? validator.version : 'NOT LOADED'})`);
 
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(validateDocument),
     vscode.workspace.onDidChangeTextDocument(event => validateDocument(event.document)),
     vscode.workspace.onDidCloseTextDocument(document => diagnostics.delete(document.uri)),
-    vscode.commands.registerCommand('docker-compose-syntax.updateSchema', () => updateSchema(context))
+    vscode.commands.registerCommand('docker-compose-syntax.updateSchema', () => updateSchema(context)),
+    vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true))
   );
 
   vscode.workspace.textDocuments.forEach(validateDocument);
@@ -44,6 +56,7 @@ function loadValidator(context) {
       schema = JSON.parse(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
     } catch (error) {
       console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
+      log(`ERROR: cannot load bundled schema: ${error.message}`);
       validator = null;
       return;
     }
@@ -53,6 +66,7 @@ function loadValidator(context) {
     validator = { validate: ajv.compile(schema), version: schema.$id || 'compose_spec.json' };
   } catch (error) {
     console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema:`, error.message);
+    log(`ERROR: cannot compile schema: ${error.message}`);
     validator = null;
   }
 }
@@ -112,11 +126,29 @@ function fetchJson(url, redirects = 3) {
   });
 }
 
+function isComposeDocument(document) {
+  if (document.languageId === 'docker-compose') {
+    return 'docker-compose language id';
+  }
+  const fileName = String(document.fileName || '').split(/[\\/]/).pop();
+  if (COMPOSE_FILENAME_PATTERN.test(fileName)) {
+    return `file name match (${fileName})`;
+  }
+  return null;
+}
+
 function validateDocument(document) {
-  if (document.languageId !== 'docker-compose') {
+  const reason = isComposeDocument(document);
+  if (!reason) {
     return;
   }
-  diagnostics.set(document.uri, validateText(document));
+  if (document.getText().length > MAX_FILE_BYTES) {
+    log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+    return;
+  }
+  const result = validateText(document);
+  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
+  diagnostics.set(document.uri, result);
 }
 
 function revalidateAll() {
@@ -221,3 +253,4 @@ function makeDiagnostic(document, range, message) {
 
 module.exports = { activate, deactivate };
 module.exports.analyzeText = validateText;
+module.exports.isComposeDocument = isComposeDocument;

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Schema validation now also runs when the file is associated with the plain `yaml` language (by another extension or `files.associations`) as long as its file name matches the compose file patterns, so validation is no longer lost to language-id conflicts.
+- Added an output channel (`Docker Compose Syntax: Show Output Log`) logging activation, loaded schema version and every validation pass, plus a 2 MB size guard for very large files.
+
 ### Added
 
 - GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).

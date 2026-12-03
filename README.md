@@ -60,6 +60,15 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
+## Troubleshooting
+
+If validation does not run on your compose files:
+
+1. **Check the installed version** — validation exists since `0.2.0`. Re-install the latest `.vsix`.
+2. **Check the language id** — open a compose file and look at the status bar (bottom right). This extension validates when the file uses the `Docker Compose` language *or* when its file name matches `compose*.yaml` / `docker-compose*.yaml` (including `.yaml.j2` templates). If the status bar shows plain `YAML`, another extension or a `files.associations` entry is claiming the file; validation still runs in that case as long as the file name matches the patterns above, but the Compose keyword highlighting will not.
+3. **Check the output log** — run the command `Docker Compose Syntax: Show Output Log`. Every validation pass is logged with the file, the reason it matched, and the diagnostic count, as well as any schema load/compile errors.
+4. **Check the squiggle severity** — diagnostics appear as red underlines and in the *Problems* panel (`Ctrl+Shift+M`), filtered by source `docker-compose-syntax`.
+
 ## CI & Publishing
 
 Two GitHub Actions workflows ship with the repository:

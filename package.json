@@ -33,6 +33,11 @@
         "command": "docker-compose-syntax.updateSchema",
         "title": "Update Compose Schema",
         "category": "Docker Compose Syntax"
+      },
+      {
+        "command": "docker-compose-syntax.showOutput",
+        "title": "Show Output Log",
+        "category": "Docker Compose Syntax"
       }
     ],
     "configuration": {

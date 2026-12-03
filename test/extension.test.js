@@ -25,7 +25,11 @@ const stubVscode = {
     getConfiguration: () => ({ get: () => undefined })
   },
   commands: { registerCommand: () => ({ dispose() {} }) },
-  window: { showErrorMessage: async () => {}, showInformationMessage: async () => {} }
+  window: {
+    showErrorMessage: async () => {},
+    showInformationMessage: async () => {},
+    createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} })
+  }
 };
 
 const origLoad = Module._load;
@@ -93,12 +97,15 @@ const badTopKey = 'servicesz:\n  web:\n    image: nginx\n';
 const badUnknownProp = 'services:\n  web:\n    image: nginx\n    imag: bad\n';
 const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
 
-function fakeDoc(text) {
+function fakeDoc(text, overrides = {}) {
   const lines = text.split('\n');
   const lineStarts = [];
   let pos = 0;
   for (const line of lines) { lineStarts.push(pos); pos += line.length + 1; }
-  return {
+  return Object.assign({
+    languageId: 'docker-compose',
+    fileName: '/proj/compose.yaml',
+    uri: { fsPath: '/proj/compose.yaml' },
     getText: () => text,
     positionAt(offset) {
       let lo = 0, hi = lineStarts.length - 1;
@@ -108,7 +115,7 @@ function fakeDoc(text) {
       }
       return new Position(lo, offset - lineStarts[lo]);
     }
-  };
+  }, overrides);
 }
 
 let failures = 0;
@@ -140,6 +147,20 @@ check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].ran
 const yamlDiags = ext.analyzeText(fakeDoc(invalidYaml));
 check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map(d => d.message)));
 check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every(d => /Invalid YAML/.test(d.message)));
+
+check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);
+check('isComposeDocument: yaml language but compose file name',
+  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' })) !== null);
+check('isComposeDocument: yaml language, .j2 template file name',
+  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' })) !== null);
+check('isComposeDocument: .yml files are not matched (yaml-only recognition)',
+  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
+check('isComposeDocument: yaml language, compose.dev.yaml file name',
+  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
+check('isComposeDocument: unrelated yaml file rejected',
+  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
+check('isComposeDocument: unrelated language and file name rejected',
+  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
 
 if (failures > 0) {
   console.log(`FAILURES: ${failures}`);
