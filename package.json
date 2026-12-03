@@ -7,11 +7,15 @@
   "activationEvents": [
     "onLanguage:docker-compose"
   ],
-  "publisher": "your-publisher-name",
+  "publisher": "ralzareck",
   "license": "MIT",
   "categories": [
     "Programming Languages"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ralzareck/vscode-docker-compose.git"
+  },
   "keywords": [
     "docker",
     "docker-compose",
