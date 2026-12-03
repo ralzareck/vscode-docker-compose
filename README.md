@@ -58,7 +58,7 @@ The extension validates compose files against the official [compose-spec JSON sc
   ```
   (do not pass `--no-dependencies`; the validator's runtime dependencies must be bundled)
 
-Before publishing, change `publisher` in `package.json` to your Marketplace publisher id.
+The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
 ## Structure
 
