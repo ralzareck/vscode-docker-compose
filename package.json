@@ -1,0 +1,80 @@
+{
+  "name": "docker-compose-syntax",
+  "displayName": "Docker Compose Syntax",
+  "description": "Docker Compose syntax highlighting for compose.yaml / docker-compose.yml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
+  "version": "0.1.0",
+  "publisher": "your-publisher-name",
+  "license": "MIT",
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "docker",
+    "docker-compose",
+    "compose",
+    "yaml",
+    "syntax"
+  ],
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "docker-compose",
+        "aliases": [
+          "Docker Compose",
+          "docker-compose",
+          "compose"
+        ],
+        "filenamePatterns": [
+          "**/docker-compose*.yml",
+          "**/docker-compose*.yaml",
+          "**/compose*.yml",
+          "**/compose*.yaml"
+        ],
+        "filenames": [
+          "compose.yml",
+          "compose.yaml",
+          "docker-compose.yml",
+          "docker-compose.yaml"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "comments": [
+          "YAML syntax as base for Docker Compose",
+          "scopeName changed so that we can use it as base for injections"
+        ],
+        "language": "docker-compose",
+        "path": "./syntaxes/yaml.tmLanguage",
+        "scopeName": "source.docker-compose"
+      },
+      {
+        "comments": [
+          "Highlighting of Docker Compose keywords"
+        ],
+        "injectTo": [
+          "source.docker-compose"
+        ],
+        "path": "./syntaxes/docker-compose.tmLanguage.json",
+        "scopeName": "injection.docker-compose.keywords"
+      }
+    ],
+    "configurationDefaults": {
+      "[docker-compose]": {
+        "editor.autoIndent": "advanced",
+        "editor.detectIndentation": true,
+        "editor.insertSpaces": true,
+        "editor.quickSuggestions": {
+          "comments": false,
+          "other": true,
+          "strings": true
+        },
+        "editor.tabSize": 2
+      }
+    }
+  }
+}
