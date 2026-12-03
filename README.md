@@ -60,6 +60,33 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
+## CI & Publishing
+
+Two GitHub Actions workflows ship with the repository:
+
+- **CI** (`.github/workflows/ci.yml`) — on every push to `main` and every pull request: installs dependencies, runs `npm test`, packages the extension and uploads the `.vsix` as a workflow artifact.
+- **Release** (`.github/workflows/release.yml`) — on tags named `v*` (e.g. `v0.2.0`):
+  1. runs the test suite,
+  2. verifies the tag matches the `version` in `package.json`,
+  3. packages the `.vsix` and publishes a GitHub Release with it attached,
+  4. publishes to the VS Code Marketplace **if** the `VSCE_PAT` repository secret is set (skipped otherwise).
+
+To enable Marketplace publishing:
+
+1. Create a publisher on the [Marketplace publisher management page](https://marketplace.visualstudio.com/manage) and make sure it matches `publisher` in `package.json`.
+2. Create an [Azure DevOps PAT](https://dev.azure.com/_usersSettings/tokens) with the **Marketplace → Manage** scope.
+3. Add it as the repository secret `VSCE_PAT` (*Settings → Secrets and variables → Actions*).
+
+To cut a release:
+
+```sh
+# bump version first, e.g. npm version patch
+npm version patch
+git push --follow-tags
+```
+
+`npm version` bumps `package.json`, commits and creates the `v<version>` tag, so the tag always matches the manifest.
+
 ## Structure
 
 ```
