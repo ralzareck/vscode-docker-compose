@@ -16,6 +16,7 @@
     "type": "git",
     "url": "git+https://github.com/ralzareck/vscode-docker-compose.git"
   },
+  "icon": "images/icon.png",
   "keywords": [
     "docker",
     "docker-compose",
