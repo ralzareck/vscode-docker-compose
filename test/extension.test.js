@@ -15,8 +15,13 @@ class Diagnostic {
 
 const stubVscode = {
   Position, Range, Diagnostic,
+  Hover: function (contents) { this.contents = contents; },
+  MarkdownString: function (value) { this.value = value; },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
-  languages: { createDiagnosticCollection: () => ({ set() {}, delete() {} }) },
+  languages: {
+    createDiagnosticCollection: () => ({ set() {}, delete() {} }),
+    registerHoverProvider: () => ({ dispose() {} })
+  },
   workspace: {
     onDidOpenTextDocument: () => ({ dispose() {} }),
     onDidChangeTextDocument: () => ({ dispose() {} }),

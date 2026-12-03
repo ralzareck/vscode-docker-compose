@@ -60,6 +60,10 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
+## Hover documentation
+
+Hovering over any Compose key or value shows its documentation: the resolved property path, the official description from the [compose-spec](https://github.com/compose-spec/compose-spec) schema, the expected type and the allowed values (for enums such as `condition: service_healthy`). This works in files with the `Docker Compose` language and in `compose*.yaml` files opened as plain YAML.
+
 ## Troubleshooting
 
 If validation does not run on your compose files:

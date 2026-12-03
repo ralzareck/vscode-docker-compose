@@ -3,6 +3,7 @@ const https = require('https');
 const vscode = require('vscode');
 const { Ajv2020 } = require('ajv/dist/2020');
 const YAML = require('yaml');
+const { pathAtOffset, lookupSchemaPath, buildHoverText } = require('./hover');
 
 const DIAGNOSTIC_SOURCE = 'docker-compose-syntax';
 const SCHEMA_STATE_KEY = 'dockerComposeSyntax.customSchema';
@@ -13,6 +14,8 @@ const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose[\w.-]*\.yaml(?:\.j2)?$/i;
 let validator = null;
 let diagnostics = null;
 let outputChannel = null;
+let schema = null;
+const yamlDocCache = new Map();
 
 function log(message) {
   if (outputChannel) {
@@ -30,10 +33,19 @@ function activate(context) {
 
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument(validateDocument),
-    vscode.workspace.onDidChangeTextDocument(event => validateDocument(event.document)),
-    vscode.workspace.onDidCloseTextDocument(document => diagnostics.delete(document.uri)),
+    vscode.workspace.onDidChangeTextDocument(event => {
+      yamlDocCache.delete(documentCacheKey(event.document));
+      validateDocument(event.document);
+    }),
+    vscode.workspace.onDidCloseTextDocument(document => {
+      diagnostics.delete(document.uri);
+      yamlDocCache.delete(documentCacheKey(document));
+    }),
     vscode.commands.registerCommand('docker-compose-syntax.updateSchema', () => updateSchema(context)),
-    vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true))
+    vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true)),
+    vscode.languages.registerHoverProvider(hoverSelector(), {
+      provideHover: (document, position) => provideHover(document, position)
+    })
   );
 
   vscode.workspace.textDocuments.forEach(validateDocument);
@@ -42,18 +54,18 @@ function activate(context) {
 function deactivate() {}
 
 function loadValidator(context) {
-  let schema = null;
+  let loadedSchema = null;
   const stored = context.globalState.get(SCHEMA_STATE_KEY);
   if (typeof stored === 'string') {
     try {
-      schema = JSON.parse(stored);
+      loadedSchema = JSON.parse(stored);
     } catch (error) {
-      schema = null;
+      loadedSchema = null;
     }
   }
-  if (!schema) {
+  if (!loadedSchema) {
     try {
-      schema = JSON.parse(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
+      loadedSchema = JSON.parse(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
     } catch (error) {
       console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
       log(`ERROR: cannot load bundled schema: ${error.message}`);
@@ -63,7 +75,8 @@ function loadValidator(context) {
   }
   try {
     const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true });
-    validator = { validate: ajv.compile(schema), version: schema.$id || 'compose_spec.json' };
+    validator = { validate: ajv.compile(loadedSchema), version: loadedSchema.$id || 'compose_spec.json' };
+    schema = loadedSchema;
   } catch (error) {
     console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema:`, error.message);
     log(`ERROR: cannot compile schema: ${error.message}`);
@@ -251,6 +264,61 @@ function makeDiagnostic(document, range, message) {
   return diagnostic;
 }
 
+function documentCacheKey(document) {
+  return `${document.uri.toString()}#${document.version}`;
+}
+
+function getYamlDoc(document) {
+  const key = documentCacheKey(document);
+  if (yamlDocCache.has(key)) {
+    return yamlDocCache.get(key);
+  }
+  let yamlDoc = null;
+  try {
+    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
+  } catch (error) {
+    yamlDoc = null;
+  }
+  if (yamlDocCache.size > 50) {
+    yamlDocCache.clear();
+  }
+  yamlDocCache.set(key, yamlDoc);
+  return yamlDoc;
+}
+
+function hoverSelector() {
+  return [
+    { language: 'docker-compose' },
+    { language: 'yaml', pattern: '**/compose*.yaml' },
+    { language: 'yaml', pattern: '**/compose*.yaml.j2' },
+    { language: 'yaml', pattern: '**/docker-compose*.yaml' },
+    { language: 'yaml', pattern: '**/docker-compose*.yaml.j2' }
+  ];
+}
+
+function provideHover(document, position) {
+  if (!schema) {
+    return null;
+  }
+  const yamlDoc = getYamlDoc(document);
+  if (!yamlDoc) {
+    return null;
+  }
+  const segments = pathAtOffset(yamlDoc, document.offsetAt(position));
+  if (!segments || segments.length === 0) {
+    return null;
+  }
+  const schemaNode = lookupSchemaPath(schema, segments);
+  const text = buildHoverText(schemaNode, segments);
+  if (!text) {
+    return null;
+  }
+  const markdown = new vscode.MarkdownString(text);
+  markdown.isTrusted = false;
+  return new vscode.Hover(markdown);
+}
+
 module.exports = { activate, deactivate };
 module.exports.analyzeText = validateText;
 module.exports.isComposeDocument = isComposeDocument;
+module.exports.provideHover = provideHover;

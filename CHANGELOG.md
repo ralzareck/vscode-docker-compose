@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Hover documentation for Compose keywords: hovering a key or value shows its description, type and allowed values, resolved live from the bundled compose-spec schema (including `$defs`/`$ref`/`oneOf` composition, pattern properties and `x-` extension keys).
+
 ### Fixed
 
 - Schema validation now also runs when the file is associated with the plain `yaml` language (by another extension or `files.associations`) as long as its file name matches the compose file patterns, so validation is no longer lost to language-id conflicts.
