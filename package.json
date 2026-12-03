@@ -48,6 +48,10 @@
     "languages": [
       {
         "id": "docker-compose",
+        "icon": {
+          "light": "./images/compose-fileicon.svg",
+          "dark": "./images/compose-fileicon.svg"
+        },
         "aliases": [
           "Docker Compose",
           "docker-compose",
