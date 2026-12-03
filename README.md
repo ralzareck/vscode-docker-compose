@@ -1,6 +1,6 @@
 # Docker Compose Syntax
 
-Syntax highlighting and schema validation for Docker Compose files (`compose.yaml`, `compose.yml`, `docker-compose.yml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yml`).
+Syntax highlighting and schema validation for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`).
 
 The highlighting works the same way the [Ansible extension](https://marketplace.visualstudio.com/items?itemName=redhat.ansible) does it:
 

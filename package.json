@@ -1,7 +1,7 @@
 {
   "name": "docker-compose-syntax",
   "displayName": "Docker Compose Syntax",
-  "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
+  "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yaml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
   "version": "0.2.4",
   "main": "./extension.js",
   "activationEvents": [
@@ -59,11 +59,15 @@
         ],
         "filenamePatterns": [
           "**/docker-compose*.yaml",
-          "**/compose*.yaml"
+          "**/docker-compose*.yaml.j2",
+          "**/compose*.yaml",
+          "**/compose*.yaml.j2"
         ],
         "filenames": [
+          "docker-compose.yaml",
+          "docker-compose.yaml.j2",
           "compose.yaml",
-          "docker-compose.yaml"
+          "compose.yaml.j2"
         ],
         "configuration": "./language-configuration.json"
       }
@@ -71,10 +75,10 @@
     "yamlValidation": [
       {
         "fileMatch": [
-          "**/docker-compose*.yml",
           "**/docker-compose*.yaml",
-          "**/compose*.yml",
-          "**/compose*.yaml"
+          "**/docker-compose*.yaml.j2",
+          "**/compose*.yaml",
+          "**/compose*.yaml.j2"
         ],
         "url": "./schemas/compose-spec.json"
       }
