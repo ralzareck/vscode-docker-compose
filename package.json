@@ -1,8 +1,12 @@
 {
   "name": "docker-compose-syntax",
   "displayName": "Docker Compose Syntax",
-  "description": "Docker Compose syntax highlighting for compose.yaml / docker-compose.yml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
-  "version": "0.1.0",
+  "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
+  "version": "0.2.0",
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:docker-compose"
+  ],
   "publisher": "your-publisher-name",
   "license": "MIT",
   "categories": [
@@ -19,6 +23,23 @@
     "vscode": "^1.70.0"
   },
   "contributes": {
+    "commands": [
+      {
+        "command": "docker-compose-syntax.updateSchema",
+        "title": "Update Compose Schema",
+        "category": "Docker Compose Syntax"
+      }
+    ],
+    "configuration": {
+      "title": "Docker Compose Syntax",
+      "properties": {
+        "dockerComposeSyntax.schemaUrl": {
+          "type": "string",
+          "default": "https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json",
+          "markdownDescription": "URL of the [Compose spec](https://github.com/compose-spec/compose-spec) JSON schema used for validation. Use the command `Docker Compose Syntax: Update Compose Schema` to download and cache it."
+        }
+      }
+    },
     "languages": [
       {
         "id": "docker-compose",
@@ -42,6 +63,17 @@
         "configuration": "./language-configuration.json"
       }
     ],
+    "yamlValidation": [
+      {
+        "fileMatch": [
+          "**/docker-compose*.yml",
+          "**/docker-compose*.yaml",
+          "**/compose*.yml",
+          "**/compose*.yaml"
+        ],
+        "url": "./schemas/compose-spec.json"
+      }
+    ],
     "grammars": [
       {
         "comments": [
@@ -54,7 +86,7 @@
       },
       {
         "comments": [
-          "Highlighting of Docker Compose keywords"
+          "Highlighting of Docker Compose keywords on top of the YAML base grammar"
         ],
         "injectTo": [
           "source.docker-compose"
@@ -76,5 +108,9 @@
         "editor.tabSize": 2
       }
     }
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "yaml": "^2.6.0"
   }
 }

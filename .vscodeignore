@@ -1,11 +1,10 @@
 .vscode/**
-src/**
-node_modules/**
 test/**
 samples/**
+src/**
 .gitignore
-yarn.lock
 package-lock.json
 npm-shrinkwrap.json
-**/*.map
+yarn.lock
 **/*.ts
+**/*.map
