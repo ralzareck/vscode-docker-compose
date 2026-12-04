@@ -106,16 +106,28 @@ function check(label, cond, extra) {
   const found = await tokenize(sample);
 
   const checks = [
-    ['top.keys.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
-    ['attribute.keys.docker-compose', ['image', 'build', 'depends_on', 'condition', 'healthcheck', 'replicas', 'context', 'external', 'driver', 'restart', 'environment', 'volumes', 'aliases', 'memory', 'limits', 'test', 'interval']],
-    ['enum.values.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
-    ['env.variable.docker-compose', ['${HOME}']]
+    ['keyword.control.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
+    ['entity.name.type.docker-compose', ['web', 'db', 'frontend', 'data']],
+    ['entity.name.function.docker-compose', ['image', 'build', 'depends_on', 'healthcheck', 'external', 'driver', 'restart', 'environment', 'volumes']],
+    ['constant.character.docker-compose', ['condition', 'aliases', 'test', 'interval', 'replicas', 'resources', 'limits']],
+    ['constant.character.set.regexp.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
+    ['variable.other.docker-compose', ['${HOME}']]
   ];
   for (const [scope, needles] of checks) {
     const got = found[scope] || new Set();
     const missing = needles.filter(n => !got.has(n));
     check(`injection scope ${scope}`, missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : got.size + ' distinct tokens');
   }
+
+  const elementKeys = found['entity.name.type.docker-compose'] || new Set();
+  check('element keys: second-layer service/network names scoped, attribute keys not',
+    ['web', 'db', 'frontend', 'data'].every(k => elementKeys.has(k)) &&
+    !elementKeys.has('image') && !elementKeys.has('context') && !elementKeys.has('deploy'),
+    [...elementKeys].join(', '));
+
+  const attributeKeys = found['entity.name.function.docker-compose'] || new Set();
+  check('attribute keys: 2-space attribute keys resolve to attribute scope (include-order precedence)',
+    attributeKeys.has('restart') && attributeKeys.has('environment') && !elementKeys.has('restart'));
 
   const commentTokens = [...(found['comment.line.number-sign.docker-compose'] || new Set())];
   check('base YAML: comments still highlighted', commentTokens.some(t => t.includes('syntax test')), commentTokens.join(' | '));

@@ -8,7 +8,7 @@
    version="1.1"
    preserveAspectRatio="xMidYMid"
    id="svg1"
-   sodipodi:docname="docker-compose.svg"
+   sodipodi:docname="compose-fileicon.svg"
    inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -26,11 +26,11 @@
      inkscape:pagecheckerboard="0"
      inkscape:deskcolor="#d1d1d1"
      inkscape:zoom="1.03625"
-     inkscape:cx="399.51749"
+     inkscape:cx="399.03498"
      inkscape:cy="400"
      inkscape:window-width="1920"
      inkscape:window-height="1009"
-     inkscape:window-x="-8"
+     inkscape:window-x="1912"
      inkscape:window-y="-8"
      inkscape:window-maximized="1"
      inkscape:current-layer="svg1" />
@@ -41,6 +41,6 @@
        fill="#2396ED"
        fill-rule="nonzero"
        id="path1"
-       style="fill:#7823ed;fill-opacity:1" />
+       style="fill:#6419cc;fill-opacity:1" />
   </g>
 </svg>
