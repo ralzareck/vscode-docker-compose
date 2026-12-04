@@ -12,10 +12,10 @@ The highlighting works the same way the [Ansible extension](https://marketplace.
 
 | Content | Example | Scope |
 | --- | --- | --- |
-| Top-level keys | `services`, `networks`, `volumes`, `configs`, `secrets`, `name`, `include`, `x-*` | `support.type.docker-compose` |
-| Second-level elements | Names associated to elements of top-level keys | `entity.name.function.docker-compose` |
-| Property keys (services, build, deploy, healthcheck, networks, volumes, ...) | `image`, `build`, `ports`, `environment`, `depends_on`, `context`, `target`, ... | `entity.other.attribute-name.docker-compose` |
-| Well-known enum values | `restart: always`, `condition: service_healthy` | `constant.language.docker-compose` |
+| Top-level keys | `services`, `networks`, `volumes`, `configs`, `secrets`, `name`, `include`, `x-*` | `keyword.control.docker-compose` |
+| Second-level elements | Names associated to elements of top-level keys | `entity.name.type.docker-compose` |
+| Property keys (services, build, deploy, healthcheck, networks, volumes, ...) | `image`, `build`, `ports`, `environment`, `depends_on`, `context`, `target`, ... | `entity.name.function.docker-compose` |
+| Well-known enum values | `restart: always`, `condition: service_healthy` | `constant.character.set.regexp.docker-compose` |
 | Variable interpolation | `${VAR:-default}`, `$HOME` | `variable.other.docker-compose` |
 
 The injection scopes all start with a **standard TextMate scope prefix** (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`). This is what makes the tokens pick up colors from existing themes: themes match scopes by prefix, so a fully custom scope name like `top.keys.docker-compose` would fall through every theme rule and render in the default foreground color. To re-color each layer, target the standard prefixes (optionally with the `.docker-compose` suffix) in `editor.tokenColorCustomizations`:
@@ -24,10 +24,10 @@ The injection scopes all start with a **standard TextMate scope prefix** (`suppo
 {
   "editor.tokenColorCustomizations": {
     "textMateRules": [
-      { "scope": "support.type.docker-compose", "settings": { "foreground": "#4EC9B0" } },
-      { "scope": "entity.name.function.docker-compose", "settings": { "foreground": "#DCDCAA" } },
-      { "scope": "entity.other.attribute-name.docker-compose", "settings": { "foreground": "#9CDCFE" } },
-      { "scope": "constant.language.docker-compose", "settings": { "foreground": "#569CD6" } },
+      { "scope": "keyword.control.docker-compose", "settings": { "foreground": "#4EC9B0" } },
+      { "scope": "entity.name.type.docker-compose", "settings": { "foreground": "#DCDCAA" } },
+      { "scope": "entity.name.function.docker-compose", "settings": { "foreground": "#9CDCFE" } },
+      { "scope": "constant.character.set.regexp.docker-compose", "settings": { "foreground": "#569CD6" } },
       { "scope": "variable.other.docker-compose", "settings": { "foreground": "#C586C0" } }
     ]
   }

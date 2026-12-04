@@ -106,10 +106,10 @@ function check(label, cond, extra) {
   const found = await tokenize(sample);
 
   const checks = [
-    ['support.type.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
-    ['entity.name.function.docker-compose', ['web', 'db', 'frontend', 'data']],
-    ['entity.other.attribute-name.docker-compose', ['image', 'build', 'depends_on', 'condition', 'healthcheck', 'replicas', 'context', 'external', 'driver', 'restart', 'environment', 'volumes', 'aliases', 'memory', 'limits', 'test', 'interval']],
-    ['constant.language.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
+    ['keyword.control.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
+    ['entity.name.type.docker-compose', ['web', 'db', 'frontend', 'data']],
+    ['entity.name.function.docker-compose', ['image', 'build', 'depends_on', 'condition', 'healthcheck', 'replicas', 'context', 'external', 'driver', 'restart', 'environment', 'volumes', 'aliases', 'memory', 'limits', 'test', 'interval']],
+    ['constant.character.set.regexp.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
     ['variable.other.docker-compose', ['${HOME}']]
   ];
   for (const [scope, needles] of checks) {
@@ -118,12 +118,12 @@ function check(label, cond, extra) {
     check(`injection scope ${scope}`, missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : got.size + ' distinct tokens');
   }
 
-  const elementKeys = found['entity.name.function.docker-compose'] || new Set();
+  const elementKeys = found['entity.name.type.docker-compose'] || new Set();
   check('element keys: second-layer service/network names scoped, attribute keys not',
     ['web', 'db', 'frontend', 'data'].every(k => elementKeys.has(k)) &&
     !elementKeys.has('image') && !elementKeys.has('context') && !elementKeys.has('deploy'),
     [...elementKeys].join(', '));
-  const attributeKeys = found['entity.other.attribute-name.docker-compose'] || new Set();
+  const attributeKeys = found['entity.name.function.docker-compose'] || new Set();
   check('attribute keys: 2-space attribute keys resolve to attribute scope (include-order precedence)',
     attributeKeys.has('restart') && attributeKeys.has('environment') && !elementKeys.has('restart'));
 
