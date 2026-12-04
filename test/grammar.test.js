@@ -62,7 +62,7 @@ async function tokenize(sampleText) {
   const registry = new vscodeTextmate.Registry({
     onigLib,
     getInjections: scopeName =>
-      scopeName === 'source.docker-compose' ? ['injection.docker-compose.keywords'] : [],
+      scopeName === 'source.docker-compose' ? ['injection.docker-compose'] : [],
     loadGrammar: async scopeName => {
       if (scopeName === 'source.docker-compose') {
         return vscodeTextmate.parseRawGrammar(
@@ -70,7 +70,7 @@ async function tokenize(sampleText) {
           'yaml.tmLanguage'
         );
       }
-      if (scopeName === 'injection.docker-compose.keywords') {
+      if (scopeName === 'injection.docker-compose') {
         return vscodeTextmate.parseRawGrammar(
           fs.readFileSync(path.join(repo, 'syntaxes/docker-compose.tmLanguage.json'), 'utf8'),
           'docker-compose.tmLanguage.json'
@@ -106,10 +106,10 @@ function check(label, cond, extra) {
   const found = await tokenize(sample);
 
   const checks = [
-    ['support.type.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
-    ['entity.other.attribute-name.docker-compose', ['image', 'build', 'depends_on', 'condition', 'healthcheck', 'replicas', 'context', 'external', 'driver', 'restart', 'environment', 'volumes', 'aliases', 'memory', 'limits', 'test', 'interval']],
-    ['constant.language.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
-    ['variable.other.docker-compose', ['${HOME}']]
+    ['top.keys.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
+    ['attribute.keys.docker-compose', ['image', 'build', 'depends_on', 'condition', 'healthcheck', 'replicas', 'context', 'external', 'driver', 'restart', 'environment', 'volumes', 'aliases', 'memory', 'limits', 'test', 'interval']],
+    ['enum.values.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
+    ['env.variable.docker-compose', ['${HOME}']]
   ];
   for (const [scope, needles] of checks) {
     const got = found[scope] || new Set();

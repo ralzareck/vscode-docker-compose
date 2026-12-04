@@ -12,10 +12,11 @@ The highlighting works the same way the [Ansible extension](https://marketplace.
 
 | Content | Example | Scope |
 | --- | --- | --- |
-| Top-level keys | `services`, `networks`, `volumes`, `configs`, `secrets`, `name`, `include`, `x-*` | `support.type.docker-compose` |
-| Property keys (services, build, deploy, healthcheck, networks, volumes, ...) | `image`, `build`, `ports`, `environment`, `depends_on`, `context`, `target`, ... | `entity.other.attribute-name.docker-compose` |
-| Well-known enum values | `restart: always`, `condition: service_healthy` | `constant.language.docker-compose` |
-| Variable interpolation | `${VAR:-default}`, `$HOME` | `variable.other.docker-compose` |
+| Top-level keys | `services`, `networks`, `volumes`, `configs`, `secrets`, `name`, `include`, `x-*` | `top.keys.docker-compose` |
+| Second-level elements | Names associated to elements of top-level keys | `element.keys.docker-compose` |
+| Property keys (services, build, deploy, healthcheck, networks, volumes, ...) | `image`, `build`, `ports`, `environment`, `depends_on`, `context`, `target`, ... | `attribute.keys.docker-compose` |
+| Well-known enum values | `restart: always`, `condition: service_healthy` | `enum.values.docker-compose` |
+| Variable interpolation | `${VAR:-default}`, `$HOME` | `env.variable.docker-compose` |
 
 Everything else (strings, comments, numbers, booleans, anchors, tags) is highlighted by the embedded YAML grammar.
 
