@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Injection scopes renamed to standard TextMate prefixes (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`, each suffixed `.docker-compose`). Themes match scopes by prefix, so the previous fully custom names (`top.keys.*`, `element.keys.*`, ...) matched no theme rule and the Compose highlighting rendered in the default color in every existing theme.
+- Removed a redundant `{1}` quantifier in the `compose-element-keys` pattern (no-op).
+- Added grammar tests for the second-layer element scope: service/network/volume names, attribute-vs-element include-order precedence at 2-space indentation, and no element scope at deeper indentation.
+
 ### Added
 
 - Hover documentation for Compose keywords: hovering a key or value shows its description, type and allowed values, resolved live from the bundled compose-spec schema (including `$defs`/`$ref`/`oneOf` composition, pattern properties and `x-` extension keys).
@@ -16,6 +22,18 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).
+
+## [0.3.1]
+
+### Added
+
+- Injection grammar rule for second-layer element keys (`compose-element-keys`): the names under top-level sections (services, networks, volumes, ...) are highlighted separately from property keys, with known attribute keys taking precedence.
+
+## [0.3.0]
+
+### Added
+
+- Hover documentation for Compose keywords, resolved from the bundled compose-spec schema.
 
 ## [0.2.0]
 
