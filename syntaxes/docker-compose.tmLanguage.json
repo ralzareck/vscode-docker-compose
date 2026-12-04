@@ -1,18 +1,21 @@
 {
-  "scopeName": "injection.docker-compose.keywords",
+  "scopeName": "injection.docker-compose",
   "injectionSelector": "L:source.docker-compose",
   "patterns": [
     {
       "include": "#compose-top-level-keys"
     },
     {
-      "include": "#compose-nested-keys"
+      "include": "#compose-attribute-keys"
+    },
+    {
+      "include": "#compose-element-keys"
     },
     {
       "include": "#compose-enum-values"
     },
     {
-      "include": "#compose-interpolation"
+      "include": "#compose-env-interpolation"
     }
   ],
   "repository": {
@@ -21,16 +24,25 @@
       "match": "^(services|networks|volumes|configs|secrets|version|name|include|[xX]-[A-Za-z0-9._-]+)(?=\\s*:(\\s|$))",
       "captures": {
         "1": {
-          "name": "support.type.docker-compose"
+          "name": "top.keys.docker-compose"
         }
       }
     },
-    "compose-nested-keys": {
-      "comment": "Property keys of services, networks, volumes, configs, secrets, deploy, build, healthcheck, ...",
+    "compose-element-keys": {
+      "comment": "Elements of top-level sections, indented by at least one space or tab",
+      "match": "^(?: {2}|\\t){1}([^\\s:]+)(?=\\s*:(\\s|$))",
+      "captures": {
+        "1": {
+          "name": "element.keys.docker-compose"
+        }
+      }
+    },
+    "compose-attribute-keys": {
+      "comment": "Attributes of each element of top-level sections, indented by at least one space or tab",
       "match": "^[ \\t]+(action|additional_contexts|aliases|annotations|args|attach|attachable|aux_addresses|bind|blkio_config|build|cache_from|cache_to|capabilities|cgroup|cgroup_parent|cgroupns|command|configs|condition|config|consistency|constraints|container_name|context|count|cpu_count|cpu_percent|cpu_period|cpu_quota|cpu_rt_period|cpu_rt_runtime|cpu_shares|cpuset|cpus|credential_spec|create_host_path|delay|depends_on|deploy|device_cgroup_rules|device_ids|device_read_bps|device_read_iops|device_write_bps|device_write_iops|devices|disable|discrete_resource_spec|dns|dns_opt|dns_search|dockerfile|dockerfile_inline|domainname|driver|driver_opts|entrypoint|env_file|environment|endpoint_mode|expose|extends|external|extra_hosts|failure_action|file|files|gateway|generic_resources|group_add|gpus|hard|healthcheck|hostname|ignore|image|init|inline|interval|ip_range|ipam|ipv4_address|ipv6_address|ipc|isolation|kinds|label_file|label|labels|limits|link_local_ips|links|logging|mac_address|max_failure_ratio|max_replicas|memory|mode|monitor|name|network|network_mode|networks|nocopy|oom_kill_disable|oom_score_adj|options|order|parallelism|path|pid|pids|pids_limit|placement|platform|platforms|ports|post_start|pre_stop|preferences|privileged|profiles|propagate|provider|pull_policy|read_only|read_bps|read_iops|registry|replicas|reservations|restart|restart_policy|retries|rollback_config|runtime|secret|secrets|security_opt|selinux|service|shm_size|source|spread|ssh|start_interval|start_period|stdin_open|stop_grace_period|stop_signal|stop_timeout|storage_opt|strategy|subnet|subnets|sync|sysctls|target|test|timeout|tmpfs|tty|type|ulimits|update_config|user|userns_mode|uts|values|version|volume|volumes|watch|weight|weight_device|working_dir|write_bps|write_iops|[xX]-[A-Za-z0-9._-]+)(?=\\s*:(\\s|$))",
       "captures": {
         "1": {
-          "name": "entity.other.attribute-name.docker-compose"
+          "name": "attribute.keys.docker-compose"
         }
       }
     },
@@ -39,14 +51,14 @@
       "match": ":\\s*(always|unless-stopped|on-failure|never|service_started|service_healthy|service_completed_successfully|healthy|missing|host|none|rebuild|sync)(?=\\s*(#.*)?$)",
       "captures": {
         "1": {
-          "name": "constant.language.docker-compose"
+          "name": "enum.values.docker-compose"
         }
       }
     },
-    "compose-interpolation": {
+    "compose-env-interpolation": {
       "comment": "Environment variable interpolation, e.g. ${VAR:-default} or $VAR",
       "match": "\\$\\{[^}]*\\}|\\$[A-Za-z_][A-Za-z0-9_]*",
-      "name": "variable.other.docker-compose"
+      "name": "env.variable.docker-compose"
     }
   }
 }

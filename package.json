@@ -107,7 +107,7 @@
           "source.docker-compose"
         ],
         "path": "./syntaxes/docker-compose.tmLanguage.json",
-        "scopeName": "injection.docker-compose.keywords"
+        "scopeName": "injection.docker-compose"
       }
     ],
     "configurationDefaults": {
