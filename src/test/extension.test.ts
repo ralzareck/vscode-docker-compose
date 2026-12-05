@@ -1,32 +1,39 @@
 /**
- * Tests for extension.js (schema validation + document recognition).
+ * Tests for src/extension.ts (schema validation + document recognition).
  *
- * extension.js requires the `vscode` API, which only exists inside a VS Code
+ * extension.ts requires the `vscode` API, which only exists inside a VS Code
  * host. Instead of launching one, this suite hooks Module._load and serves a
  * minimal stub for any `require('vscode')`, letting the real extension code
- * run under plain Node. Run with `npm test`.
+ * run under plain Node (against the compiled out/extension.js). Run with
+ * `npm test`.
  */
-const path = require('path');
-const Module = require('module');
+import * as path from 'path';
 
-const repo = path.join(__dirname, '..');
+// Required with require() (not import) so that Module._load stays writable:
+// an `import * as` namespace copy would be read-only under esModuleInterop.
+const Module: any = require('module');
+
+const repo = path.join(__dirname, '..', '..');
 
 // Minimal stand-ins for the vscode geometry classes used by the extension.
 class Position {
-  constructor(line, character) { this.line = line; this.character = character; }
+  constructor(line: number, character: number) { this.line = line; this.character = character; }
+  line: number; character: number;
 }
 class Range {
-  constructor(a, b) { this.start = a; this.end = b; }
+  constructor(a: Position, b: Position) { this.start = a; this.end = b; }
+  start: Position; end: Position;
 }
 class Diagnostic {
-  constructor(range, message, severity) { this.range = range; this.message = message; this.severity = severity; }
+  constructor(range: Range, message: string, severity: number) { this.range = range; this.message = message; this.severity = severity; }
+  range: Range; message: string; severity: number;
 }
 
 // Stub of the subset of the vscode API the extension touches.
-const stubVscode = {
+const stubVscode: any = {
   Position, Range, Diagnostic,
-  Hover: function (contents) { this.contents = contents; },
-  MarkdownString: function (value) { this.value = value; },
+  Hover: function (this: any, contents: any) { this.contents = contents; },
+  MarkdownString: function (this: any, value: string) { this.value = value; },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
   languages: {
     createDiagnosticCollection: () => ({ set() {}, delete() {} }),
@@ -48,18 +55,20 @@ const stubVscode = {
 };
 
 // Redirect every `require('vscode')` (including transitive ones) to the stub.
-const origLoad = Module._load;
-Module._load = function (request) {
+const origLoad = (Module as any)._load;
+(Module as any)._load = function (request: string, ...rest: any[]) {
   if (request === 'vscode') return stubVscode;
-  return origLoad.apply(this, arguments);
+  return origLoad.apply(this, [request, ...rest]);
 };
 
-const ext = require(path.join(repo, 'extension.js'));
+// Loaded with require() (not import) so the Module._load hook above is in
+// place before vscode is first requested.
+const ext: any = require(path.join(repo, 'out', 'extension.js'));
 
 // Activation context good enough for loadValidator() to pick the bundled schema.
 const context = {
-  subscriptions: [],
-  asAbsolutePath: p => path.join(repo, p),
+  subscriptions: [] as any[],
+  asAbsolutePath: (p: string) => path.join(repo, p),
   globalState: { get: () => undefined, update: async () => {} }
 };
 ext.activate(context);
@@ -120,9 +129,9 @@ const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
  * a real offset -> line/character conversion (positionAt) so diagnostics can
  * be checked against exact lines.
  */
-function fakeDoc(text, overrides = {}) {
+function fakeDoc(text: string, overrides: any = {}): any {
   const lines = text.split('\n');
-  const lineStarts = [];
+  const lineStarts: number[] = [];
   let pos = 0;
   for (const line of lines) { lineStarts.push(pos); pos += line.length + 1; }
   return Object.assign({
@@ -130,7 +139,7 @@ function fakeDoc(text, overrides = {}) {
     fileName: '/proj/compose.yaml',
     uri: { fsPath: '/proj/compose.yaml' },
     getText: () => text,
-    positionAt(offset) {
+    positionAt(offset: number) {
       let lo = 0, hi = lineStarts.length - 1;
       while (lo < hi) {
         const mid = (lo + hi + 1) >> 1;
@@ -142,40 +151,40 @@ function fakeDoc(text, overrides = {}) {
 }
 
 let failures = 0;
-function check(label, cond, extra) {
+function check(label: string, cond: boolean, extra?: any): void {
   console.log((cond ? 'PASS' : 'FAIL'), label, extra || '');
   if (!cond) failures++;
 }
 
 // A fully valid file must produce no diagnostics at all.
-const okDiags = ext.analyzeText(fakeDoc(validSample));
-check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map(d => d.message)));
+const okDiags = ext.validateText(fakeDoc(validSample));
+check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map((d: Diagnostic) => d.message)));
 
 // Type violation: replicas must be an integer, not a boolean.
-const typeDiags = ext.analyzeText(fakeDoc(badType));
-check('bad type -> 1 diagnostic', typeDiags.length === 1, JSON.stringify(typeDiags.map(d => d.message)));
+const typeDiags = ext.validateText(fakeDoc(badType));
+check('bad type -> 1 diagnostic', typeDiags.length === 1, JSON.stringify(typeDiags.map((d: Diagnostic) => d.message)));
 check('bad type -> message mentions type', typeDiags.length === 1 && /integer|string/i.test(typeDiags[0].message), typeDiags.length && typeDiags[0].message);
 const typeLine = badType.split('\n').findIndex(l => l.includes('replicas: true'));
 check('bad type -> points at the replicas value line', typeDiags.length === 1 && typeDiags[0].range.start.line === typeLine,
   `expected ${typeLine + 1}, got ${typeDiags.length && typeDiags[0].range.start.line + 1}`);
 
 // Unknown top-level key: nothing in the schema matches "servicesz".
-const topDiags = ext.analyzeText(fakeDoc(badTopKey));
-check('unknown top-level key -> 1 diagnostic', topDiags.length >= 1, JSON.stringify(topDiags.map(d => d.message)));
+const topDiags = ext.validateText(fakeDoc(badTopKey));
+check('unknown top-level key -> 1 diagnostic', topDiags.length >= 1, JSON.stringify(topDiags.map((d: Diagnostic) => d.message)));
 check('unknown top-level key -> line 1', topDiags.length >= 1 && topDiags[0].range.start.line === 0,
   `got line ${topDiags.length && topDiags[0].range.start.line + 1}`);
 
 // Unknown property inside a service: the diagnostic must underline the key.
-const propDiags = ext.analyzeText(fakeDoc(badUnknownProp));
-check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map(d => d.message)));
+const propDiags = ext.validateText(fakeDoc(badUnknownProp));
+check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map((d: Diagnostic) => d.message)));
 check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].range.start.line === 3,
   `got line ${propDiags.length && propDiags[0].range.start.line + 1}`);
 
 // Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
 // schema validation until fixed.
-const yamlDiags = ext.analyzeText(fakeDoc(invalidYaml));
-check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map(d => d.message)));
-check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every(d => /Invalid YAML/.test(d.message)));
+const yamlDiags = ext.validateText(fakeDoc(invalidYaml));
+check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map((d: Diagnostic) => d.message)));
+check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every((d: Diagnostic) => /Invalid YAML/.test(d.message)));
 
 // Document recognition: language id OR compose file name (.yaml only).
 check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);

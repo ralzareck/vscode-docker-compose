@@ -7,20 +7,26 @@
  * schema (following $ref, allOf/oneOf/anyOf, patternProperties and list
  * items), and renders the resulting documentation as Markdown.
  */
-const { YAMLMap, YAMLSeq } = require('yaml');
+import { YAMLMap, YAMLSeq } from 'yaml';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
 /** Guard against infinite $ref / composition loops in (faulty) schemas. */
 const MAX_SCHEMA_DEPTH = 25;
 
+/** A JSON-schema (sub)tree; intentionally loose since the spec schema is arbitrary. */
+type SchemaNode = Record<string, any> | null | undefined;
+
+/** Path segments identifying a node: map keys as strings, sequence items as indices. */
+export type PathSegments = Array<string | number>;
+
 /** True when the node's [start, end] source range contains the offset. */
-function inRange(node, offset) {
-  return Array.isArray(node.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
+function inRange(node: any, offset: number): boolean {
+  return Array.isArray(node?.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
 }
 
 /** String value of a YAML key node (falls back to its raw source). */
-function keyValue(key) {
+function keyValue(key: any): string | null {
   if (!key) {
     return null;
   }
@@ -34,8 +40,8 @@ function keyValue(key) {
  * a key returns the path INCLUDING that key, so `image` under services.web
  * resolves to services.web.image.
  */
-function pathAtOffset(yamlDoc, offset) {
-  const path = [];
+export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null {
+  const path: PathSegments = [];
   let node = yamlDoc.contents;
   if (!node || !inRange(node, offset)) {
     return null;
@@ -93,10 +99,10 @@ function pathAtOffset(yamlDoc, offset) {
  * non-$ref node is reached. JSON Pointer escape sequences (~0 for ~, ~1 for
  * /) are unescaped; depth-limited to guard against reference cycles.
  */
-function resolveRef(node, root, depth = 0) {
+export function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
   while (node && typeof node.$ref === 'string' && node.$ref.startsWith('#/') && depth < MAX_SCHEMA_DEPTH) {
-    let target = root;
-    for (const raw of node.$ref.slice(2).split('/')) {
+    let target: any = root;
+    for (const raw of (node.$ref as string).slice(2).split('/')) {
       const segment = raw.replace(/~1/g, '/').replace(/~0/g, '~');
       target = target ? target[segment] : undefined;
     }
@@ -112,15 +118,15 @@ function resolveRef(node, root, depth = 0) {
  * way). Deduplicates already-visited nodes and is depth-limited, so cyclic
  * schemas terminate.
  */
-function branchesOf(node, root, depth = 0) {
-  const out = [];
-  const walk = (current, d) => {
+export function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Record<string, any>[] {
+  const out: Record<string, any>[] = [];
+  const walk = (current: SchemaNode, d: number): void => {
     const resolved = resolveRef(current, root);
     if (!resolved || d > MAX_SCHEMA_DEPTH || out.includes(resolved)) {
       return;
     }
     out.push(resolved);
-    for (const key of ['allOf', 'oneOf', 'anyOf']) {
+    for (const key of ['allOf', 'oneOf', 'anyOf'] as const) {
       if (Array.isArray(resolved[key])) {
         for (const branch of resolved[key]) {
           walk(branch, d + 1);
@@ -141,8 +147,8 @@ function branchesOf(node, root, depth = 0) {
  *   schema-valued `additionalProperties` (covers x- extension keys).
  * Returns null when the path has no schema counterpart.
  */
-function lookupSchemaPath(schema, segments) {
-  let node = schema;
+export function lookupSchemaPath(schema: Record<string, any>, segments: PathSegments): SchemaNode {
+  let node: any = schema;
   for (const segment of segments) {
     if (typeof segment === 'number') {
       const resolved = resolveRef(node, schema);
@@ -152,7 +158,7 @@ function lookupSchemaPath(schema, segments) {
       node = resolved.items;
       continue;
     }
-    let next = null;
+    let next: any = null;
     const branches = branchesOf(node, schema);
     for (const branch of branches) {
       if (branch.properties && Object.prototype.hasOwnProperty.call(branch.properties, segment)) {
@@ -192,7 +198,7 @@ function lookupSchemaPath(schema, segments) {
 }
 
 /** Trim a description to `max` characters, ending truncated text with an ellipsis. */
-function truncate(text, max = MAX_DESCRIPTION_LENGTH) {
+function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
   const clean = String(text).trim();
   return clean.length <= max ? clean : clean.slice(0, max - 1).trimEnd() + '…';
 }
@@ -203,11 +209,11 @@ function truncate(text, max = MAX_DESCRIPTION_LENGTH) {
  * `enum`, or `const`/single-value `enum` branches of oneOf/anyOf). Returns
  * null when there is nothing meaningful to show.
  */
-function buildHoverText(schemaNode, segments) {
+export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): string | null {
   if (!schemaNode) {
     return null;
   }
-  const lines = [];
+  const lines: string[] = [];
   const displayPath = segments.filter(s => typeof s === 'string').join('.');
   if (displayPath) {
     lines.push(`**\`${displayPath}\`**`);
@@ -222,7 +228,7 @@ function buildHoverText(schemaNode, segments) {
   if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
     lines.push(`*Allowed values*: ${schemaNode.enum.map(v => '`' + v + '`').join(', ')}`);
   } else if (schemaNode.oneOf || schemaNode.anyOf) {
-    const options = [];
+    const options: unknown[] = [];
     for (const branch of schemaNode.oneOf || schemaNode.anyOf || []) {
       if (branch && branch.const !== undefined) {
         options.push(branch.const);
@@ -236,5 +242,3 @@ function buildHoverText(schemaNode, segments) {
   }
   return lines.length > 0 ? lines.join('\n\n') : null;
 }
-
-module.exports = { pathAtOffset, resolveRef, branchesOf, lookupSchemaPath, buildHoverText };

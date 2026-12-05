@@ -3,7 +3,7 @@
   "displayName": "Docker Compose Syntax",
   "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yaml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
   "version": "0.3.2",
-  "main": "./extension.js",
+  "main": "./out/extension.js",
   "activationEvents": [
     "onLanguage:docker-compose",
     "onStartupFinished"
@@ -125,13 +125,19 @@
     }
   },
   "scripts": {
-    "test": "node test/extension.test.js && node test/grammar.test.js && node test/hover.test.js"
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node out/test/extension.test.js && node out/test/grammar.test.js && node out/test/hover.test.js"
   },
   "dependencies": {
     "ajv": "^8.17.1",
     "yaml": "^2.6.0"
   },
   "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "1.70.0",
+    "typescript": "^5.5.0",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.2.0"
   }

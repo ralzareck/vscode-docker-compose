@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `out/` with `tsc` (strict mode), `main` now points to `./out/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
+
 ### Fixed
 
 - Injection scopes renamed to standard TextMate prefixes (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`, each suffixed `.docker-compose`). Themes match scopes by prefix, so the previous fully custom names (`top.keys.*`, `element.keys.*`, ...) matched no theme rule and the Compose highlighting rendered in the default color in every existing theme.

@@ -5,15 +5,15 @@
  * - Validate compose files against the official compose-spec JSON schema
  *   (JSON Schema draft 2020-12) using ajv, and report errors as diagnostics.
  * - Provide hover documentation for Compose keys and values, resolved from
- *   the same schema (see ./hover.js for the schema-walking logic).
+ *   the same schema (see ./hover for the schema-walking logic).
  * - Expose the "Update Compose Schema" and "Show Output Log" commands.
  */
-const fs = require('fs');
-const https = require('https');
-const vscode = require('vscode');
-const { Ajv2020 } = require('ajv/dist/2020');
-const YAML = require('yaml');
-const { pathAtOffset, lookupSchemaPath, buildHoverText } = require('./hover');
+import * as fs from 'fs';
+import * as https from 'https';
+import * as vscode from 'vscode';
+import { Ajv2020 } from 'ajv/dist/2020';
+import * as YAML from 'yaml';
+import { pathAtOffset, lookupSchemaPath, buildHoverText } from './hover';
 
 /** Source name shown next to diagnostics in the Problems panel. */
 const DIAGNOSTIC_SOURCE = 'docker-compose-syntax';
@@ -31,26 +31,31 @@ const MAX_FILE_BYTES = 2000000;
  */
 const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose[\w.-]*\.yaml(?:\.j2)?$/i;
 
-/** Compiled ajv validator ({ validate, version }), or null if loading failed. */
-let validator = null;
+/** Compiled ajv validator, or null if loading/compilation failed. */
+interface Validator {
+  validate: ReturnType<Ajv2020['compile']>;
+  version: string;
+}
+
+let validator: Validator | null = null;
 /** Diagnostic collection shared by all validated documents. */
-let diagnostics = null;
+let diagnostics: vscode.DiagnosticCollection | null = null;
 /** Output channel used by log() for activation and validation traces. */
-let outputChannel = null;
+let outputChannel: vscode.OutputChannel | null = null;
 /** The currently active schema object (also used by the hover provider). */
-let schema = null;
+let schema: Record<string, any> | null = null;
 /** Parsed YAML ASTs keyed by "uri#version" so hovers avoid re-parsing. */
-const yamlDocCache = new Map();
+const yamlDocCache = new Map<string, any>();
 
 /** Append a timestamped line to the output channel (no-op before activation). */
-function log(message) {
+function log(message: string): void {
   if (outputChannel) {
     outputChannel.appendLine(`[${new Date().toISOString()}] ${message}`);
   }
 }
 
 /** Extension entry point: wire up diagnostics, commands and the hover provider. */
-function activate(context) {
+export function activate(context: vscode.ExtensionContext): void {
   diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   outputChannel = vscode.window.createOutputChannel('Docker Compose Syntax');
   context.subscriptions.push(diagnostics, outputChannel);
@@ -67,13 +72,13 @@ function activate(context) {
       validateDocument(event.document);
     }),
     vscode.workspace.onDidCloseTextDocument(document => {
-      diagnostics.delete(document.uri);
+      diagnostics!.delete(document.uri);
       yamlDocCache.delete(documentCacheKey(document));
     }),
     vscode.commands.registerCommand('docker-compose-syntax.updateSchema', () => updateSchema(context)),
-    vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true)),
+    vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel!.show(true)),
     vscode.languages.registerHoverProvider(hoverSelector(), {
-      provideHover: (document, position) => provideHover(document, position)
+      provideHover: (document: vscode.TextDocument, position: vscode.Position) => provideHover(document, position)
     })
   );
 
@@ -81,7 +86,7 @@ function activate(context) {
   vscode.workspace.textDocuments.forEach(validateDocument);
 }
 
-function deactivate() {}
+export function deactivate(): void {}
 
 /**
  * Build the schema validator: prefer a schema previously downloaded with the
@@ -89,9 +94,9 @@ function deactivate() {}
  * bundled schemas/compose-spec.json. Compiling with Ajv2020 also acts as a
  * sanity check on the schema itself.
  */
-function loadValidator(context) {
-  let loadedSchema = null;
-  const stored = context.globalState.get(SCHEMA_STATE_KEY);
+function loadValidator(context: vscode.ExtensionContext): void {
+  let loadedSchema: Record<string, any> | null = null;
+  const stored = context.globalState.get<string>(SCHEMA_STATE_KEY);
   if (typeof stored === 'string') {
     try {
       loadedSchema = JSON.parse(stored);
@@ -102,12 +107,16 @@ function loadValidator(context) {
   if (!loadedSchema) {
     try {
       loadedSchema = JSON.parse(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
-    } catch (error) {
+    } catch (error: any) {
       console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
       log(`ERROR: cannot load bundled schema: ${error.message}`);
       validator = null;
       return;
     }
+  }
+  if (!loadedSchema) {
+    validator = null;
+    return;
   }
   try {
     // allErrors: report every violation, strict: false to tolerate the
@@ -115,7 +124,7 @@ function loadValidator(context) {
     const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true });
     validator = { validate: ajv.compile(loadedSchema), version: loadedSchema.$id || 'compose_spec.json' };
     schema = loadedSchema;
-  } catch (error) {
+  } catch (error: any) {
     console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema:`, error.message);
     log(`ERROR: cannot compile schema: ${error.message}`);
     validator = null;
@@ -127,37 +136,37 @@ function loadValidator(context) {
  * verify it still compiles before replacing the working copy, then persist it
  * in globalState and re-validate every open document.
  */
-async function updateSchema(context) {
-  const url = vscode.workspace
+async function updateSchema(context: vscode.ExtensionContext): Promise<void> {
+  const url: string = vscode.workspace
     .getConfiguration('dockerComposeSyntax')
     .get('schemaUrl', 'https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json');
 
-  let schema;
+  let downloaded: Record<string, any>;
   try {
-    schema = await fetchJson(url);
-  } catch (error) {
+    downloaded = await fetchJson(url);
+  } catch (error: any) {
     await vscode.window.showErrorMessage(`Docker Compose Syntax: could not fetch schema from ${url}: ${error.message}`);
     return;
   }
 
   try {
-    new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true }).compile(schema);
-  } catch (error) {
+    new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true }).compile(downloaded);
+  } catch (error: any) {
     await vscode.window.showErrorMessage(`Docker Compose Syntax: downloaded schema is not valid: ${error.message}`);
     return;
   }
 
-  await context.globalState.update(SCHEMA_STATE_KEY, JSON.stringify(schema));
+  await context.globalState.update(SCHEMA_STATE_KEY, JSON.stringify(downloaded));
   loadValidator(context);
   revalidateAll();
-  await vscode.window.showInformationMessage(`Docker Compose Syntax: schema updated (${validator.version})`);
+  await vscode.window.showInformationMessage(`Docker Compose Syntax: schema updated (${validator!.version})`);
 }
 
 /** Minimal HTTPS GET returning the parsed JSON body, following up to 3 redirects. */
-function fetchJson(url, redirects = 3) {
+function fetchJson(url: string, redirects = 3): Promise<Record<string, any>> {
   return new Promise((resolve, reject) => {
     const request = https.get(url, response => {
-      if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location && redirects > 0) {
+      if (response.statusCode! >= 300 && response.statusCode! < 400 && response.headers.location && redirects > 0) {
         response.resume();
         resolve(fetchJson(new URL(response.headers.location, url).toString(), redirects - 1));
         return;
@@ -169,7 +178,7 @@ function fetchJson(url, redirects = 3) {
       }
       let body = '';
       response.setEncoding('utf8');
-      response.on('data', chunk => (body += chunk));
+      response.on('data', (chunk: string) => (body += chunk));
       response.on('end', () => {
         try {
           resolve(JSON.parse(body));
@@ -189,21 +198,21 @@ function fetchJson(url, redirects = 3) {
  * compose file name (when the language id is plain `yaml`). Returns null for
  * documents this extension should ignore.
  */
-function isComposeDocument(document) {
+export function isComposeDocument(document: vscode.TextDocument): string | null {
   if (document.languageId === 'docker-compose') {
     return 'docker-compose language id';
   }
   const fileName = String(document.fileName || '').split(/[\\/]/).pop();
-  if (COMPOSE_FILENAME_PATTERN.test(fileName)) {
+  if (fileName && COMPOSE_FILENAME_PATTERN.test(fileName)) {
     return `file name match (${fileName})`;
   }
   return null;
 }
 
 /** Validate one document if it is a compose file, replacing its diagnostics. */
-function validateDocument(document) {
+function validateDocument(document: vscode.TextDocument): void {
   const reason = isComposeDocument(document);
-  if (!reason) {
+  if (!reason || !diagnostics) {
     return;
   }
   if (document.getText().length > MAX_FILE_BYTES) {
@@ -216,7 +225,7 @@ function validateDocument(document) {
 }
 
 /** Re-validate every currently open document (used after a schema update). */
-function revalidateAll() {
+function revalidateAll(): void {
   vscode.workspace.textDocuments.forEach(validateDocument);
 }
 
@@ -226,20 +235,20 @@ function revalidateAll() {
  * only run the ajv schema validation once the document is syntactically valid
  * — ajv errors on a broken AST would be misleading.
  */
-function validateText(document) {
+export function validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
   if (!validator) {
     return [];
   }
-  let yamlDoc;
+  let yamlDoc: YAML.Document.Parsed;
   try {
     yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
-  } catch (error) {
+  } catch (error: any) {
     return [
       makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error.message}`)
     ];
   }
 
-  const result = [];
+  const result: vscode.Diagnostic[] = [];
   for (const error of yamlDoc.errors.slice(0, MAX_DIAGNOSTICS)) {
     const range = rangeFromOffsets(document, error.pos && error.pos[0], error.pos && error.pos[1]);
     result.push(makeDiagnostic(document, range, `Invalid YAML: ${error.message.split('\n')[0]}`));
@@ -250,7 +259,7 @@ function validateText(document) {
 
   if (!validator.validate(yamlDoc.toJS())) {
     for (const error of validator.validate.errors || []) {
-      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message));
+      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message || String(error.keyword || 'schema validation failed')));
       if (result.length >= MAX_DIAGNOSTICS) {
         break;
       }
@@ -268,17 +277,17 @@ function validateText(document) {
  * - Other errors underline the node at error.instancePath, walking up to the
  *   closest existing ancestor if the node itself is not in the document.
  */
-function rangeForError(document, yamlDoc, error) {
-  const keys = (error.instancePath || '')
+function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, error: any): vscode.Range {
+  const keys: Array<string | number> = (error.instancePath || '')
     .split('/')
     .filter(Boolean)
-    .map(segment => segment.replace(/~1/g, '/').replace(/~0/g, '~'))
+    .map((segment: string) => segment.replace(/~1/g, '/').replace(/~0/g, '~'))
     .map(toKey);
 
   if (error.keyword === 'required' && error.params && error.params.missingProperty) {
     keys.push(toKey(error.params.missingProperty));
   }
-  const extraProperty =
+  const extraProperty: string | undefined =
     (error.params && error.params.additionalProperty) ||
     (error.params && error.params.unevaluatedProperty);
   if ((error.keyword === 'additionalProperties' || error.keyword === 'unevaluatedProperties') && extraProperty) {
@@ -286,7 +295,7 @@ function rangeForError(document, yamlDoc, error) {
     // Prefer the precise range of the offending key node itself.
     const parent = getNode(yamlDoc, keys.slice(0, -1));
     const keyNode = parent && parent.items
-      ? parent.items.find(item => item.key && String(item.key.value) === String(extraProperty))
+      ? parent.items.find((item: any) => item.key && String(item.key.value) === String(extraProperty))
       : null;
     if (keyNode && keyNode.key && Array.isArray(keyNode.key.range)) {
       return rangeFromOffsets(document, keyNode.key.range[0], keyNode.key.range[keyNode.key.range.length - 1]);
@@ -310,7 +319,7 @@ function rangeForError(document, yamlDoc, error) {
 }
 
 /** Look up a node by key path in the YAML AST, returning null on any failure. */
-function getNode(yamlDoc, keys) {
+function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): any {
   try {
     return yamlDoc.getIn(keys, true);
   } catch (error) {
@@ -319,12 +328,12 @@ function getNode(yamlDoc, keys) {
 }
 
 /** Convert a JSON Pointer segment to a map key: numeric segments become array indices. */
-function toKey(segment) {
+function toKey(segment: string): string | number {
   return /^\d+$/.test(segment) ? Number(segment) : segment;
 }
 
 /** Convert byte offsets into a Range, falling back to the document start. */
-function rangeFromOffsets(document, start, end) {
+function rangeFromOffsets(document: vscode.TextDocument, start: unknown, end: unknown): vscode.Range {
   if (typeof start !== 'number' || typeof end !== 'number' || start >= end) {
     return new vscode.Range(0, 0, 0, 1);
   }
@@ -332,14 +341,14 @@ function rangeFromOffsets(document, start, end) {
 }
 
 /** Build an error-severity diagnostic stamped with this extension's source. */
-function makeDiagnostic(document, range, message) {
+function makeDiagnostic(document: vscode.TextDocument, range: vscode.Range, message: string): vscode.Diagnostic {
   const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Error);
   diagnostic.source = DIAGNOSTIC_SOURCE;
   return diagnostic;
 }
 
 /** Cache key identifying a specific version of a document. */
-function documentCacheKey(document) {
+function documentCacheKey(document: vscode.TextDocument): string {
   return `${document.uri.toString()}#${document.version}`;
 }
 
@@ -348,12 +357,12 @@ function documentCacheKey(document) {
  * every cursor move, so the cache keyed by "uri#version" avoids re-parsing
  * the same text repeatedly; the cache is reset once it grows past 50 entries.
  */
-function getYamlDoc(document) {
+function getYamlDoc(document: vscode.TextDocument): any {
   const key = documentCacheKey(document);
   if (yamlDocCache.has(key)) {
     return yamlDocCache.get(key);
   }
-  let yamlDoc = null;
+  let yamlDoc: any = null;
   try {
     yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
   } catch (error) {
@@ -371,7 +380,7 @@ function getYamlDoc(document) {
  * plain-yaml files whose names match the compose patterns (same .yaml-only
  * recognition as the validator).
  */
-function hoverSelector() {
+function hoverSelector(): vscode.DocumentSelector {
   return [
     { language: 'docker-compose' },
     { language: 'yaml', pattern: '**/compose*.yaml' },
@@ -385,7 +394,7 @@ function hoverSelector() {
  * Hover provider: resolve the key path under the cursor, look it up in the
  * schema, and render path + description + type + allowed values as Markdown.
  */
-function provideHover(document, position) {
+export function provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | null {
   if (!schema) {
     return null;
   }
@@ -406,9 +415,3 @@ function provideHover(document, position) {
   markdown.isTrusted = false;
   return new vscode.Hover(markdown);
 }
-
-module.exports = { activate, deactivate };
-// Extra exports are for the test suite (no vscode-side consumers).
-module.exports.analyzeText = validateText;
-module.exports.isComposeDocument = isComposeDocument;
-module.exports.provideHover = provideHover;
