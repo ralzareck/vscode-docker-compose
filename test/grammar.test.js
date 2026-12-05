@@ -1,3 +1,16 @@
+/**
+ * Tests for the injection grammar (syntaxes/docker-compose.tmLanguage.json).
+ *
+ * Tokenizes a representative compose file with the real TextMate engine
+ * (vscode-textmate + the Oniguruma WASM regex engine — the same engine VS
+ * Code uses) and asserts, scope by scope, that:
+ * - the injection rules land on the expected tokens (top-level keys,
+ *   second-layer element keys, attribute keys, enum values, ${VAR}), and
+ * - the bundled base YAML grammar is unaffected (comments, strings, numbers,
+ *   booleans, mapping keys still get their own scopes).
+ *
+ * Run with `npm test`.
+ */
 const fs = require('fs');
 const path = require('path');
 const vscodeTextmate = require('vscode-textmate');
@@ -5,6 +18,8 @@ const oniguruma = require('vscode-oniguruma');
 
 const repo = path.join(__dirname, '..');
 
+// Sample covering every injection rule and the base YAML constructs. Note
+// the escaped \${HOME} so the template literal keeps the literal ${...} text.
 const sample = `# docker-compose syntax test
 name: my-stack
 version: "3.9"
@@ -53,6 +68,11 @@ volumes:
     external: true
 `;
 
+/**
+ * Load both grammars into a Registry (getInjections — not `injections` — is
+ * what wires the injection grammar into the base grammar in vscode-textmate)
+ * and tokenize the sample line by line, collecting every token text per scope.
+ */
 async function tokenize(sampleText) {
   await oniguruma.loadWASM(fs.readFileSync(require.resolve('vscode-oniguruma/release/onig.wasm')).buffer);
   const onigLib = Promise.resolve({
@@ -105,6 +125,7 @@ function check(label, cond, extra) {
 (async () => {
   const found = await tokenize(sample);
 
+  // Every listed token must appear under its injection scope.
   const checks = [
     ['keyword.control.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
     ['entity.name.type.docker-compose', ['web', 'db', 'frontend', 'data']],
@@ -119,16 +140,22 @@ function check(label, cond, extra) {
     check(`injection scope ${scope}`, missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : got.size + ' distinct tokens');
   }
 
+  // Second-layer element scope: service/network/volume names get it, known
+  // attribute keys (image, context, deploy) do not.
   const elementKeys = found['entity.name.type.docker-compose'] || new Set();
   check('element keys: second-layer service/network names scoped, attribute keys not',
     ['web', 'db', 'frontend', 'data'].every(k => elementKeys.has(k)) &&
     !elementKeys.has('image') && !elementKeys.has('context') && !elementKeys.has('deploy'),
     [...elementKeys].join(', '));
 
+  // Include-order precedence: at exactly 2 spaces, an attribute key matches
+  // both element and attribute patterns, and attribute-keys (listed first)
+  // must win.
   const attributeKeys = found['entity.name.function.docker-compose'] || new Set();
   check('attribute keys: 2-space attribute keys resolve to attribute scope (include-order precedence)',
     attributeKeys.has('restart') && attributeKeys.has('environment') && !elementKeys.has('restart'));
 
+  // The bundled YAML fork must keep doing its job underneath the injections.
   const commentTokens = [...(found['comment.line.number-sign.docker-compose'] || new Set())];
   check('base YAML: comments still highlighted', commentTokens.some(t => t.includes('syntax test')), commentTokens.join(' | '));
   check('base YAML: double-quoted strings still highlighted',
