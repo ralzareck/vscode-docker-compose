@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `out/` with `tsc` (strict mode), `main` now points to `./out/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
+- Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `dist/` with `tsc` (strict mode), `main` now points to `./dist/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
 
 ### Fixed
 

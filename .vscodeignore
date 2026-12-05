@@ -1,6 +1,6 @@
 .vscode/**
 src/**
-out/test/**
+dist/test/**
 tsconfig.json
 samples/**
 .gitignore

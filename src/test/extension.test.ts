@@ -4,7 +4,7 @@
  * extension.ts requires the `vscode` API, which only exists inside a VS Code
  * host. Instead of launching one, this suite hooks Module._load and serves a
  * minimal stub for any `require('vscode')`, letting the real extension code
- * run under plain Node (against the compiled out/extension.js). Run with
+ * run under plain Node (against the compiled dist/extension.js). Run with
  * `npm test`.
  */
 import * as path from 'path';
@@ -63,7 +63,7 @@ const origLoad = (Module as any)._load;
 
 // Loaded with require() (not import) so the Module._load hook above is in
 // place before vscode is first requested.
-const ext: any = require(path.join(repo, 'out', 'extension.js'));
+const ext: any = require(path.join(repo, 'dist', 'extension.js'));
 
 // Activation context good enough for loadValidator() to pick the bundled schema.
 const context = {

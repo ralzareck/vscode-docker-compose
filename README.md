@@ -60,7 +60,7 @@ The extension validates compose files against the official [compose-spec JSON sc
 ## Development
 
 - Open this folder in VS Code and press `F5` to launch an Extension Development Host with the grammar loaded.
-- The extension is written in **TypeScript**: sources live in `src/`, `npm test` / `vsce package` compile them to `out/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
+- The extension is written in **TypeScript**: sources live in `src/`, `npm test` / `vsce package` compile them to `dist/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
 - Run the test suite with:
   ```sh
   npm install
@@ -125,7 +125,7 @@ git push --follow-tags
 │   ├── extension.ts                   # schema validation (ajv 2020-12), diagnostics and hover provider
 │   ├── hover.ts                       # pure schema-hover logic (path resolution, $ref, Markdown)
 │   └── test/                          # test suite, compiled and run by `npm test`
-├── out/                               # compiled JavaScript (tsc output, committed)
+├── dist/                              # compiled JavaScript (tsc output, committed)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language
 ├── schemas/
 │   └── compose-spec.json              # bundled copy of the official Compose spec schema
