@@ -60,13 +60,14 @@ The extension validates compose files against the official [compose-spec JSON sc
 ## Development
 
 - Open this folder in VS Code and press `F5` to launch an Extension Development Host with the grammar loaded.
+- The extension is written in **TypeScript**: sources live in `src/`, `npm test` / `vsce package` compile them to `out/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
 - Run the test suite with:
   ```sh
   npm install
   npm test
   ```
-  - `test/extension.test.js` runs `extension.js` against a stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
-  - `test/grammar.test.js` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
+  - `src/test/extension.test.ts` runs the compiled extension against a stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
+  - `src/test/grammar.test.ts` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
 - Open a `compose.yaml` sample and check the scopes with the built-in inspector: `Developer: Inspect Editor Tokens and Scopes`.
 - Package a `.vsix` with:
   ```sh
@@ -120,13 +121,17 @@ git push --follow-tags
 ## Structure
 
 ```
-├── extension.js                       # schema validation (ajv 2020-12) and diagnostics
-├── test/                              # node test suite (npm test)
+├── src/
+│   ├── extension.ts                   # schema validation (ajv 2020-12), diagnostics and hover provider
+│   ├── hover.ts                       # pure schema-hover logic (path resolution, $ref, Markdown)
+│   └── test/                          # test suite, compiled and run by `npm test`
+├── out/                               # compiled JavaScript (tsc output, committed)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language
 ├── schemas/
 │   └── compose-spec.json              # bundled copy of the official Compose spec schema
 ├── syntaxes/
 │   ├── yaml.tmLanguage                # fork of VS Code's YAML grammar, scopeName: source.docker-compose
 │   └── docker-compose.tmLanguage.json # injection grammar with Compose keywords
+├── tsconfig.json
 └── package.json
 ```

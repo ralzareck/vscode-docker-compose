@@ -1,7 +1,8 @@
 .vscode/**
-test/**
-samples/**
 src/**
+out/test/**
+tsconfig.json
+samples/**
 .gitignore
 package-lock.json
 npm-shrinkwrap.json
