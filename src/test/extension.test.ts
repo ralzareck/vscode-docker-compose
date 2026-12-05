@@ -8,6 +8,7 @@
  * `npm test`.
  */
 import * as path from 'path';
+import { check, finish } from './support';
 
 // Required with require() (not import) so that Module._load stays writable:
 // an `import * as` namespace copy would be read-only under esModuleInterop.
@@ -150,12 +151,6 @@ function fakeDoc(text: string, overrides: any = {}): any {
   }, overrides);
 }
 
-let failures = 0;
-function check(label: string, cond: boolean, extra?: any): void {
-  console.log((cond ? 'PASS' : 'FAIL'), label, extra || '');
-  if (!cond) failures++;
-}
-
 // A fully valid file must produce no diagnostics at all.
 const okDiags = ext.validateText(fakeDoc(validSample));
 check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map((d: Diagnostic) => d.message)));
@@ -201,8 +196,4 @@ check('isComposeDocument: unrelated yaml file rejected',
 check('isComposeDocument: unrelated language and file name rejected',
   ext.isComposeDocument(fakeDoc(validSample, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
 
-if (failures > 0) {
-  console.log(`FAILURES: ${failures}`);
-  process.exit(1);
-}
-console.log('extension.test: ALL-PASS');
+finish('extension.test');

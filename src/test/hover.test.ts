@@ -10,6 +10,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { pathAtOffset, lookupSchemaPath, buildHoverText } from '../hover';
 import * as YAML from 'yaml';
+import { check, finish } from './support';
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
@@ -49,12 +50,6 @@ function hoverAt(text: string, needle: string, occurrence = 1): { segments: Arra
   const segments = pathAtOffset(doc, offsetOf(text, needle, occurrence) + 1);
   const node = segments ? lookupSchemaPath(schema, segments) : null;
   return { segments, text: buildHoverText(node, segments || []) };
-}
-
-let failures = 0;
-function check(label: string, cond: boolean, extra?: any): void {
-  console.log((cond ? 'PASS' : 'FAIL'), label, extra || '');
-  if (!cond) failures++;
 }
 
 // Top-level key resolves to the schema's root `services` property.
@@ -100,8 +95,4 @@ const outside = (() => {
 })();
 check('path at doc start -> non-null', Array.isArray(outside));
 
-if (failures > 0) {
-  console.log(`FAILURES: ${failures}`);
-  process.exit(1);
-}
-console.log('hover.test: ALL-PASS');
+finish('hover.test');

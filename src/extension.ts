@@ -31,6 +31,13 @@ const MAX_FILE_BYTES = 2000000;
  */
 const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose[\w.-]*\.yaml(?:\.j2)?$/i;
 
+/**
+ * ajv configuration shared by the bundled and downloaded schema compilations:
+ * allErrors reports every violation, strict: false tolerates the spec's
+ * informal keywords, allowUnionTypes accepts array "type" values.
+ */
+const AJV_OPTIONS = { allErrors: true, strict: false, allowUnionTypes: true };
+
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {
   validate: ReturnType<Ajv2020['compile']>;
@@ -88,6 +95,18 @@ export function activate(context: vscode.ExtensionContext): void {
 
 export function deactivate(): void {}
 
+/** Parse a JSON string, returning null on anything that is not valid JSON. */
+function parseSchemaJson(text: string | undefined | null): Record<string, any> | null {
+  if (typeof text !== 'string') {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Build the schema validator: prefer a schema previously downloaded with the
  * "Update Compose Schema" command (cached in globalState), fall back to the
@@ -95,23 +114,13 @@ export function deactivate(): void {}
  * sanity check on the schema itself.
  */
 function loadValidator(context: vscode.ExtensionContext): void {
-  let loadedSchema: Record<string, any> | null = null;
-  const stored = context.globalState.get<string>(SCHEMA_STATE_KEY);
-  if (typeof stored === 'string') {
-    try {
-      loadedSchema = JSON.parse(stored);
-    } catch (error) {
-      loadedSchema = null;
-    }
-  }
+  let loadedSchema = parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY));
   if (!loadedSchema) {
     try {
-      loadedSchema = JSON.parse(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
+      loadedSchema = parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
     } catch (error: any) {
       console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
       log(`ERROR: cannot load bundled schema: ${error.message}`);
-      validator = null;
-      return;
     }
   }
   if (!loadedSchema) {
@@ -119,10 +128,10 @@ function loadValidator(context: vscode.ExtensionContext): void {
     return;
   }
   try {
-    // allErrors: report every violation, strict: false to tolerate the
-    // spec's informal keywords, allowUnionTypes for array "type" values.
-    const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true });
-    validator = { validate: ajv.compile(loadedSchema), version: loadedSchema.$id || 'compose_spec.json' };
+    validator = {
+      validate: new Ajv2020(AJV_OPTIONS).compile(loadedSchema),
+      version: loadedSchema.$id || 'compose_spec.json'
+    };
     schema = loadedSchema;
   } catch (error: any) {
     console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema:`, error.message);
@@ -150,7 +159,7 @@ async function updateSchema(context: vscode.ExtensionContext): Promise<void> {
   }
 
   try {
-    new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true }).compile(downloaded);
+    new Ajv2020(AJV_OPTIONS).compile(downloaded);
   } catch (error: any) {
     await vscode.window.showErrorMessage(`Docker Compose Syntax: downloaded schema is not valid: ${error.message}`);
     return;
@@ -259,7 +268,7 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
 
   if (!validator.validate(yamlDoc.toJS())) {
     for (const error of validator.validate.errors || []) {
-      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message || String(error.keyword || 'schema validation failed')));
+      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message || error.keyword || 'schema validation failed'));
       if (result.length >= MAX_DIAGNOSTICS) {
         break;
       }
@@ -281,8 +290,7 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   const keys: Array<string | number> = (error.instancePath || '')
     .split('/')
     .filter(Boolean)
-    .map((segment: string) => segment.replace(/~1/g, '/').replace(/~0/g, '~'))
-    .map(toKey);
+    .map((segment: string) => toKey(segment.replace(/~1/g, '/').replace(/~0/g, '~')));
 
   if (error.keyword === 'required' && error.params && error.params.missingProperty) {
     keys.push(toKey(error.params.missingProperty));
@@ -297,25 +305,26 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
     const keyNode = parent && parent.items
       ? parent.items.find((item: any) => item.key && String(item.key.value) === String(extraProperty))
       : null;
-    if (keyNode && keyNode.key && Array.isArray(keyNode.key.range)) {
-      return rangeFromOffsets(document, keyNode.key.range[0], keyNode.key.range[keyNode.key.range.length - 1]);
+    const keyRange = keyNode && keyNode.key ? nodeRange(document, keyNode.key) : null;
+    if (keyRange) {
+      return keyRange;
     }
   }
 
+  // The node may not exist (e.g. missing required property): underline the
+  // closest ancestor that does.
   let node = getNode(yamlDoc, keys);
-  if (!node) {
-    // The node may not exist (e.g. missing required property): underline the
-    // closest ancestor that does.
-    const ancestors = keys.slice();
-    while (ancestors.length && !node) {
-      ancestors.pop();
-      node = getNode(yamlDoc, ancestors);
-    }
+  for (let depth = keys.length; !node && depth > 0; depth--) {
+    node = getNode(yamlDoc, keys.slice(0, depth - 1));
   }
-  if (node && Array.isArray(node.range)) {
-    return rangeFromOffsets(document, node.range[0], node.range[node.range.length - 1]);
-  }
-  return new vscode.Range(0, 0, 0, 1);
+  return nodeRange(document, node) ?? new vscode.Range(0, 0, 0, 1);
+}
+
+/** Range of a YAML AST node, or null when the node has no source range. */
+function nodeRange(document: vscode.TextDocument, node: any): vscode.Range | null {
+  return node && Array.isArray(node.range)
+    ? rangeFromOffsets(document, node.range[0], node.range[node.range.length - 1])
+    : null;
 }
 
 /** Look up a node by key path in the YAML AST, returning null on any failure. */
@@ -406,8 +415,7 @@ export function provideHover(document: vscode.TextDocument, position: vscode.Pos
   if (!segments || segments.length === 0) {
     return null;
   }
-  const schemaNode = lookupSchemaPath(schema, segments);
-  const text = buildHoverText(schemaNode, segments);
+  const text = buildHoverText(lookupSchemaPath(schema, segments), segments);
   if (!text) {
     return null;
   }
