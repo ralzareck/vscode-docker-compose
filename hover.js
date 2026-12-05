@@ -1,12 +1,25 @@
+/**
+ * Schema-hover logic for Docker Compose files.
+ *
+ * This module is pure (no vscode dependency) so it can be unit-tested
+ * directly: it walks the YAML AST produced by the `yaml` package to find the
+ * key path under the cursor, resolves that path inside the compose-spec JSON
+ * schema (following $ref, allOf/oneOf/anyOf, patternProperties and list
+ * items), and renders the resulting documentation as Markdown.
+ */
 const { YAMLMap, YAMLSeq } = require('yaml');
 
+/** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
+/** Guard against infinite $ref / composition loops in (faulty) schemas. */
 const MAX_SCHEMA_DEPTH = 25;
 
+/** True when the node's [start, end] source range contains the offset. */
 function inRange(node, offset) {
   return Array.isArray(node.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
 }
 
+/** String value of a YAML key node (falls back to its raw source). */
 function keyValue(key) {
   if (!key) {
     return null;
@@ -14,6 +27,13 @@ function keyValue(key) {
   return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
 }
 
+/**
+ * Walk the YAML AST from the root down to the node containing `offset` and
+ * return its path as an array of segments: map keys as strings, sequence
+ * items as numeric indices (e.g. ['services', 'web', 'ports', 0]). Hovering
+ * a key returns the path INCLUDING that key, so `image` under services.web
+ * resolves to services.web.image.
+ */
 function pathAtOffset(yamlDoc, offset) {
   const path = [];
   let node = yamlDoc.contents;
@@ -25,6 +45,7 @@ function pathAtOffset(yamlDoc, offset) {
     if (node instanceof YAMLMap) {
       let descended = false;
       for (const pair of node.items) {
+        // Offset sits on the key itself: the key is the last path segment.
         if (pair.key && inRange(pair.key, offset)) {
           const key = keyValue(pair.key);
           if (key !== null) {
@@ -60,12 +81,18 @@ function pathAtOffset(yamlDoc, offset) {
         return path;
       }
     } else {
+      // Scalar: nothing left to descend into.
       return path;
     }
   }
   return path;
 }
 
+/**
+ * Follow local $ref pointers ("#/...") starting from the schema ROOT until a
+ * non-$ref node is reached. JSON Pointer escape sequences (~0 for ~, ~1 for
+ * /) are unescaped; depth-limited to guard against reference cycles.
+ */
 function resolveRef(node, root, depth = 0) {
   while (node && typeof node.$ref === 'string' && node.$ref.startsWith('#/') && depth < MAX_SCHEMA_DEPTH) {
     let target = root;
@@ -79,6 +106,12 @@ function resolveRef(node, root, depth = 0) {
   return node || null;
 }
 
+/**
+ * Flatten every concrete branch reachable from a schema node by expanding
+ * allOf/oneOf/anyOf compositions (recursively, resolving $refs along the
+ * way). Deduplicates already-visited nodes and is depth-limited, so cyclic
+ * schemas terminate.
+ */
 function branchesOf(node, root, depth = 0) {
   const out = [];
   const walk = (current, d) => {
@@ -99,6 +132,15 @@ function branchesOf(node, root, depth = 0) {
   return out;
 }
 
+/**
+ * Resolve a document path (from pathAtOffset) against the schema.
+ *
+ * - Numeric segment: descend into the array `items` schema.
+ * - String segment: try `properties` on every composition branch, then
+ *   `patternProperties` (regex match against the key), then fall back to a
+ *   schema-valued `additionalProperties` (covers x- extension keys).
+ * Returns null when the path has no schema counterpart.
+ */
 function lookupSchemaPath(schema, segments) {
   let node = schema;
   for (const segment of segments) {
@@ -149,11 +191,18 @@ function lookupSchemaPath(schema, segments) {
   return resolveRef(node, schema);
 }
 
+/** Trim a description to `max` characters, ending truncated text with an ellipsis. */
 function truncate(text, max = MAX_DESCRIPTION_LENGTH) {
   const clean = String(text).trim();
   return clean.length <= max ? clean : clean.slice(0, max - 1).trimEnd() + '…';
 }
 
+/**
+ * Render a resolved schema node as hover Markdown: the dotted document path,
+ * the official description, the expected type and the allowed values (from
+ * `enum`, or `const`/single-value `enum` branches of oneOf/anyOf). Returns
+ * null when there is nothing meaningful to show.
+ */
 function buildHoverText(schemaNode, segments) {
   if (!schemaNode) {
     return null;
