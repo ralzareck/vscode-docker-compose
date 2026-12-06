@@ -7,7 +7,9 @@
  * schema (following $ref, allOf/oneOf/anyOf, patternProperties and list
  * items), and renders the resulting documentation as Markdown.
  */
+import * as vscode from 'vscode';
 import { YAMLMap, YAMLSeq } from 'yaml';
+import { log } from './logging';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
@@ -230,20 +232,26 @@ export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): 
   if (!schemaNode) {
     return null;
   }
+  log(`buildHoverText: segments=${JSON.stringify(segments)}`, 'DEBUG');
+
   const lines: string[] = [];
-  const displayPath = segments.filter(s => typeof s === 'string').join('.');
-  if (displayPath) {
-    lines.push(`**\`${displayPath}\`**`);
+  const displayName = segments.filter(s => typeof s === 'string').at(-1);
+  if (displayName) {
+    log(`buildHoverText: displayName=${JSON.stringify(displayName)}`, 'INFO');
+    lines.push(`**\`${displayName}\`**`);
   }
   if (schemaNode.description) {
+    log(`buildHoverText: description=${truncate(schemaNode.description)}`, 'INFO');
     lines.push(truncate(schemaNode.description));
   }
   if (schemaNode.type) {
+    log(`buildHoverText: type=${JSON.stringify(schemaNode.type)}`, 'INFO');
     const type = Array.isArray(schemaNode.type) ? schemaNode.type.join(' | ') : schemaNode.type;
     lines.push(`*Type*: \`${type}\``);
   }
   const values = allowedValues(schemaNode);
   if (values.length > 0) {
+    log(`buildHoverText: values=${JSON.stringify(values)}`, 'INFO');
     lines.push(`*Allowed values*: ${values.map(v => '`' + v + '`').join(', ')}`);
   }
   return lines.length > 0 ? lines.join('\n\n') : null;

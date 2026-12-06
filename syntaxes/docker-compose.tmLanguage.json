@@ -60,7 +60,7 @@
     },
     "compose-enum-values": {
       "comment": "Well-known Compose enum values such as restart policies and depends_on conditions",
-      "match": ":\\s*(always|unless-stopped|on-failure|never|service_started|service_healthy|service_completed_successfully|healthy|missing|host|none|rebuild|sync)(?=\\s*(#.*)?$)",
+      "match": ":\\s*(always|unless-stopped|on-failure(:\\d+)?|never|service_started|service_healthy|service_completed_successfully|healthy|missing|host|none|rebuild|sync)(?=\\s*(#.*)?$)",
       "captures": {
         "1": {
           "name": "constant.character.set.regexp.docker-compose"

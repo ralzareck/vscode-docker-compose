@@ -60,7 +60,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
       loadedSchema = parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
     } catch (error: any) {
       console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
-      log(`ERROR: cannot load bundled schema: ${error.message}`);
+      log(`Cannot load bundled schema: ${error.message}`, 'ERROR');
     }
   }
   if (!loadedSchema) {
@@ -75,7 +75,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
     schema = loadedSchema;
   } catch (error: any) {
     console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema:`, error.message);
-    log(`ERROR: cannot compile schema: ${error.message}`);
+    log(`Cannot compile schema: ${error.message}`, 'ERROR');
     validator = null;
   }
 }
