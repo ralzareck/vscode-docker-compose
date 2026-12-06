@@ -1,0 +1,175 @@
+/**
+ * Schema validation of compose files: decide which documents to validate,
+ * run YAML parsing + ajv schema validation, and report errors as
+ * diagnostics. The compiled validator comes from ./schema.
+ */
+import * as vscode from 'vscode';
+import * as YAML from 'yaml';
+import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './constants';
+import { getValidator } from './schema';
+import { log } from './logging';
+
+/** Diagnostic collection shared by all validated documents. */
+let diagnostics: vscode.DiagnosticCollection | null = null;
+
+/** Create the shared diagnostic collection (caller pushes it to subscriptions). */
+export function initDiagnostics(): vscode.DiagnosticCollection {
+  diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
+  return diagnostics;
+}
+
+/**
+ * Decide whether a document should be validated, and return the reason for
+ * logging. Matches either the dedicated `docker-compose` language id or a
+ * compose file name (when the language id is plain `yaml`). Returns null for
+ * documents this extension should ignore.
+ */
+export function isComposeDocument(document: vscode.TextDocument): string | null {
+  if (document.languageId === 'docker-compose') {
+    return 'docker-compose language id';
+  }
+  const fileName = String(document.fileName || '').split(/[\\/]/).pop();
+  if (fileName && COMPOSE_FILENAME_PATTERN.test(fileName)) {
+    return `file name match (${fileName})`;
+  }
+  return null;
+}
+
+/** Validate one document if it is a compose file, replacing its diagnostics. */
+export function validateDocument(document: vscode.TextDocument): void {
+  const reason = isComposeDocument(document);
+  if (!reason || !diagnostics) {
+    return;
+  }
+  if (document.getText().length > MAX_FILE_BYTES) {
+    log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+    return;
+  }
+  const result = validateText(document);
+  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
+  diagnostics.set(document.uri, result);
+}
+
+/** Re-validate every currently open document (used after a schema update). */
+export function revalidateAll(): void {
+  vscode.workspace.textDocuments.forEach(validateDocument);
+}
+
+/**
+ * Core validation: parse the text with the `yaml` package (keeping source
+ * tokens so node ranges are available), report YAML syntax errors first, and
+ * only run the ajv schema validation once the document is syntactically valid
+ * — ajv errors on a broken AST would be misleading.
+ */
+export function validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
+  const currentValidator = getValidator();
+  if (!currentValidator) {
+    return [];
+  }
+  let yamlDoc: YAML.Document.Parsed;
+  try {
+    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
+  } catch (error: any) {
+    return [
+      makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error.message}`)
+    ];
+  }
+
+  const result: vscode.Diagnostic[] = [];
+  for (const error of yamlDoc.errors.slice(0, MAX_DIAGNOSTICS)) {
+    const range = rangeFromOffsets(document, error.pos && error.pos[0], error.pos && error.pos[1]);
+    result.push(makeDiagnostic(document, range, `Invalid YAML: ${error.message.split('\n')[0]}`));
+  }
+  if (yamlDoc.errors.length > 0) {
+    return result;
+  }
+
+  if (!currentValidator.validate(yamlDoc.toJS())) {
+    for (const error of currentValidator.validate.errors || []) {
+      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message || error.keyword || 'schema validation failed'));
+      if (result.length >= MAX_DIAGNOSTICS) {
+        break;
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Map an ajv error onto the YAML node it should underline.
+ *
+ * - `required` / `additionalProperties` / `unevaluatedProperties` errors point
+ *   at the missing or offending KEY, so the key name is appended to the path
+ *   and (when available) the key node's own range is used.
+ * - Other errors underline the node at error.instancePath, walking up to the
+ *   closest existing ancestor if the node itself is not in the document.
+ */
+function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, error: any): vscode.Range {
+  const keys: Array<string | number> = (error.instancePath || '')
+    .split('/')
+    .filter(Boolean)
+    .map((segment: string) => toKey(segment.replace(/~1/g, '/').replace(/~0/g, '~')));
+
+  if (error.keyword === 'required' && error.params && error.params.missingProperty) {
+    keys.push(toKey(error.params.missingProperty));
+  }
+  const extraProperty: string | undefined =
+    (error.params && error.params.additionalProperty) ||
+    (error.params && error.params.unevaluatedProperty);
+  if ((error.keyword === 'additionalProperties' || error.keyword === 'unevaluatedProperties') && extraProperty) {
+    keys.push(toKey(extraProperty));
+    // Prefer the precise range of the offending key node itself.
+    const parent = getNode(yamlDoc, keys.slice(0, -1));
+    const keyNode = parent && parent.items
+      ? parent.items.find((item: any) => item.key && String(item.key.value) === String(extraProperty))
+      : null;
+    const keyRange = keyNode && keyNode.key ? nodeRange(document, keyNode.key) : null;
+    if (keyRange) {
+      return keyRange;
+    }
+  }
+
+  // The node may not exist (e.g. missing required property): underline the
+  // closest ancestor that does.
+  let node = getNode(yamlDoc, keys);
+  for (let depth = keys.length; !node && depth > 0; depth--) {
+    node = getNode(yamlDoc, keys.slice(0, depth - 1));
+  }
+  return nodeRange(document, node) ?? new vscode.Range(0, 0, 0, 1);
+}
+
+/** Range of a YAML AST node, or null when the node has no source range. */
+function nodeRange(document: vscode.TextDocument, node: any): vscode.Range | null {
+  return node && Array.isArray(node.range)
+    ? rangeFromOffsets(document, node.range[0], node.range[node.range.length - 1])
+    : null;
+}
+
+/** Look up a node by key path in the YAML AST, returning null on any failure. */
+function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): any {
+  try {
+    return yamlDoc.getIn(keys, true);
+  } catch (error) {
+    return null;
+  }
+}
+
+/** Convert a JSON Pointer segment to a map key: numeric segments become array indices. */
+function toKey(segment: string): string | number {
+  return /^\d+$/.test(segment) ? Number(segment) : segment;
+}
+
+/** Convert byte offsets into a Range, falling back to the document start. */
+function rangeFromOffsets(document: vscode.TextDocument, start: unknown, end: unknown): vscode.Range {
+  if (typeof start !== 'number' || typeof end !== 'number' || start >= end) {
+    return new vscode.Range(0, 0, 0, 1);
+  }
+  return new vscode.Range(document.positionAt(start), document.positionAt(end));
+}
+
+/** Build an error-severity diagnostic stamped with this extension's source. */
+function makeDiagnostic(document: vscode.TextDocument, range: vscode.Range, message: string): vscode.Diagnostic {
+  const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Error);
+  diagnostic.source = DIAGNOSTIC_SOURCE;
+  return diagnostic;
+}

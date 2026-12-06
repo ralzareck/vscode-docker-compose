@@ -1,0 +1,35 @@
+/**
+ * Shared constants for the extension. Grouped here so every sub-module can
+ * reference them without circular imports.
+ */
+
+/** Source name shown next to diagnostics in the Problems panel. */
+export const DIAGNOSTIC_SOURCE = 'docker-compose-syntax';
+
+/** Key under context.globalState where a user-downloaded schema is cached. */
+export const SCHEMA_STATE_KEY = 'dockerComposeSyntax.customSchema';
+
+/** Upper bound on diagnostics reported per document. */
+export const MAX_DIAGNOSTICS = 50;
+
+/** Files larger than this (bytes) are skipped to keep the extension responsive. */
+export const MAX_FILE_BYTES = 2000000;
+
+/**
+ * Fallback recognition when the language id is plain `yaml` (e.g. claimed by
+ * another extension or a files.associations entry): match compose file names
+ * such as compose.yaml, docker-compose.override.yaml or compose.prod.yaml.j2.
+ * Deliberately .yaml-only — .yml files are not claimed.
+ */
+export const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose[\w.-]*\.yaml(?:\.j2)?$/i;
+
+/**
+ * ajv configuration shared by the bundled and downloaded schema compilations:
+ * allErrors reports every violation, strict: false tolerates the spec's
+ * informal keywords, allowUnionTypes accepts array "type" values.
+ */
+export const AJV_OPTIONS = { allErrors: true, strict: false, allowUnionTypes: true };
+
+/** Default source the "Update Compose Schema" command downloads from. */
+export const DEFAULT_SCHEMA_URL =
+  'https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json';
