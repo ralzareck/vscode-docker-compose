@@ -1,11 +1,12 @@
 /**
  * Schema-hover logic for Docker Compose files.
  *
- * This module is pure (no vscode dependency) so it can be unit-tested
- * directly: it walks the YAML AST produced by the `yaml` package to find the
- * key path under the cursor, resolves that path inside the compose-spec JSON
- * schema (following $ref, allOf/oneOf/anyOf, patternProperties and list
- * items), and renders the resulting documentation as Markdown.
+ * The schema-walking logic itself is pure so it can be unit-tested directly:
+ * it walks the YAML AST produced by the `yaml` package to find the key path
+ * under the cursor, resolves that path inside the compose-spec JSON schema
+ * (following $ref, allOf/oneOf/anyOf, patternProperties and list items), and
+ * renders the resulting documentation as Markdown. Debug logging goes
+ * through ./logging (the only vscode dependency, via the output channel).
  */
 import * as vscode from 'vscode';
 import { YAMLMap, YAMLSeq } from 'yaml';

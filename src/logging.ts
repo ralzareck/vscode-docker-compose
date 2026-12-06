@@ -1,15 +1,33 @@
 /**
- * Output-channel logging shared by the schema loader, the validator and the
- * activation trace. The channel itself is created during activation and
- * disposed via context.subscriptions.
+ * Leveled output-channel logging shared by the schema loader, the validator,
+ * the hover logic and the activation trace. The channel itself is created
+ * during activation and disposed via context.subscriptions.
+ *
+ * The minimum level comes from the `dockerComposeSyntax.logLevel` setting
+ * (default INFO) and is read lazily on every log call, so changes to the
+ * setting take effect without a reload. Messages with a level below the
+ * configured minimum are dropped.
  */
 import * as vscode from 'vscode';
 
-const LOG_LEVELS = new Set(['DEBUG', 'INFO', 'WARN', 'ERROR', 'CRITICAL']);
-const DEFAULT_LOG_LEVEL = 'INFO';
-const SELECTED_LOG_LEVEL = vscode.workspace
-                          .getConfiguration('dockerComposeSyntax')
-                          .get('logLevel', DEFAULT_LOG_LEVEL);
+/** Supported levels, ordered from most to least verbose. */
+const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'CRITICAL'] as const;
+
+type LogLevel = (typeof LOG_LEVELS)[number];
+
+const DEFAULT_LOG_LEVEL: LogLevel = 'INFO';
+
+/** Read the configured minimum level, falling back to INFO on bad values. */
+function minimumLogLevel(): LogLevel {
+  try {
+    const configured = vscode.workspace
+      .getConfiguration('dockerComposeSyntax')
+      .get<string>('logLevel', DEFAULT_LOG_LEVEL);
+    return (LOG_LEVELS as readonly string[]).includes(configured) ? (configured as LogLevel) : DEFAULT_LOG_LEVEL;
+  } catch {
+    return DEFAULT_LOG_LEVEL;
+  }
+}
 
 let outputChannel: vscode.OutputChannel | null = null;
 
@@ -19,12 +37,16 @@ export function initOutputChannel(): vscode.OutputChannel {
   return outputChannel;
 }
 
-/** Append a timestamped line to the output channel (no-op before activation). */
-export function log(message: string, level: string = SELECTED_LOG_LEVEL): void {
-
-  if (outputChannel) {
-    if (LOG_LEVELS.has(level) && Array.from(LOG_LEVELS).indexOf(level) >= Array.from(LOG_LEVELS).indexOf(SELECTED_LOG_LEVEL)) {
-      outputChannel.appendLine(`[${new Date().toISOString()}] [${level}] ${message}`);
-    }
+/**
+ * Append a level-stamped, timestamped line to the output channel. No-op
+ * before activation and for messages below the configured minimum level.
+ */
+export function log(message: string, level: LogLevel = 'INFO'): void {
+  if (!outputChannel) {
+    return;
   }
+  if (LOG_LEVELS.indexOf(level) < LOG_LEVELS.indexOf(minimumLogLevel())) {
+    return;
+  }
+  outputChannel.appendLine(`[${new Date().toISOString()}] [${level}] ${message}`);
 }
