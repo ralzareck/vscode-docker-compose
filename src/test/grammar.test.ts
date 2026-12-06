@@ -15,6 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscodeTextmate from 'vscode-textmate';
 import * as oniguruma from 'vscode-oniguruma';
+import { check, finish } from './support';
 
 const repo = path.join(__dirname, '..', '..');
 
@@ -116,12 +117,6 @@ async function tokenize(sampleText: string): Promise<Record<string, Set<string>>
   return found;
 }
 
-let failures = 0;
-function check(label: string, cond: boolean, extra?: any): void {
-  console.log((cond ? 'PASS' : 'FAIL'), label, extra || '');
-  if (!cond) failures++;
-}
-
 (async () => {
   const found = await tokenize(sample);
 
@@ -165,11 +160,7 @@ function check(label: string, cond: boolean, extra?: any): void {
   check('base YAML: booleans still highlighted', (found['constant.language.boolean.docker-compose'] || new Set<string>()).has('true'));
   check('base YAML: mapping keys still highlighted', (found['entity.name.tag.docker-compose'] || new Set<string>()).has('db'));
 
-  if (failures > 0) {
-    console.log(`FAILURES: ${failures}`);
-    process.exit(1);
-  }
-  console.log('grammar.test: ALL-PASS');
+  finish('grammar.test');
 })().catch((error: Error) => {
   console.error('ERROR:', error.message);
   process.exit(2);

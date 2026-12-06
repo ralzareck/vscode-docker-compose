@@ -99,7 +99,7 @@ export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null 
  * non-$ref node is reached. JSON Pointer escape sequences (~0 for ~, ~1 for
  * /) are unescaped; depth-limited to guard against reference cycles.
  */
-export function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
+function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
   while (node && typeof node.$ref === 'string' && node.$ref.startsWith('#/') && depth < MAX_SCHEMA_DEPTH) {
     let target: any = root;
     for (const raw of (node.$ref as string).slice(2).split('/')) {
@@ -118,7 +118,7 @@ export function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 
  * way). Deduplicates already-visited nodes and is depth-limited, so cyclic
  * schemas terminate.
  */
-export function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Record<string, any>[] {
+function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Record<string, any>[] {
   const out: Record<string, any>[] = [];
   const walk = (current: SchemaNode, d: number): void => {
     const resolved = resolveRef(current, root);
@@ -139,12 +139,39 @@ export function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 
 }
 
 /**
+ * Find the schema of a string key across all composition branches: exact
+ * `properties` match first, then `patternProperties` (regex match), then a
+ * schema-valued `additionalProperties` fallback (covers x- extension keys).
+ */
+function matchProperty(branches: Record<string, any>[], segment: string): SchemaNode {
+  for (const branch of branches) {
+    if (branch.properties && Object.prototype.hasOwnProperty.call(branch.properties, segment)) {
+      return branch.properties[segment];
+    }
+    for (const [pattern, subSchema] of Object.entries<any>(branch.patternProperties ?? {})) {
+      try {
+        if (new RegExp(pattern).test(segment)) {
+          return subSchema;
+        }
+      } catch {
+        /* invalid pattern in schema - ignore */
+      }
+    }
+  }
+  for (const branch of branches) {
+    if (branch.additionalProperties && typeof branch.additionalProperties === 'object') {
+      return branch.additionalProperties;
+    }
+  }
+  return null;
+}
+
+/**
  * Resolve a document path (from pathAtOffset) against the schema.
  *
  * - Numeric segment: descend into the array `items` schema.
- * - String segment: try `properties` on every composition branch, then
- *   `patternProperties` (regex match against the key), then fall back to a
- *   schema-valued `additionalProperties` (covers x- extension keys).
+ * - String segment: match against `properties` / `patternProperties` /
+ *   `additionalProperties` across all composition branches.
  * Returns null when the path has no schema counterpart.
  */
 export function lookupSchemaPath(schema: Record<string, any>, segments: PathSegments): SchemaNode {
@@ -158,37 +185,7 @@ export function lookupSchemaPath(schema: Record<string, any>, segments: PathSegm
       node = resolved.items;
       continue;
     }
-    let next: any = null;
-    const branches = branchesOf(node, schema);
-    for (const branch of branches) {
-      if (branch.properties && Object.prototype.hasOwnProperty.call(branch.properties, segment)) {
-        next = branch.properties[segment];
-        break;
-      }
-      if (branch.patternProperties) {
-        for (const [pattern, subSchema] of Object.entries(branch.patternProperties)) {
-          try {
-            if (new RegExp(pattern).test(segment)) {
-              next = subSchema;
-              break;
-            }
-          } catch (error) {
-            /* invalid pattern in schema - ignore */
-          }
-        }
-        if (next) {
-          break;
-        }
-      }
-    }
-    if (!next) {
-      for (const branch of branches) {
-        if (branch.additionalProperties && typeof branch.additionalProperties === 'object') {
-          next = branch.additionalProperties;
-          break;
-        }
-      }
-    }
+    const next = matchProperty(branchesOf(node, schema), segment);
     if (!next) {
       return null;
     }
@@ -201,6 +198,26 @@ export function lookupSchemaPath(schema: Record<string, any>, segments: PathSegm
 function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
   const clean = String(text).trim();
   return clean.length <= max ? clean : clean.slice(0, max - 1).trimEnd() + '…';
+}
+
+/**
+ * Allowed values of a schema node: from `enum`, or from the `const` /
+ * single-value `enum` branches of a oneOf/anyOf composition. Empty when the
+ * schema defines none.
+ */
+function allowedValues(schemaNode: Record<string, any>): unknown[] {
+  if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
+    return schemaNode.enum;
+  }
+  const options: unknown[] = [];
+  for (const branch of schemaNode.oneOf || schemaNode.anyOf || []) {
+    if (branch && branch.const !== undefined) {
+      options.push(branch.const);
+    } else if (branch && branch.enum && branch.enum.length === 1) {
+      options.push(branch.enum[0]);
+    }
+  }
+  return options;
 }
 
 /**
@@ -225,20 +242,9 @@ export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): 
     const type = Array.isArray(schemaNode.type) ? schemaNode.type.join(' | ') : schemaNode.type;
     lines.push(`*Type*: \`${type}\``);
   }
-  if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
-    lines.push(`*Allowed values*: ${schemaNode.enum.map(v => '`' + v + '`').join(', ')}`);
-  } else if (schemaNode.oneOf || schemaNode.anyOf) {
-    const options: unknown[] = [];
-    for (const branch of schemaNode.oneOf || schemaNode.anyOf || []) {
-      if (branch && branch.const !== undefined) {
-        options.push(branch.const);
-      } else if (branch && branch.enum && branch.enum.length === 1) {
-        options.push(branch.enum[0]);
-      }
-    }
-    if (options.length > 0) {
-      lines.push(`*Allowed values*: ${options.map(v => '`' + v + '`').join(', ')}`);
-    }
+  const values = allowedValues(schemaNode);
+  if (values.length > 0) {
+    lines.push(`*Allowed values*: ${values.map(v => '`' + v + '`').join(', ')}`);
   }
   return lines.length > 0 ? lines.join('\n\n') : null;
 }
