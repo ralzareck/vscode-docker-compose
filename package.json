@@ -128,7 +128,8 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js"
+    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js",
+    "package": "npx @vscode/vsce package"
   },
   "dependencies": {
     "ajv": "^8.17.1",
