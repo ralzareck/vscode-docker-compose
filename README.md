@@ -122,10 +122,15 @@ git push --follow-tags
 
 ```
 ├── src/
-│   ├── extension.ts                   # schema validation (ajv 2020-12), diagnostics and hover provider
+│   ├── extension.ts                   # entry point: wires the sub-modules together
+│   ├── constants.ts                   # shared configuration values (patterns, limits, ajv options)
+│   ├── logging.ts                     # output-channel logging
+│   ├── schema.ts                      # ajv validator lifecycle + "Update Compose Schema" command
+│   ├── validation.ts                  # compose-file recognition and schema diagnostics
+│   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
 │   ├── hover.ts                       # pure schema-hover logic (path resolution, $ref, Markdown)
 │   └── test/                          # test suite, compiled and run by `npm test`
-├── dist/                              # compiled JavaScript (tsc output, committed)
+├── dist/                              # compiled JavaScript (tsc output, generated)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language
 ├── schemas/
 │   └── compose-spec.json              # bundled copy of the official Compose spec schema

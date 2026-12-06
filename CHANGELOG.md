@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `extension.ts` split into focused sub-modules: `constants.ts` (shared values), `logging.ts` (output channel), `schema.ts` (validator lifecycle and the Update Compose Schema command), `validation.ts` (document recognition and diagnostics) and `hoverProvider.ts` (hover provider and AST cache). `extension.ts` now only wires them together; behavior is unchanged.
+
+### Changed
+
 - Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing in `extension.ts`, extracted node-range / property-matching / allowed-values helpers in `hover.ts`, and a shared PASS/FAIL helper for the three test suites (`src/test/support.ts`).
 - Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `dist/` with `tsc` (strict mode), `main` now points to `./dist/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
 
