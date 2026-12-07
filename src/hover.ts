@@ -10,6 +10,8 @@
  */
 import * as vscode from 'vscode';
 import { YAMLMap, YAMLSeq } from 'yaml';
+
+import { DEFAULT_SCHEMA_URL } from './constants';
 import { log } from './logging';
 
 /** Longest schema description shown in a hover, in characters. */
@@ -23,12 +25,21 @@ type SchemaNode = Record<string, any> | null | undefined;
 /** Path segments identifying a node: map keys as strings, sequence items as indices. */
 export type PathSegments = Array<string | number>;
 
-/** True when the node's [start, end] source range contains the offset. */
+/** 
+ * True when the node's [start, end] source range contains the offset. 
+ * @param node The node to check.
+ * @param offset The offset to check.
+ * @returns True if the offset is within the node's range.
+ */
 function inRange(node: any, offset: number): boolean {
   return Array.isArray(node?.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
 }
 
-/** String value of a YAML key node (falls back to its raw source). */
+/** 
+ * String value of a YAML key node (falls back to its raw source). 
+ * @param key The YAML key node.
+ * @returns The string value or null.
+ */
 function keyValue(key: any): string | null {
   if (!key) {
     return null;
@@ -42,6 +53,9 @@ function keyValue(key: any): string | null {
  * items as numeric indices (e.g. ['services', 'web', 'ports', 0]). Hovering
  * a key returns the path INCLUDING that key, so `image` under services.web
  * resolves to services.web.image.
+ * @param yamlDoc The parsed YAML document.
+ * @param offset The offset to find the path for.
+ * @returns The path segments or null if the offset is outside the document.
  */
 export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null {
   const path: PathSegments = [];
@@ -101,6 +115,10 @@ export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null 
  * Follow local $ref pointers ("#/...") starting from the schema ROOT until a
  * non-$ref node is reached. JSON Pointer escape sequences (~0 for ~, ~1 for
  * /) are unescaped; depth-limited to guard against reference cycles.
+ * @param node The schema node to resolve.
+ * @param root The root of the schema document.
+ * @param depth The current recursion depth (for cycle detection).
+ * @returns The resolved schema node or null if it cannot be resolved.
  */
 function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
   while (node && typeof node.$ref === 'string' && node.$ref.startsWith('#/') && depth < MAX_SCHEMA_DEPTH) {
@@ -120,6 +138,10 @@ function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): Sch
  * allOf/oneOf/anyOf compositions (recursively, resolving $refs along the
  * way). Deduplicates already-visited nodes and is depth-limited, so cyclic
  * schemas terminate.
+ * @param node The schema node to expand.
+ * @param root The root of the schema document.
+ * @param depth The current recursion depth (for cycle detection).
+ * @returns An array of all reachable schema nodes.
  */
 function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Record<string, any>[] {
   const out: Record<string, any>[] = [];
@@ -145,6 +167,9 @@ function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Rec
  * Find the schema of a string key across all composition branches: exact
  * `properties` match first, then `patternProperties` (regex match), then a
  * schema-valued `additionalProperties` fallback (covers x- extension keys).
+ * @param branches The array of schema branches to search.
+ * @param segment The string segment to match.
+ * @returns The matching schema node or null if not found.
  */
 function matchProperty(branches: Record<string, any>[], segment: string): SchemaNode {
   for (const branch of branches) {
@@ -176,6 +201,9 @@ function matchProperty(branches: Record<string, any>[], segment: string): Schema
  * - String segment: match against `properties` / `patternProperties` /
  *   `additionalProperties` across all composition branches.
  * Returns null when the path has no schema counterpart.
+ * @param schema The root of the schema document.
+ * @param segments The path segments to resolve.
+ * @returns The resolved schema node or null if not found.
  */
 export function lookupSchemaPath(schema: Record<string, any>, segments: PathSegments): SchemaNode {
   let node: any = schema;
@@ -197,30 +225,89 @@ export function lookupSchemaPath(schema: Record<string, any>, segments: PathSegm
   return resolveRef(node, schema);
 }
 
-/** Trim a description to `max` characters, ending truncated text with an ellipsis. */
+/** 
+ * Trim a description to `max` characters, ending truncated text with an ellipsis. 
+ * @param text The text to truncate.
+ * @param max The maximum length of the returned string.
+ * @returns The truncated string, or the original string if it is within the limit.
+ */
 function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
   const clean = String(text).trim();
   return clean.length <= max ? clean : clean.slice(0, max - 1).trimEnd() + '…';
 }
 
 /**
- * Allowed values of a schema node: from `enum`, or from the `const` /
- * single-value `enum` branches of a oneOf/anyOf composition. Empty when the
- * schema defines none.
+ * This function extracts the string path segments from a list of path components.
+ * @param segments The full path segments to the node, including numeric indices for sequence items.
+ * @returns An array of string segments representing the path to the node, excluding numeric indices.
  */
-function allowedValues(schemaNode: Record<string, any>): unknown[] {
-  if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
-    return schemaNode.enum;
-  }
-  const options: unknown[] = [];
-  for (const branch of schemaNode.oneOf || schemaNode.anyOf || []) {
-    if (branch && branch.const !== undefined) {
-      options.push(branch.const);
-    } else if (branch && branch.enum && branch.enum.length === 1) {
-      options.push(branch.enum[0]);
+function getNodePath(segments: PathSegments): Array<string> {
+  return segments.filter(s => typeof s === 'string');
+}
+
+/**
+ * This function extracts the description from a schema node, if available.
+ * @param schemaNode Complete schema of the object visualized.
+ * @returns The extracted description or an empty string.
+ */
+function getNodeDescription(schemaNode: Record<string, any>): string {
+  let description: string = '';
+
+  if (schemaNode.description) {
+    const descMatch = String(schemaNode.description).match(/^(.+) Options include: .+\.$/);
+    if (descMatch) {
+      description = truncate(descMatch[1]);
+    } else {
+      description = truncate(schemaNode.description);
     }
   }
-  return options;
+
+  return description;
+}
+
+/**
+ * This function extracts the types from a schema node, if available. 
+ * It uses the `type` property of the schema node, which can be a string or an array of strings.
+ * If the `type` property is not defined, it checks for `oneOf` and collects the types from each branch.
+ * @param schemaNode Complete schema of the object visualized.
+ * @returns An array of types for the schema node, or an empty array if no type is defined.
+ */
+function getNodeTypes(schemaNode: Record<string, any>): Array<string> {
+  let types: Array<string> = new Array();
+
+  if (schemaNode.type) {
+    if ( Array.isArray(schemaNode.type) ) {
+      types.push(...schemaNode.type);
+    } else {
+      types.push(schemaNode.type);
+    }
+  } else if (schemaNode.oneOf) {
+    types = schemaNode.oneOf.map((branch: any) => branch.type).filter((t: any) => t !== undefined);
+  }
+
+  return types;
+}
+
+/**
+ * This function extracts the allowed values from a schema node, if available.
+ * It checks for the `enum` property and uses it to populate the allowed values.
+ * If the `enum` property is not defined, it checks for a description with a list of options.
+ * @param schemaNode Complete schema of the object visualized.
+ * @returns An array of allowed values for the schema node, or an empty array if no allowed values are defined.
+ */
+function getNodeAllowedValues(schemaNode: Record<string, any>): Array<string> {
+  let allowed: Array<string> = new Array();
+  
+  if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
+    allowed.push(...schemaNode.enum);
+  } else if (schemaNode.description) {
+    const descMatch = String(schemaNode.description).match(/^.+ Options include: (.+?)\.$/);
+    if (descMatch) {
+      allowed.push(...descMatch[1].split(',').map((s: string) => s.trim().replace(/^(and )?'|'$/g, '')));
+    }
+  }
+
+  return allowed;
 }
 
 /**
@@ -228,32 +315,49 @@ function allowedValues(schemaNode: Record<string, any>): unknown[] {
  * the official description, the expected type and the allowed values (from
  * `enum`, or `const`/single-value `enum` branches of oneOf/anyOf). Returns
  * null when there is nothing meaningful to show.
+ * @param schemaNode Complete schema of the object visualized.
+ * @param segments The full path segments to the node, including numeric indices for sequence items.
+ * @returns A Markdown string representing the hover text, or null if there is nothing to show.
  */
 export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): string | null {
   if (!schemaNode) {
     return null;
   }
-  log(`buildHoverText: segments=${JSON.stringify(segments)}`, 'DEBUG');
+  log(`buildHoverText: schemaNode=${JSON.stringify(schemaNode)}`, 'DEBUG');
 
   const lines: string[] = [];
-  const displayName = segments.filter(s => typeof s === 'string').at(-1);
-  if (displayName) {
-    log(`buildHoverText: displayName=${JSON.stringify(displayName)}`, 'INFO');
-    lines.push(`**\`${displayName}\`**`);
+  const logLines: string[] = [];
+
+  const displayPath = getNodePath(segments);
+  if (displayPath) {
+    logLines.push(`displayPath=${JSON.stringify(displayPath)}`)
+    lines.push(`**\`${displayPath.at(-1)}\`**`);
   }
-  if (schemaNode.description) {
-    log(`buildHoverText: description=${truncate(schemaNode.description)}`, 'INFO');
-    lines.push(truncate(schemaNode.description));
+
+  const description = getNodeDescription(schemaNode);
+  if (description) {
+    logLines.push(`description=${description}`)
+    lines.push(truncate(description));
   }
-  if (schemaNode.type) {
-    log(`buildHoverText: type=${JSON.stringify(schemaNode.type)}`, 'INFO');
-    const type = Array.isArray(schemaNode.type) ? schemaNode.type.join(' | ') : schemaNode.type;
-    lines.push(`*Type*: \`${type}\``);
+
+  const types = getNodeTypes(schemaNode);
+  if (types.length > 0) {
+    logLines.push(`types=${JSON.stringify(types)}`)
+    lines.push(`*Type*: ${types.map(v => '`' + v + '`').join(' | ')}`);
   }
-  const values = allowedValues(schemaNode);
+
+  const values = getNodeAllowedValues(schemaNode);
   if (values.length > 0) {
-    log(`buildHoverText: values=${JSON.stringify(values)}`, 'INFO');
+    logLines.push(`values=${JSON.stringify(values)}`)
     lines.push(`*Allowed values*: ${values.map(v => '`' + v + '`').join(', ')}`);
   }
+  
+  const url: string = vscode.workspace
+      .getConfiguration('dockerComposeSyntax')
+      .get('schemaUrl', DEFAULT_SCHEMA_URL);
+
+  lines.push(`*Source*: [compose-spec.json](${url})`);
+
+  log(`buildHoverText[${displayPath.at(-1)}]: ${logLines.join(', ')}`, 'INFO')
   return lines.length > 0 ? lines.join('\n\n') : null;
 }
