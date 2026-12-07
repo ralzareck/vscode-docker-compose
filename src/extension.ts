@@ -73,4 +73,4 @@ export function deactivate(): void {}
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.
-export { isComposeDocument, validateText };
+export { isComposeDocument, validateDocument, validateText };

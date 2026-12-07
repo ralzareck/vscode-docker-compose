@@ -49,7 +49,9 @@ export function validateDocument(document: vscode.TextDocument): void {
   if (!reason || !diagnostics) {
     return;
   }
-  if (document.getText().length > MAX_FILE_BYTES) {
+  // Measured in real bytes (UTF-8), not UTF-16 code units, so the 2 MB
+  // limit means the same thing regardless of the file's content.
+  if (Buffer.byteLength(document.getText(), 'utf8') > MAX_FILE_BYTES) {
     log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
     return;
   }
