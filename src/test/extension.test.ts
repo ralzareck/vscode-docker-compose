@@ -8,7 +8,9 @@
  * `npm test`.
  */
 import * as path from 'path';
-import { check, finish } from './support';
+import { check, start, finish } from './support';
+
+const SUITE = 'extension.test';
 
 // Required with require() (not import) so that Module._load stays writable:
 // an `import * as` namespace copy would be read-only under esModuleInterop.
@@ -129,6 +131,9 @@ const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
  * Build a fake TextDocument exposing just what the extension uses, including
  * a real offset -> line/character conversion (positionAt) so diagnostics can
  * be checked against exact lines.
+ * @param text The document text.
+ * @param overrides Optional properties to override the defaults.
+ * @returns A fake TextDocument.
  */
 function fakeDoc(text: string, overrides: any = {}): any {
   const lines = text.split('\n');
@@ -151,49 +156,59 @@ function fakeDoc(text: string, overrides: any = {}): any {
   }, overrides);
 }
 
-// A fully valid file must produce no diagnostics at all.
-const okDiags = ext.validateText(fakeDoc(validSample));
-check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map((d: Diagnostic) => d.message)));
+/**
+ * Run the suite: validate a variety of documents and check the diagnostics.
+ * Each check() prints a PASS/FAIL line and counts failures for the final exit.
+ */
+function suiteTest(): void {
+  start(SUITE);
 
-// Type violation: replicas must be an integer, not a boolean.
-const typeDiags = ext.validateText(fakeDoc(badType));
-check('bad type -> 1 diagnostic', typeDiags.length === 1, JSON.stringify(typeDiags.map((d: Diagnostic) => d.message)));
-check('bad type -> message mentions type', typeDiags.length === 1 && /integer|string/i.test(typeDiags[0].message), typeDiags.length && typeDiags[0].message);
-const typeLine = badType.split('\n').findIndex(l => l.includes('replicas: true'));
-check('bad type -> points at the replicas value line', typeDiags.length === 1 && typeDiags[0].range.start.line === typeLine,
-  `expected ${typeLine + 1}, got ${typeDiags.length && typeDiags[0].range.start.line + 1}`);
+  // A fully valid file must produce no diagnostics at all.
+  const okDiags = ext.validateText(fakeDoc(validSample));
+  check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map((d: Diagnostic) => d.message), null, 2));
 
-// Unknown top-level key: nothing in the schema matches "servicesz".
-const topDiags = ext.validateText(fakeDoc(badTopKey));
-check('unknown top-level key -> 1 diagnostic', topDiags.length >= 1, JSON.stringify(topDiags.map((d: Diagnostic) => d.message)));
-check('unknown top-level key -> line 1', topDiags.length >= 1 && topDiags[0].range.start.line === 0,
-  `got line ${topDiags.length && topDiags[0].range.start.line + 1}`);
+  // Type violation: replicas must be an integer, not a boolean.
+  const typeDiags = ext.validateText(fakeDoc(badType));
+  check('bad type -> 1 diagnostic', typeDiags.length === 1, JSON.stringify(typeDiags.map((d: Diagnostic) => d.message), null, 2));
+  check('bad type -> message mentions type', typeDiags.length === 1 && /integer|string/i.test(typeDiags[0].message), typeDiags.length && typeDiags[0].message);
+  const typeLine = badType.split('\n').findIndex(l => l.includes('replicas: true'));
+  check('bad type -> points at the replicas value line', typeDiags.length === 1 && typeDiags[0].range.start.line === typeLine,
+    `expected ${typeLine + 1}, got ${typeDiags.length && typeDiags[0].range.start.line + 1}`);
 
-// Unknown property inside a service: the diagnostic must underline the key.
-const propDiags = ext.validateText(fakeDoc(badUnknownProp));
-check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map((d: Diagnostic) => d.message)));
-check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].range.start.line === 3,
-  `got line ${propDiags.length && propDiags[0].range.start.line + 1}`);
+  // Unknown top-level key: nothing in the schema matches "servicesz".
+  const topDiags = ext.validateText(fakeDoc(badTopKey));
+  check('unknown top-level key -> 1 diagnostic', topDiags.length >= 1, JSON.stringify(topDiags.map((d: Diagnostic) => d.message), null, 2));
+  check('unknown top-level key -> line 1', topDiags.length >= 1 && topDiags[0].range.start.line === 0,
+    `got line ${topDiags.length && topDiags[0].range.start.line + 1}`);
 
-// Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
-// schema validation until fixed.
-const yamlDiags = ext.validateText(fakeDoc(invalidYaml));
-check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map((d: Diagnostic) => d.message)));
-check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every((d: Diagnostic) => /Invalid YAML/.test(d.message)));
+  // Unknown property inside a service: the diagnostic must underline the key.
+  const propDiags = ext.validateText(fakeDoc(badUnknownProp));
+  check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map((d: Diagnostic) => d.message), null, 2));
+  check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].range.start.line === 3,
+    `got line ${propDiags.length && propDiags[0].range.start.line + 1}`);
 
-// Document recognition: language id OR compose file name (.yaml only).
-check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);
-check('isComposeDocument: yaml language but compose file name',
-  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' })) !== null);
-check('isComposeDocument: yaml language, .j2 template file name',
-  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' })) !== null);
-check('isComposeDocument: .yml files are not matched (yaml-only recognition)',
-  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
-check('isComposeDocument: yaml language, compose.dev.yaml file name',
-  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
-check('isComposeDocument: unrelated yaml file rejected',
-  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
-check('isComposeDocument: unrelated language and file name rejected',
-  ext.isComposeDocument(fakeDoc(validSample, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
+  // Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
+  // schema validation until fixed.
+  const yamlDiags = ext.validateText(fakeDoc(invalidYaml));
+  check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map((d: Diagnostic) => d.message), null, 2));
+  check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every((d: Diagnostic) => /Invalid YAML/.test(d.message)));
 
-finish('extension.test');
+  // Document recognition: language id OR compose file name (.yaml only).
+  check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);
+  check('isComposeDocument: yaml language but compose file name',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' })) !== null);
+  check('isComposeDocument: yaml language, .j2 template file name',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' })) !== null);
+  check('isComposeDocument: .yml files are not matched (yaml-only recognition)',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
+  check('isComposeDocument: yaml language, compose.dev.yaml file name',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
+  check('isComposeDocument: unrelated yaml file rejected',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
+  check('isComposeDocument: unrelated language and file name rejected',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
+
+  finish(SUITE);
+}
+
+suiteTest();

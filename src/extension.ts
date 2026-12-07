@@ -14,7 +14,10 @@ import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
 import { hoverSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
 
-/** Extension entry point: wire up diagnostics, commands and the hover provider. */
+/** 
+ * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
+ * @param context The extension context provided by VSCode.
+ */
 export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = initDiagnostics();
   const outputChannel = initOutputChannel();
@@ -55,6 +58,9 @@ export function activate(context: vscode.ExtensionContext): void {
   vscode.workspace.textDocuments.forEach(validateDocument);
 }
 
+/** 
+ * Extension entry point when deactivated: does nothing.
+ */
 export function deactivate(): void {}
 
 // Re-exported so the test suite (which loads this compiled entry point and

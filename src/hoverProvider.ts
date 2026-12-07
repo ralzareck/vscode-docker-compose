@@ -59,7 +59,11 @@ export function provideHover(document: vscode.TextDocument, position: vscode.Pos
   return new vscode.Hover(markdown);
 }
 
-/** Cache key identifying a specific version of a document. */
+/** 
+ * Cache key identifying a specific version of a document. 
+ * @param document The document to identify.
+ * @returns The cache key.
+ */
 function documentCacheKey(document: vscode.TextDocument): string {
   return `${document.uri.toString()}#${document.version}`;
 }
@@ -68,6 +72,8 @@ function documentCacheKey(document: vscode.TextDocument): string {
  * Parse (or fetch from cache) the YAML AST for a document. Hovers fire on
  * every cursor move, so the cache keyed by "uri#version" avoids re-parsing
  * the same text repeatedly; the cache is reset once it grows past 50 entries.
+ * @param document The document to parse.
+ * @returns The parsed YAML document, or null on parse failure.
  */
 function getYamlDoc(document: vscode.TextDocument): any {
   const key = documentCacheKey(document);

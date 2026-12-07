@@ -9,7 +9,9 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as YAML from 'yaml';
-import { check, finish } from './support';
+import { check, start, finish } from './support';
+
+const SUITE = 'hover.test';
 
 // src/hover.ts pulls in ./logging, which reads the vscode configuration: a
 // minimal vscode stub must be installed BEFORE the hover module is loaded.
@@ -46,7 +48,13 @@ networks:
     driver: bridge
 `;
 
-/** Offset of the nth (1-based) occurrence of `needle` in `text`. */
+/** 
+ * Offset of the nth (1-based) occurrence of `needle` in `text`. 
+ * @param text The document text.
+ * @param needle The string to hover over.
+ * @param occurrence The 1-based occurrence of the needle to hover over.
+ * @returns The offset of the occurrence, or -1 if not found.
+ */
 function offsetOf(text: string, needle: string, occurrence = 1): number {
   let index = -1;
   for (let i = 0; i < occurrence; i++) {
@@ -55,7 +63,13 @@ function offsetOf(text: string, needle: string, occurrence = 1): number {
   return index;
 }
 
-/** Simulate a hover just inside the token: return path segments + hover text. */
+/** 
+ * Simulate a hover just inside the token: return path segments + hover text. 
+ * @param text The document text.
+ * @param needle The string to hover over.
+ * @param occurrence The 1-based occurrence of the needle to hover over.
+ * @returns The path segments and hover text, or null if not found.
+ */
 function hoverAt(text: string, needle: string, occurrence = 1): { segments: Array<string | number> | null; text: string | null } {
   const doc = YAML.parseDocument(text, { keepSourceTokens: true });
   const segments = pathAtOffset(doc, offsetOf(text, needle, occurrence) + 1);
@@ -63,47 +77,57 @@ function hoverAt(text: string, needle: string, occurrence = 1): { segments: Arra
   return { segments, text: buildHoverText(node, segments || []) };
 }
 
-// Top-level key resolves to the schema's root `services` property.
-const top = hoverAt(sample, 'services:');
-check('hover on services -> path', top.segments!.join('.') === 'services', top.segments && top.segments.join('.'));
-check('hover on services -> description', !!top.text && /services/i.test(top.text), top.text && top.text.slice(0, 80));
+/**
+ * Run the suite: validate a variety of documents and check the diagnostics.
+ * Each check() prints a PASS/FAIL line and counts failures for the final exit.
+ */
+function suiteTest(): void {
+  start(SUITE);
 
-// Nested key resolves through the full document path.
-const image = hoverAt(sample, 'image:');
-check('hover on image -> path', image.segments!.join('.') === 'services.web.image', image.segments && image.segments.join('.'));
-check('hover on image -> description', !!image.text && image.text.length > 10, image.text && image.text.slice(0, 80));
+  // Top-level key resolves to the schema's root `services` property.
+  const top = hoverAt(sample, 'services:');
+  check('hover on services -> path', top.segments!.join('.') === 'services', top.segments && top.segments.join('.'));
+  check('hover on services -> description', !!top.text && /services/i.test(top.text), top.text);
 
-// Deeper nesting (services.web.build.context).
-const context = hoverAt(sample, 'context:');
-check('hover on build.context -> path', context.segments!.join('.') === 'services.web.build.context', context.segments && context.segments.join('.'));
-check('hover on build.context -> description', !!context.text && context.text.length > 10);
+  // Nested key resolves through the full document path.
+  const image = hoverAt(sample, 'image:');
+  check('hover on image -> path', image.segments!.join('.') === 'services.web.image', image.segments && image.segments.join('.'));
+  check('hover on image -> description', !!image.text && image.text.length > 10, image.text);
 
-// Enum value: path resolves to the condition property and the hover lists
-// the allowed values (oneOf/const in the schema).
-const condition = hoverAt(sample, 'service_healthy');
-check('hover on enum value -> path includes condition', condition.segments!.join('.') === 'services.web.depends_on.db.condition', condition.segments && condition.segments.join('.'));
-check('hover on enum value -> shows allowed values', !!condition.text && /Allowed values/.test(condition.text) && condition.text.includes('service_healthy'));
+  // Deeper nesting (services.web.build.context).
+  const context = hoverAt(sample, 'context:');
+  check('hover on build.context -> path', context.segments!.join('.') === 'services.web.build.context', context.segments && context.segments.join('.'));
+  check('hover on build.context -> description', !!context.text && context.text.length > 10);
 
-// List items contribute a numeric segment to the path.
-const seqItem = hoverAt(sample, '"8080:80"');
-check('hover on ports list item -> path includes index', Array.isArray(seqItem.segments) && seqItem.segments.includes(0), seqItem.segments && seqItem.segments.join('.'));
-check('hover on ports list item -> text', !!seqItem.text);
+  // Enum value: path resolves to the condition property and the hover lists
+  // the allowed values (oneOf/const in the schema).
+  const condition = hoverAt(sample, 'service_healthy');
+  check('hover on enum value -> path includes condition', condition.segments!.join('.') === 'services.web.depends_on.db.condition', condition.segments && condition.segments.join('.'));
+  check('hover on enum value -> shows allowed values', !!condition.text && /Allowed values/.test(condition.text) && condition.text.includes('service_healthy'));
 
-// x- extension keys resolve via the additionalProperties fallback.
-const xKey = hoverAt(sample, 'x-custom');
-check('hover on x- extension key -> resolves', !!xKey.text, xKey.text && xKey.text.slice(0, 60));
+  // List items contribute a numeric segment to the path.
+  const seqItem = hoverAt(sample, '"8080:80"');
+  check('hover on ports list item -> path includes index', Array.isArray(seqItem.segments) && seqItem.segments.includes(0), seqItem.segments && seqItem.segments.join('.'));
+  check('hover on ports list item -> text', !!seqItem.text);
 
-const driver = hoverAt(sample, 'bridge');
-check('hover on driver value -> description or enum', !!driver.text);
+  // x- extension keys resolve via the additionalProperties fallback.
+  const xKey = hoverAt(sample, 'x-custom');
+  check('hover on x- extension key -> resolves', !!xKey.text, xKey.text && xKey.text.slice(0, 60));
 
-const bogus = hoverAt(sample, 'name: my-stack');
-check('hover on top-level scalar -> text', !!bogus.text);
+  const driver = hoverAt(sample, 'bridge');
+  check('hover on driver value -> description or enum', !!driver.text);
 
-// Offset 0 (before any content) still yields a usable (empty) path.
-const outside = (() => {
-  const doc = YAML.parseDocument(sample, { keepSourceTokens: true });
-  return pathAtOffset(doc, 0);
-})();
-check('path at doc start -> non-null', Array.isArray(outside));
+  const bogus = hoverAt(sample, 'name: my-stack');
+  check('hover on top-level scalar -> text', !!bogus.text);
 
-finish('hover.test');
+  // Offset 0 (before any content) still yields a usable (empty) path.
+  const outside = (() => {
+    const doc = YAML.parseDocument(sample, { keepSourceTokens: true });
+    return pathAtOffset(doc, 0);
+  })();
+  check('path at doc start -> non-null', Array.isArray(outside));
+
+  finish(SUITE);
+}
+
+suiteTest();
