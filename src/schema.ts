@@ -25,17 +25,27 @@ let validator: Validator | null = null;
 /** The currently active schema object (also used by the hover provider). */
 let schema: Record<string, any> | null = null;
 
-/** The compiled validator, or null when no schema is loaded. */
+/** 
+ * The compiled validator, or null when no schema is loaded.
+ * @returns The compiled validator or null.
+ */
 export function getValidator(): Validator | null {
   return validator;
 }
 
-/** The currently active schema object, or null before a successful load. */
+/** 
+ * The currently active schema object, or null before a successful load.
+ * @returns The active schema object or null.
+ */
 export function getSchema(): Record<string, any> | null {
   return schema;
 }
 
-/** Parse a JSON string, returning null on anything that is not valid JSON. */
+/** 
+ * Parse a JSON string, returning null on anything that is not valid JSON.
+ * @param text The JSON string to parse.
+ * @returns The parsed object or null.
+ */
 function parseSchemaJson(text: string | undefined | null): Record<string, any> | null {
   if (typeof text !== 'string') {
     return null;
@@ -52,6 +62,7 @@ function parseSchemaJson(text: string | undefined | null): Record<string, any> |
  * "Update Compose Schema" command (cached in globalState), fall back to the
  * bundled schemas/compose-spec.json. Compiling with Ajv2020 also acts as a
  * sanity check on the schema itself.
+ * @param context The extension context provided by VSCode.
  */
 export function loadValidator(context: vscode.ExtensionContext): void {
   let loadedSchema = parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY));
@@ -86,6 +97,8 @@ export function loadValidator(context: vscode.ExtensionContext): void {
  * persist it in globalState and rebuild the validator. Returns the version
  * of the newly loaded schema, or null when the download or compilation
  * failed (the user is shown an error message in that case).
+ * @param context The extension context provided by VSCode.
+ * @returns The version of the newly loaded schema, or null on failure.
  */
 export async function updateSchema(context: vscode.ExtensionContext): Promise<string | null> {
   const url: string = vscode.workspace
@@ -112,8 +125,13 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
   return getValidator() ? getValidator()!.version : null;
 }
 
-/** Minimal HTTPS GET returning the parsed JSON body, following up to 3 redirects. */
-function fetchJson(url: string, redirects = 3): Promise<Record<string, any>> {
+/** 
+ * Minimal HTTPS GET returning the parsed JSON body, following up to 3 redirects. 
+ * @param url The URL to fetch.
+ * @param redirects The number of redirects remaining to follow (default 3).
+ * @returns A promise resolving to the parsed JSON body.
+ */
+function fetchJson(url: string, redirects: number = 3): Promise<Record<string, any>> {
   return new Promise((resolve, reject) => {
     const request = https.get(url, response => {
       if (response.statusCode! >= 300 && response.statusCode! < 400 && response.headers.location && redirects > 0) {

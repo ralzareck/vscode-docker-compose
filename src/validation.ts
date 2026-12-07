@@ -12,7 +12,10 @@ import { log } from './logging';
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;
 
-/** Create the shared diagnostic collection (caller pushes it to subscriptions). */
+/** 
+ * Create the shared diagnostic collection (caller pushes it to subscriptions). 
+ * @returns The created diagnostic collection.
+ */
 export function initDiagnostics(): vscode.DiagnosticCollection {
   diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   return diagnostics;
@@ -23,6 +26,8 @@ export function initDiagnostics(): vscode.DiagnosticCollection {
  * logging. Matches either the dedicated `docker-compose` language id or a
  * compose file name (when the language id is plain `yaml`). Returns null for
  * documents this extension should ignore.
+ * @param document The document to check.
+ * @returns A string describing why the document is a compose file, or null.
  */
 export function isComposeDocument(document: vscode.TextDocument): string | null {
   if (document.languageId === 'docker-compose') {
@@ -35,7 +40,10 @@ export function isComposeDocument(document: vscode.TextDocument): string | null 
   return null;
 }
 
-/** Validate one document if it is a compose file, replacing its diagnostics. */
+/** 
+ * Validate one document if it is a compose file, replacing its diagnostics. 
+ * @param document The document to validate.
+ */
 export function validateDocument(document: vscode.TextDocument): void {
   const reason = isComposeDocument(document);
   if (!reason || !diagnostics) {
@@ -50,7 +58,10 @@ export function validateDocument(document: vscode.TextDocument): void {
   diagnostics.set(document.uri, result);
 }
 
-/** Re-validate every currently open document (used after a schema update). */
+/** 
+ * Re-validate every currently open document (used after a schema update). 
+ * @returns A promise resolving when all documents have been re-validated.
+ */
 export function revalidateAll(): void {
   vscode.workspace.textDocuments.forEach(validateDocument);
 }
@@ -60,6 +71,8 @@ export function revalidateAll(): void {
  * tokens so node ranges are available), report YAML syntax errors first, and
  * only run the ajv schema validation once the document is syntactically valid
  * — ajv errors on a broken AST would be misleading.
+ * @param document The document to validate.
+ * @returns An array of diagnostics, empty when the document is valid.
  */
 export function validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
   const currentValidator = getValidator();
@@ -103,6 +116,10 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
  *   and (when available) the key node's own range is used.
  * - Other errors underline the node at error.instancePath, walking up to the
  *   closest existing ancestor if the node itself is not in the document.
+ * @param document The document containing the YAML.
+ * @param yamlDoc The parsed YAML document.
+ * @param error The AJV validation error.
+ * @returns The range to underline for the error.
  */
 function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, error: any): vscode.Range {
   const keys: Array<string | number> = (error.instancePath || '')
@@ -138,14 +155,24 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   return nodeRange(document, node) ?? new vscode.Range(0, 0, 0, 1);
 }
 
-/** Range of a YAML AST node, or null when the node has no source range. */
+/** 
+ * Range of a YAML AST node, or null when the node has no source range. 
+ * @param document The document containing the YAML.
+ * @param node The YAML AST node.
+ * @returns The range of the node or null.
+ */
 function nodeRange(document: vscode.TextDocument, node: any): vscode.Range | null {
   return node && Array.isArray(node.range)
     ? rangeFromOffsets(document, node.range[0], node.range[node.range.length - 1])
     : null;
 }
 
-/** Look up a node by key path in the YAML AST, returning null on any failure. */
+/** 
+ * Look up a node by key path in the YAML AST, returning null on any failure. 
+ * @param yamlDoc The parsed YAML document.
+ * @param keys The key path to the node.
+ * @returns The node or null.
+ */
 function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): any {
   try {
     return yamlDoc.getIn(keys, true);
@@ -154,12 +181,22 @@ function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): a
   }
 }
 
-/** Convert a JSON Pointer segment to a map key: numeric segments become array indices. */
+/** 
+ * Convert a JSON Pointer segment to a map key: numeric segments become array indices. 
+ * @param segment The JSON Pointer segment to convert.
+ * @returns The converted key.
+ */
 function toKey(segment: string): string | number {
   return /^\d+$/.test(segment) ? Number(segment) : segment;
 }
 
-/** Convert byte offsets into a Range, falling back to the document start. */
+/** 
+ * Convert byte offsets into a Range, falling back to the document start. 
+ * @param document The document containing the YAML.
+ * @param start The starting offset.
+ * @param end The ending offset.
+ * @returns The range of the node or null.
+ */
 function rangeFromOffsets(document: vscode.TextDocument, start: unknown, end: unknown): vscode.Range {
   if (typeof start !== 'number' || typeof end !== 'number' || start >= end) {
     return new vscode.Range(0, 0, 0, 1);
@@ -167,7 +204,13 @@ function rangeFromOffsets(document: vscode.TextDocument, start: unknown, end: un
   return new vscode.Range(document.positionAt(start), document.positionAt(end));
 }
 
-/** Build an error-severity diagnostic stamped with this extension's source. */
+/** 
+ * Build an error-severity diagnostic stamped with this extension's source. 
+ * @param document The document containing the YAML.
+ * @param range The range to underline for the error.
+ * @param message The error message.
+ * @returns The diagnostic.
+ */
 function makeDiagnostic(document: vscode.TextDocument, range: vscode.Range, message: string): vscode.Diagnostic {
   const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Error);
   diagnostic.source = DIAGNOSTIC_SOURCE;

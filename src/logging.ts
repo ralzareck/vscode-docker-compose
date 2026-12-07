@@ -13,11 +13,16 @@ import * as vscode from 'vscode';
 /** Supported levels, ordered from most to least verbose. */
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'CRITICAL'] as const;
 
-type LogLevel = (typeof LOG_LEVELS)[number];
-
+/** The default log level to use when the configured level is invalid. */
 const DEFAULT_LOG_LEVEL: LogLevel = 'INFO';
 
-/** Read the configured minimum level, falling back to INFO on bad values. */
+/** The type of a log level string. */
+type LogLevel = (typeof LOG_LEVELS)[number];
+
+/** 
+ * Read the configured minimum level, falling back to INFO on bad values. 
+ * @returns The minimum log level.
+ */
 function minimumLogLevel(): LogLevel {
   try {
     const configured = vscode.workspace
@@ -31,7 +36,10 @@ function minimumLogLevel(): LogLevel {
 
 let outputChannel: vscode.OutputChannel | null = null;
 
-/** Create the shared output channel (caller pushes it to subscriptions). */
+/** 
+ * Create the shared output channel (caller pushes it to subscriptions). 
+ * @returns The created output channel.
+ */
 export function initOutputChannel(): vscode.OutputChannel {
   outputChannel = vscode.window.createOutputChannel('Docker Compose Syntax');
   return outputChannel;
@@ -40,6 +48,8 @@ export function initOutputChannel(): vscode.OutputChannel {
 /**
  * Append a level-stamped, timestamped line to the output channel. No-op
  * before activation and for messages below the configured minimum level.
+ * @param message The message to log.
+ * @param level The severity level of the message (default INFO).
  */
 export function log(message: string, level: LogLevel = 'INFO'): void {
   if (!outputChannel) {
