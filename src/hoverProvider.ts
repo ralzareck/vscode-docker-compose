@@ -75,7 +75,7 @@ function documentCacheKey(document: vscode.TextDocument): string {
  * @param document The document to parse.
  * @returns The parsed YAML document, or null on parse failure.
  */
-function getYamlDoc(document: vscode.TextDocument): any {
+export function getYamlDoc(document: vscode.TextDocument): any {
   const key = documentCacheKey(document);
   if (yamlDocCache.has(key)) {
     return yamlDocCache.get(key);

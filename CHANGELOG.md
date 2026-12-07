@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Schema-driven autocomplete for compose files: a completion provider (new `src/completionProvider.ts`) suggests the keys allowed at the current mapping position (with description and types from the compose-spec schema) and, after a key's `:`, the values the schema allows (enums such as `restart` / `condition`, plus `true`/`false` for boolean keys). Reuses the hover provider's document selector and YAML AST cache; trigger characters are `:` and `"`. New test suite `src/test/completion.test.ts` (15 checks).
+
 ### Changed
 
 - `extension.ts` split into focused sub-modules: `constants.ts` (shared values), `logging.ts` (output channel), `schema.ts` (validator lifecycle and the Update Compose Schema command), `validation.ts` (document recognition and diagnostics) and `hoverProvider.ts` (hover provider and AST cache). `extension.ts` now only wires them together; behavior is unchanged.

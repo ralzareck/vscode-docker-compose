@@ -82,6 +82,15 @@ The extension is ready to package with publisher `ralzareck`. Update the copyrig
 
 Hovering over any Compose key or value shows its documentation: the resolved property path, the official description from the [compose-spec](https://github.com/compose-spec/compose-spec) schema, the expected type and the allowed values (for enums such as `condition: service_healthy`). This works in files with the `Docker Compose` language and in `compose*.yaml` files opened as plain YAML.
 
+## Autocomplete
+
+While writing a compose file, IntelliSense suggestions are provided from the same schema as validation and hover:
+
+- **Keys** — typing at a mapping position suggests the keys allowed at that level (e.g. top-level `services`, `networks`, `volumes`; service attributes like `image`, `build`, `restart`), each with its official description and expected types. `x-` extension keys are suggested too.
+- **Values** — after a key's `:` (trigger characters are `:` and `"`), the allowed values of that key are suggested when the schema defines them: enums (e.g. `restart: always|no|on-failure|unless-stopped`, `condition: service_started|...`) and booleans (`true`/`false` for keys like `tty` or `stdin_open`).
+
+Suggestions follow the same `$ref` / `allOf` resolution as hover, so nested mappings such as `depends_on.<service>.condition` resolve correctly.
+
 ## Troubleshooting
 
 If validation does not run on your compose files:
@@ -129,6 +138,7 @@ git push --follow-tags
 │   ├── validation.ts                  # compose-file recognition and schema diagnostics
 │   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
 │   ├── hover.ts                       # pure schema-hover logic (path resolution, $ref, Markdown)
+│   ├── completionProvider.ts          # editor completion provider (schema-driven IntelliSense)
 │   └── test/                          # test suite, compiled and run by `npm test`
 ├── dist/                              # compiled JavaScript (tsc output, generated)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language

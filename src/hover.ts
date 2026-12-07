@@ -120,7 +120,7 @@ export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null 
  * @param depth The current recursion depth (for cycle detection).
  * @returns The resolved schema node or null if it cannot be resolved.
  */
-function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
+export function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
   while (node && typeof node.$ref === 'string' && node.$ref.startsWith('#/') && depth < MAX_SCHEMA_DEPTH) {
     let target: any = root;
     for (const raw of (node.$ref as string).slice(2).split('/')) {
@@ -143,7 +143,7 @@ function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): Sch
  * @param depth The current recursion depth (for cycle detection).
  * @returns An array of all reachable schema nodes.
  */
-function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Record<string, any>[] {
+export function branchesOf(node: SchemaNode, root: Record<string, any>, depth = 0): Record<string, any>[] {
   const out: Record<string, any>[] = [];
   const walk = (current: SchemaNode, d: number): void => {
     const resolved = resolveRef(current, root);
@@ -250,7 +250,7 @@ function getNodePath(segments: PathSegments): Array<string> {
  * @param schemaNode Complete schema of the object visualized.
  * @returns The extracted description or an empty string.
  */
-function getNodeDescription(schemaNode: Record<string, any>): string {
+export function getNodeDescription(schemaNode: Record<string, any>): string {
   let description: string = '';
 
   if (schemaNode.description) {
@@ -272,7 +272,7 @@ function getNodeDescription(schemaNode: Record<string, any>): string {
  * @param schemaNode Complete schema of the object visualized.
  * @returns An array of types for the schema node, or an empty array if no type is defined.
  */
-function getNodeTypes(schemaNode: Record<string, any>): Array<string> {
+export function getNodeTypes(schemaNode: Record<string, any>): Array<string> {
   let types: Array<string> = new Array();
 
   if (schemaNode.type) {
@@ -295,7 +295,7 @@ function getNodeTypes(schemaNode: Record<string, any>): Array<string> {
  * @param schemaNode Complete schema of the object visualized.
  * @returns An array of allowed values for the schema node, or an empty array if no allowed values are defined.
  */
-function getNodeAllowedValues(schemaNode: Record<string, any>): Array<string> {
+export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<string> {
   let allowed: Array<string> = new Array();
   
   if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {

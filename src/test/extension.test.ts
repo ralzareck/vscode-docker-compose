@@ -40,7 +40,8 @@ const stubVscode: any = {
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
   languages: {
     createDiagnosticCollection: () => ({ set() {}, delete() {} }),
-    registerHoverProvider: () => ({ dispose() {} })
+    registerHoverProvider: () => ({ dispose() {} }),
+    registerCompletionItemProvider: () => ({ dispose() {} })
   },
   workspace: {
     onDidOpenTextDocument: () => ({ dispose() {} }),
