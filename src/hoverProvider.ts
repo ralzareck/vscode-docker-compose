@@ -9,9 +9,16 @@ import * as vscode from 'vscode';
 import * as YAML from 'yaml';
 import { pathAtOffset, lookupSchemaPath, buildHoverText } from './tools/hover';
 import { getSchema } from './schema';
+import { MAX_FILE_BYTES } from './tools/constants';
 
-/** Parsed YAML ASTs keyed by "uri#version" so hovers avoid re-parsing. */
-const yamlDocCache = new Map<string, any>();
+/** A cached YAML AST together with the document version it was parsed from. */
+interface CachedDoc {
+  version: number;
+  doc: any;
+}
+
+/** Parsed YAML ASTs keyed by document URI (one entry per open document). */
+const yamlDocCache = new Map<string, CachedDoc>();
 
 /**
  * Document selector for the hover provider: dedicated-language files plus
@@ -30,7 +37,7 @@ export function hoverSelector(): vscode.DocumentSelector {
 
 /** Drop the cached YAML AST for a document (called when the document changes or closes). */
 export function invalidateYamlDoc(document: vscode.TextDocument): void {
-  yamlDocCache.delete(documentCacheKey(document));
+  yamlDocCache.delete(document.uri.toString());
 }
 
 /**
@@ -50,7 +57,7 @@ export function provideHover(document: vscode.TextDocument, position: vscode.Pos
   if (!segments || segments.length === 0) {
     return null;
   }
-  const text = buildHoverText(lookupSchemaPath(schema, segments), segments);
+  const text = buildHoverText(lookupSchemaPath(schema, segments), segments, schema);
   if (!text) {
     return null;
   }
@@ -59,36 +66,36 @@ export function provideHover(document: vscode.TextDocument, position: vscode.Pos
   return new vscode.Hover(markdown);
 }
 
-/** 
- * Cache key identifying a specific version of a document. 
- * @param document The document to identify.
- * @returns The cache key.
- */
-function documentCacheKey(document: vscode.TextDocument): string {
-  return `${document.uri.toString()}#${document.version}`;
-}
-
 /**
- * Parse (or fetch from cache) the YAML AST for a document. Hovers fire on
- * every cursor move, so the cache keyed by "uri#version" avoids re-parsing
- * the same text repeatedly; the cache is reset once it grows past 50 entries.
+ * Parse (or fetch from cache) the YAML AST for a document. Hovers and
+ * completions fire on every cursor move, so each document keeps ONE cache
+ * entry (keyed by URI) that is replaced when the document version changes 
+ * invalidation on change/close is therefore instant and the cache can never
+ * accumulate stale versions of the same file. Very large files are not
+ * parsed at all (same limit as validation).
  * @param document The document to parse.
- * @returns The parsed YAML document, or null on parse failure.
+ * @returns The parsed YAML document, or null on parse failure or oversized file.
  */
 export function getYamlDoc(document: vscode.TextDocument): any {
-  const key = documentCacheKey(document);
-  if (yamlDocCache.has(key)) {
-    return yamlDocCache.get(key);
+  const key = document.uri.toString();
+  const cached = yamlDocCache.get(key);
+  if (cached && cached.version === document.version) {
+    return cached.doc;
+  }
+  if (Buffer.byteLength(document.getText(), 'utf8') > MAX_FILE_BYTES) {
+    yamlDocCache.delete(key);
+    return null;
   }
   let yamlDoc: any = null;
   try {
-    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
+    // merge: true keeps the AST consistent with validation (see validation.ts).
+    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true, merge: true });
   } catch (error) {
     yamlDoc = null;
   }
   if (yamlDocCache.size > 50) {
     yamlDocCache.clear();
   }
-  yamlDocCache.set(key, yamlDoc);
+  yamlDocCache.set(key, { version: document.version, doc: yamlDoc });
   return yamlDoc;
 }

@@ -12,6 +12,15 @@ import { log } from './tools/logging';
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;
 
+/** URI schemes a compose document may live in to be validated: real files,
+ * unsaved buffers and remote windows. Read-only views (git diffs, merge
+ * editors, extension output) are skipped so their diagnostics do not
+ * duplicate the ones on the underlying file. */
+const VALID_URI_SCHEMES = ['file', 'untitled', 'vscode-remote'];
+
+/** Template files (Jinja2) are highlighted but not valid YAML: never validate. */
+const TEMPLATE_SUFFIX = /\.j2$/i;
+
 /** 
  * Create the shared diagnostic collection (caller pushes it to subscriptions). 
  * @returns The created diagnostic collection.
@@ -49,10 +58,26 @@ export function validateDocument(document: vscode.TextDocument): void {
   if (!reason || !diagnostics) {
     return;
   }
+  // Read-only views of compose files (git diff, merge editor, ...): skip so
+  // the Problems panel does not list the same errors twice.
+  const scheme = document.uri?.scheme;
+  if (scheme && !VALID_URI_SCHEMES.includes(scheme)) {
+    return;
+  }
+  // Jinja templates are not valid YAML: highlighting still applies, but any
+  // {% ... %} / {{ ... }} block would only produce false schema errors.
+  if (TEMPLATE_SUFFIX.test(document.fileName || '')) {
+    log(`${document.uri.fsPath}: skipped validation (Jinja template)`);
+    diagnostics.delete(document.uri);
+    return;
+  }
   // Measured in real bytes (UTF-8), not UTF-16 code units, so the 2 MB
   // limit means the same thing regardless of the file's content.
   if (Buffer.byteLength(document.getText(), 'utf8') > MAX_FILE_BYTES) {
     log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+    // Drop diagnostics from before the file grew: stale errors must not
+    // linger once validation is skipped.
+    diagnostics.delete(document.uri);
     return;
   }
   const result = validateText(document);
@@ -82,7 +107,10 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   }
   let yamlDoc: YAML.Document.Parsed;
   try {
-    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
+    // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
+    // commonly use to share configuration; under YAML 1.2 they would
+    // otherwise surface as an ordinary "<<" key and fail schema validation.
+    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true, merge: true });
   } catch (error: any) {
     return [
       makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error.message}`)
@@ -100,13 +128,34 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
 
   if (!currentValidator.validate(yamlDoc.toJS())) {
     for (const error of currentValidator.validate.errors || []) {
-      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message || error.keyword || 'schema validation failed'));
+      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), describeAjvError(error)));
       if (result.length >= MAX_DIAGNOSTICS) {
         break;
       }
     }
   }
   return result;
+}
+
+/**
+ * Build a diagnostic message from an ajv error, appending the useful
+ * parameters ajv leaves out of its short messages: the offending property
+ * name for additionalProperties/unevaluatedProperties, the allowed values
+ * for enum errors.
+ * @param error The AJV validation error.
+ * @returns A human-readable message.
+ */
+function describeAjvError(error: any): string {
+  const base = error.message || error.keyword || 'schema validation failed';
+  const params = error.params || {};
+  const extraProperty = params.additionalProperty ?? params.unevaluatedProperty;
+  if ((error.keyword === 'additionalProperties' || error.keyword === 'unevaluatedProperties') && extraProperty !== undefined) {
+    return `${base}: '${extraProperty}'`;
+  }
+  if (error.keyword === 'enum' && Array.isArray(params.allowedValues)) {
+    return `${base} (${params.allowedValues.map((value: unknown) => JSON.stringify(value)).join(', ')})`;
+  }
+  return base;
 }
 
 /**

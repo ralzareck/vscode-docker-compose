@@ -23,7 +23,7 @@ Module._load = function (request: string, ...rest: any[]) {
   }
   return origLoad.apply(this, [request, ...rest]);
 };
-const { pathAtOffset, lookupSchemaPath, buildHoverText } = require('../tools/hover');
+const { pathAtOffset, lookupSchemaPath, buildHoverText, getNodeTypes, getNodeAllowedValues } = require('../tools/hover');
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
@@ -74,7 +74,9 @@ function hoverAt(text: string, needle: string, occurrence = 1): { segments: Arra
   const doc = YAML.parseDocument(text, { keepSourceTokens: true });
   const segments = pathAtOffset(doc, offsetOf(text, needle, occurrence) + 1);
   const node = segments ? lookupSchemaPath(schema, segments) : null;
-  return { segments, text: buildHoverText(node, segments || []) };
+  // The provider passes the schema root as third argument so getNodeTypes can
+  // resolve $ref branches; mirror that here.
+  return { segments, text: buildHoverText(node, segments || [], schema) };
 }
 
 /**
@@ -126,6 +128,27 @@ function suiteTest(): void {
     return pathAtOffset(doc, 0);
   })();
   check('path at doc start -> non-null', Array.isArray(outside));
+
+  // Regression: an all-numeric path (hovering a sequence item itself) used to
+  // render the title as the literal string "undefined" because the `if
+  // (displayPath)` guard was always true for arrays.
+  const listItemHover = buildHoverText({ type: 'string' }, [0], schema);
+  check('all-numeric path -> no `undefined` title', !!listItemHover && !listItemHover.includes('undefined'), listItemHover);
+  check('all-numeric path -> still shows the type', !!listItemHover && /\*Type\*.*`string`/.test(listItemHover), listItemHover);
+
+  // getNodeTypes must return a FLAT array: nested `type: [a, b]` branches used
+  // to produce [[...]], breaking the callers' .includes() checks.
+  check('getNodeTypes flattens nested type arrays', JSON.stringify(getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] })) === '["boolean","string"]', getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }));
+
+  // oneOf branches that are $refs must be resolved through the schema root.
+  const refRoot = { $defs: { b: { type: 'boolean' }, s: { type: 'string' } } };
+  check('getNodeTypes resolves oneOf $ref branches via root', JSON.stringify(getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot)) === '["boolean","string"]', getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot));
+  check('getNodeTypes without root ignores unresolvable $ref branches', getNodeTypes({ $ref: '#/$defs/b' }).length === 0);
+
+  // Multi-line "Options include" descriptions: the `s` flag lets the pattern
+  // span line breaks (single-line descriptions were matched before).
+  const multilineValues = getNodeAllowedValues({ description: 'The restart policy.\n Options include: \'no\', \'always\', \'on-failure\'.' });
+  check('multi-line Options-include description -> allowed values', multilineValues.includes('no') && multilineValues.includes('always') && multilineValues.includes('on-failure'), JSON.stringify(multilineValues));
 
   finish(SUITE);
 }

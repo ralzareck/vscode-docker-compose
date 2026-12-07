@@ -60,35 +60,40 @@ function parseSchemaJson(text: string | undefined | null): Record<string, any> |
 /**
  * Build the schema validator: prefer a schema previously downloaded with the
  * "Update Compose Schema" command (cached in globalState), fall back to the
- * bundled schemas/compose-spec.json. Compiling with Ajv2020 also acts as a
- * sanity check on the schema itself.
+ * bundled schemas/compose-spec.json. Each candidate is compiled with Ajv2020
+ * before it is accepted, so a cached schema that no longer compiles (e.g.
+ * after an ajv upgrade) cannot disable validation: the bundled schema is
+ * used instead. When no candidate works, both the validator and the schema
+ * are cleared so hover and completion never use a schema validation rejects.
  * @param context The extension context provided by VSCode.
  */
 export function loadValidator(context: vscode.ExtensionContext): void {
-  let loadedSchema = parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY));
-  if (!loadedSchema) {
+  const candidates = [parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY))];
+  try {
+    candidates.push(parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8')));
+  } catch (error: any) {
+    console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
+    log(`Cannot load bundled schema: ${error.message}`, 'ERROR');
+  }
+
+  for (const loadedSchema of candidates) {
+    if (!loadedSchema) {
+      continue;
+    }
     try {
-      loadedSchema = parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
+      validator = {
+        validate: new Ajv2020(AJV_OPTIONS).compile(loadedSchema),
+        version: loadedSchema.$id || 'compose_spec.json'
+      };
+      schema = loadedSchema;
+      return;
     } catch (error: any) {
-      console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
-      log(`Cannot load bundled schema: ${error.message}`, 'ERROR');
+      console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema (${loadedSchema.$id || 'bundled'}):`, error.message);
+      log(`Cannot compile schema (${loadedSchema.$id || 'bundled'}): ${error.message}`, 'ERROR');
     }
   }
-  if (!loadedSchema) {
-    validator = null;
-    return;
-  }
-  try {
-    validator = {
-      validate: new Ajv2020(AJV_OPTIONS).compile(loadedSchema),
-      version: loadedSchema.$id || 'compose_spec.json'
-    };
-    schema = loadedSchema;
-  } catch (error: any) {
-    console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema:`, error.message);
-    log(`Cannot compile schema: ${error.message}`, 'ERROR');
-    validator = null;
-  }
+  validator = null;
+  schema = null;
 }
 
 /**

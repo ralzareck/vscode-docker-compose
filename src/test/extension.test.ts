@@ -28,8 +28,9 @@ class Range {
   start: Position; end: Position;
 }
 class Diagnostic {
-  constructor(range: Range, message: string, severity: number) { this.range = range; this.message = message; this.severity = severity; }
-  range: Range; message: string; severity: number;
+  // severity is optional, as in the real vscode API.
+  constructor(range: Range, message: string, severity?: number) { this.range = range; this.message = message; this.severity = severity; }
+  range: Range; message: string; severity?: number;
 }
 
 // Diagnostics recorded by the stubbed collection, keyed by uri.fsPath: lets
@@ -201,6 +202,22 @@ function suiteTest(): void {
   check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map((d: Diagnostic) => d.message), null, 2));
   check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every((d: Diagnostic) => /Invalid YAML/.test(d.message)));
 
+  // YAML merge keys (<<: *anchor) are common in Compose files and must be
+  // resolved, not surfaced as an ordinary "<<" key that fails the schema.
+  const mergeSample = `x-default: &default
+  restart: unless-stopped
+services:
+  web:
+    <<: *default
+    image: nginx
+`;
+  const mergeDiags = ext.validateText(fakeDoc(mergeSample));
+  check('merge keys -> 0 diagnostics', mergeDiags.length === 0, JSON.stringify(mergeDiags.map((d: Diagnostic) => d.message), null, 2));
+
+  // ajv messages carry the useful parameters: the offending property name.
+  check('unknown service key -> message names the property',
+    propDiags.length >= 1 && propDiags[0].message.includes("'imag'"), propDiags.length && propDiags[0].message);
+
   // Multibyte content: the `yaml` package reports offsets in UTF-16 code
   // units, matching document.positionAt. The three emoji on the image line
   // shift every following offset by 3 UTF-16 units (3 code points less), so
@@ -216,9 +233,11 @@ function suiteTest(): void {
   // The 2 MB skip guard measures real UTF-8 bytes: this document is under
   // 2,000,000 UTF-16 code units but its emoji push it over 2,000,000 bytes,
   // so validateDocument must skip it (no diagnostics set) even though the
-  // YAML is invalid (unknown top-level key).
+  // YAML is invalid (unknown top-level key). Diagnostics reported before the
+  // file grew must be dropped.
   storedDiagnostics.clear();
   const bigText = 'servicesz:\n  web:\n    image: ' + '😀'.repeat(700000) + '\n';
+  storedDiagnostics.set('/proj/big.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
   ext.validateDocument(fakeDoc(bigText, { uri: { fsPath: '/proj/big.yaml' }, fileName: '/proj/big.yaml' }));
   check('oversize in bytes -> validation skipped (nothing reported)',
     !storedDiagnostics.has('/proj/big.yaml'),
@@ -228,6 +247,21 @@ function suiteTest(): void {
   ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/small.yaml' }, fileName: '/proj/small.yaml' }));
   check('small document -> diagnostics still reported',
     (storedDiagnostics.get('/proj/small.yaml') || []).length >= 1);
+
+  // Read-only views of compose files are not validated: their diagnostics
+  // would duplicate the ones on the underlying file.
+  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/compose.yaml', scheme: 'git' }, fileName: '/proj/compose.yaml' }));
+  check('git diff view (scheme git) -> not validated', !storedDiagnostics.has('/proj/compose.yaml'));
+  storedDiagnostics.clear();
+  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/compose.yaml', scheme: 'file' }, fileName: '/proj/compose.yaml' }));
+  check('scheme file -> validated', (storedDiagnostics.get('/proj/compose.yaml') || []).length >= 1);
+
+  // Jinja templates (.j2) are highlighted but not valid YAML: never
+  // validated, and stale diagnostics are dropped.
+  storedDiagnostics.clear();
+  storedDiagnostics.set('/proj/compose.prod.yaml.j2', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
+  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/compose.prod.yaml.j2' }, fileName: '/proj/compose.prod.yaml.j2' }));
+  check('.j2 template -> not validated, stale diagnostics dropped', !storedDiagnostics.has('/proj/compose.prod.yaml.j2'));
 
   // Document recognition: language id OR compose file name (.yaml only).
   check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);

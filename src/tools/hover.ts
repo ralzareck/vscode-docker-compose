@@ -12,7 +12,7 @@ import * as vscode from 'vscode';
 import { YAMLMap, YAMLSeq } from 'yaml';
 
 import { DEFAULT_SCHEMA_URL } from './constants';
-import { log } from './logging';
+import { log, shouldLog } from './logging';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
@@ -254,7 +254,9 @@ export function getNodeDescription(schemaNode: Record<string, any>): string {
   let description: string = '';
 
   if (schemaNode.description) {
-    const descMatch = String(schemaNode.description).match(/^(.+) Options include: .+\.$/);
+    // The `s` flag lets the pattern span the line breaks of multi-line
+    // descriptions in the schema.
+    const descMatch = String(schemaNode.description).match(/^(.+) Options include: .+\.$/s);
     if (descMatch) {
       description = truncate(descMatch[1]);
     } else {
@@ -268,21 +270,30 @@ export function getNodeDescription(schemaNode: Record<string, any>): string {
 /**
  * This function extracts the types from a schema node, if available. 
  * It uses the `type` property of the schema node, which can be a string or an array of strings.
- * If the `type` property is not defined, it checks for `oneOf` and collects the types from each branch.
+ * If the `type` property is not defined, it checks for `oneOf` and collects the types from each branch,
+ * resolving `$ref` branches when the schema root is provided. The result is always a flat array of
+ * unique type names.
  * @param schemaNode Complete schema of the object visualized.
+ * @param root Optional root of the schema document, used to resolve `$ref` branches.
  * @returns An array of types for the schema node, or an empty array if no type is defined.
  */
-export function getNodeTypes(schemaNode: Record<string, any>): Array<string> {
-  let types: Array<string> = new Array();
+export function getNodeTypes(schemaNode: Record<string, any>, root?: Record<string, any>): Array<string> {
+  const types: Array<string> = [];
+  const push = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      value.forEach(push);
+    } else if (typeof value === 'string' && !types.includes(value)) {
+      types.push(value);
+    }
+  };
 
   if (schemaNode.type) {
-    if ( Array.isArray(schemaNode.type) ) {
-      types.push(...schemaNode.type);
-    } else {
-      types.push(schemaNode.type);
-    }
+    push(schemaNode.type);
   } else if (schemaNode.oneOf) {
-    types = schemaNode.oneOf.map((branch: any) => branch.type).filter((t: any) => t !== undefined);
+    for (const branch of schemaNode.oneOf) {
+      const resolved = root ? resolveRef(branch, root) : branch;
+      push(resolved?.type);
+    }
   }
 
   return types;
@@ -301,7 +312,9 @@ export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<str
   if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
     allowed.push(...schemaNode.enum);
   } else if (schemaNode.description) {
-    const descMatch = String(schemaNode.description).match(/^.+ Options include: (.+?)\.$/);
+    // The `s` flag lets the pattern span the line breaks of multi-line
+    // descriptions in the schema.
+    const descMatch = String(schemaNode.description).match(/^.+ Options include: (.+?)\.$/s);
     if (descMatch) {
       allowed.push(...descMatch[1].split(',').map((s: string) => s.trim().replace(/^(and )?'|'$/g, '')));
     }
@@ -319,19 +332,26 @@ export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<str
  * @param segments The full path segments to the node, including numeric indices for sequence items.
  * @returns A Markdown string representing the hover text, or null if there is nothing to show.
  */
-export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): string | null {
+export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments, root?: Record<string, any>): string | null {
   if (!schemaNode) {
     return null;
   }
-  log(`buildHoverText: schemaNode=${JSON.stringify(schemaNode)}`, 'DEBUG');
+  // Building the DEBUG payload serializes (potentially large) schema nodes:
+  // skip it entirely unless DEBUG is actually enabled.
+  if (shouldLog('DEBUG')) {
+    log(`buildHoverText: schemaNode=${JSON.stringify(schemaNode)}`, 'DEBUG');
+  }
 
   const lines: string[] = [];
   const logLines: string[] = [];
 
   const displayPath = getNodePath(segments);
-  if (displayPath) {
+  const title = displayPath[displayPath.length - 1];
+  // An all-numeric path (hovering a sequence item itself) has no string
+  // segment to show as title.
+  if (title !== undefined) {
     logLines.push(`displayPath=${JSON.stringify(displayPath)}`)
-    lines.push(`**\`${displayPath.at(-1)}\`**`);
+    lines.push(`**\`${title}\`**`);
   }
 
   const description = getNodeDescription(schemaNode);
@@ -340,7 +360,7 @@ export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): 
     lines.push(truncate(description));
   }
 
-  const types = getNodeTypes(schemaNode);
+  const types = getNodeTypes(schemaNode, root);
   if (types.length > 0) {
     logLines.push(`types=${JSON.stringify(types)}`)
     lines.push(`*Type*: ${types.map(v => '`' + v + '`').join(' | ')}`);
@@ -358,6 +378,10 @@ export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments): 
 
   lines.push(`*Source*: [compose-spec.json](${url})`);
 
-  log(`buildHoverText[${displayPath.at(-1)}]: ${logLines.join(', ')}`, 'INFO')
+  // Per-hover trace at DEBUG level only: an INFO line on every cursor move
+  // would flood the output channel.
+  if (shouldLog('DEBUG')) {
+    log(`buildHoverText[${title ?? ''}]: ${logLines.join(', ')}`, 'DEBUG');
+  }
   return lines.length > 0 ? lines.join('\n\n') : null;
 }

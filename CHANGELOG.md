@@ -4,48 +4,54 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **YAML merge keys**: documents are now parsed with `merge: true` for validation, hover and completion, so the common `x-common: &defaults` + `<<: *defaults` pattern no longer reports a false "must NOT have unevaluated properties: '<<'" error (Docker Compose itself accepts merge keys).
+- **Jinja templates** (`*.yaml.j2`) are highlighted but no longer validated (they are not valid YAML); any diagnostics left over from before this change are dropped.
+- **Read-only views are not validated**: only `file`, `untitled` and `vscode-remote` documents are checked, so git diff/merge views of compose files no longer get duplicate diagnostics.
+- **Stale diagnostics are cleared** when validation is skipped for an oversize (>2 MB) document instead of leaving the previous errors in the Problems panel.
+- **Hover AST cache** is now keyed by document URI with the version stored alongside the parsed doc, so invalidation on change/close actually works and entries are re-parsed after edits (the previous `uri#version` key never matched the cache).
+- **Schema fallback**: if the cached (downloaded) schema fails to compile, the bundled schema is tried as a fallback; if neither compiles, hover/completion no longer use a stale schema the validator has rejected.
+- **Hover on a list item** (all-numeric path) no longer renders the title as the literal string "`undefined`".
+- **`getNodeTypes`** now returns a flat type array and resolves `oneOf` branches' `$ref`s against the schema root, so boolean/value completions work for keys typed as `type: [boolean, string]` or via `$ref` branches.
+- **Multi-line descriptions**: schema descriptions that span several lines now yield their "Options include:" allowed values for hover and completion (patterns use the `s` flag).
+- **Clearer validation messages**: `additionalProperties`/`unevaluatedProperties` errors name the offending property (e.g. "must NOT have unevaluated properties: 'imag'") and `enum` errors list the allowed values.
+- **File-name pattern tightened**: the fallback now requires a separator after `compose`, so unrelated files like `composer.yaml` or `composes.yaml` are no longer matched (`compose.prod.yaml` and `docker-compose.override.yaml` still are).
+- **`dockerComposeSyntax.schemaUrl` is machine-scoped** and declared in `capabilities.untrustedWorkspaces`: a cloned repository can no longer point the schema download (which ajv compiles as trusted code) at an arbitrary URL via workspace settings.
+
+### Changed
+
+- Per-hover log line demoted from INFO to DEBUG, and DEBUG payloads (large `JSON.stringify` of schema nodes) are only built when DEBUG logging is actually enabled.
+- `language-configuration.json` defines a `wordPattern` that includes `-`, so `x-` extension keys complete while typing them.
+- `.vscodeignore` also excludes `.github/**`; the Release workflow's `contents: write` permission is scoped to the release job only (the marketplace-publish job gets read access).
+- The large-file skip guard now measures real UTF-8 bytes (`Buffer.byteLength`) instead of UTF-16 code units, so the 2 MB limit is content-independent.
+- Schema downloads are capped at 10 MB: the "Update Compose Schema" command aborts and reports an error instead of buffering an unbounded response.
+
 ### Added
 
 - Schema-driven autocomplete for compose files, powered by the same bundled compose-spec schema used for validation and hover:
   - **Key suggestions** — while typing at a mapping position, the keys allowed at that level are offered (top-level keys, service attributes, `depends_on` sub-keys, …), each with the official description and expected types from the schema. Literal `patternProperties` such as `x-` extension keys are suggested too. Accepting a suggestion inserts `key: ` including the colon.
   - **Value suggestions** — after a key's `:` (trigger characters `:` and `"`), the values the schema allows are offered: enums such as `restart` (`always`, `on-failure`, …) and `condition` (`service_started`, `service_healthy`, `service_completed_successfully`), plus `true`/`false` for boolean keys.
   - Suggestions keep working while a key is being typed between other keys: the broken intermediate YAML parse (the partial word merges with the following lines) degrades to the nearest enclosing mapping instead of suppressing all suggestions.
-- New test suite `src/test/completion.test.ts` (18 checks) exercising the real bundled schema.
-- Regression tests for multibyte documents: YAML error positions with astral characters are verified to be UTF-16-correct, and the 2 MB skip guard is verified against real UTF-8 byte size (extension.test now 21 checks).
-
-### Changed
-
-- The large-file skip guard now measures real UTF-8 bytes (`Buffer.byteLength`) instead of UTF-16 code units, so the 2 MB limit is content-independent.
-- Schema downloads are capped at 10 MB: the "Update Compose Schema" command aborts and reports an error instead of buffering an unbounded response.
-
-- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `hover.ts`, and `getYamlDoc` (the version-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
-- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
-- Removed dead code from the completion provider: an unused completion selector function, an unused function parameter, an unreachable guard and a duplicated object check.
-- `extension.ts` split into focused sub-modules: `constants.ts` (shared values), `logging.ts` (output channel), `schema.ts` (validator lifecycle and the Update Compose Schema command), `validation.ts` (document recognition and diagnostics) and `hoverProvider.ts` (hover provider and AST cache). `extension.ts` now only wires them together; behavior is unchanged.
-
-### Changed
-
-- Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing in `extension.ts`, extracted node-range / property-matching / allowed-values helpers in `hover.ts`, and a shared PASS/FAIL helper for the three test suites (`src/test/support.ts`).
-- Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `dist/` with `tsc` (strict mode), `main` now points to `./dist/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
-
-### Fixed
-
-- Injection scopes renamed to standard TextMate prefixes (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`, each suffixed `.docker-compose`). Themes match scopes by prefix, so the previous fully custom names (`top.keys.*`, `element.keys.*`, ...) matched no theme rule and the Compose highlighting rendered in the default color in every existing theme.
-- Removed a redundant `{1}` quantifier in the `compose-element-keys` pattern (no-op).
-- Added grammar tests for the second-layer element scope: service/network/volume names, attribute-vs-element include-order precedence at 2-space indentation, and no element scope at deeper indentation.
-
-### Added
-
+- New test suite `src/test/completion.test.ts` exercising the real bundled schema (key/value suggestions, colon insertion, between-keys robustness, cache re-parse on edit).
+- Regression tests for multibyte documents: YAML error positions with astral characters are verified to be UTF-16-correct, and the 2 MB skip guard is verified against real UTF-8 byte size.
+- Tests for the review fixes: merge keys, URI-scheme filter, `.j2` skip with stale-diagnostic cleanup, enriched validation messages, hover title/types fixes and the schema compile fallback (78 checks across the four suites).
 - Hover documentation for Compose keywords: hovering a key or value shows its description, type and allowed values, resolved live from the bundled compose-spec schema (including `$defs`/`$ref`/`oneOf` composition, pattern properties and `x-` extension keys).
+- GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).
+
+### Changed
+
+- `extension.ts` split into focused sub-modules: `constants.ts` (shared values), `logging.ts` (output channel), `schema.ts` (validator lifecycle and the Update Compose Schema command), `validation.ts` (document recognition and diagnostics) and `hoverProvider.ts` (hover provider and AST cache). `extension.ts` now only wires them together; behavior is unchanged.
+- Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `dist/` with `tsc` (strict mode), `main` now points to `./dist/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
+- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `tools/hover.ts`, and `getYamlDoc` (the URI-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
+- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
+- Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing, extracted node-range / property-matching / allowed-values helpers, removed dead code from the completion provider, and a shared PASS/FAIL helper for the test suites (`src/test/support.ts`).
 
 ### Fixed
 
 - Schema validation now also runs when the file is associated with the plain `yaml` language (by another extension or `files.associations`) as long as its file name matches the compose file patterns, so validation is no longer lost to language-id conflicts.
 - Added an output channel (`Docker Compose Syntax: Show Output Log`) logging activation, loaded schema version and every validation pass, plus a 2 MB size guard for very large files.
-
-### Added
-
-- GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).
+- Injection scopes renamed to standard TextMate prefixes (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`, each suffixed `.docker-compose`). Themes match scopes by prefix, so the previous fully custom names (`top.keys.*`, `element.keys.*`, ...) matched no theme rule and the Compose highlighting rendered in the default color in every existing theme.
 
 ## [0.3.1]
 

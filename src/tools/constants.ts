@@ -26,9 +26,11 @@ export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
  * Fallback recognition when the language id is plain `yaml` (e.g. claimed by
  * another extension or a files.associations entry): match compose file names
  * such as compose.yaml, docker-compose.override.yaml or compose.prod.yaml.j2.
- * Deliberately .yaml-only — .yml files are not claimed.
+ * The separator part must start with a dot or dash, so unrelated names like
+ * composer.yaml or composes.yaml do not match. Deliberately .yaml-only —
+ * .yml files are not claimed.
  */
-export const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose[\w.-]*\.yaml(?:\.j2)?$/i;
+export const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yaml(?:\.j2)?$/i;
 
 /**
  * ajv configuration shared by the bundled and downloaded schema compilations:

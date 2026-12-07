@@ -122,7 +122,7 @@ function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: strin
   }
   // Boolean keys are often schema-typed ["boolean", "string"]: suggest the
   // literals in addition to any string enum values.
-  if (getNodeTypes(node).includes('boolean')) {
+  if (getNodeTypes(node, schema).includes('boolean')) {
     for (const value of ['true', 'false']) {
       items.push(new vscode.CompletionItem(value, vscode.CompletionItemKind.Value));
     }
@@ -210,7 +210,7 @@ function keyItem(name: string, subSchema: unknown, schema: Record<string, any>):
   // simply yield no documentation.
   const node = resolveRef(subSchema as Record<string, any> | undefined, schema);
   if (node) {
-    const types = getNodeTypes(node);
+    const types = getNodeTypes(node, schema);
     if (types.length > 0) {
       item.detail = types.join(' | ');
     }
