@@ -10,7 +10,7 @@
  * - ./completionProvider editor completion provider (IntelliSense from the schema)
  */
 import * as vscode from 'vscode';
-import { initOutputChannel, log } from './logging';
+import { initOutputChannel, log } from './tools/logging';
 import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
 import { hoverSelector, invalidateYamlDoc, provideHover } from './hoverProvider';

@@ -12,8 +12,8 @@ import * as fs from 'fs';
 import * as https from 'https';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
-import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, DIAGNOSTIC_SOURCE, SCHEMA_STATE_KEY } from './constants';
-import { log } from './logging';
+import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, DIAGNOSTIC_SOURCE, SCHEMA_STATE_KEY } from './tools/constants';
+import { log } from './tools/logging';
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {

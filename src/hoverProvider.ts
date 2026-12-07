@@ -7,7 +7,7 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { pathAtOffset, lookupSchemaPath, buildHoverText } from './hover';
+import { pathAtOffset, lookupSchemaPath, buildHoverText } from './tools/hover';
 import { getSchema } from './schema';
 
 /** Parsed YAML ASTs keyed by "uri#version" so hovers avoid re-parsing. */

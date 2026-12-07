@@ -5,9 +5,9 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './constants';
+import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './tools/constants';
 import { getValidator } from './schema';
-import { log } from './logging';
+import { log } from './tools/logging';
 
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;

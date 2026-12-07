@@ -14,17 +14,9 @@
  *   boolean keys).
  */
 import * as vscode from 'vscode';
-import {
-  PathSegments,
-  branchesOf,
-  getNodeAllowedValues,
-  getNodeDescription,
-  getNodeTypes,
-  lookupSchemaPath,
-  pathAtOffset,
-  resolveRef
-} from './hover';
-import { getYamlDoc, hoverSelector } from './hoverProvider';
+import { PathSegments, branchesOf, getNodeAllowedValues, getNodeDescription, 
+         getNodeTypes, lookupSchemaPath, pathAtOffset, resolveRef } from './tools/hover';
+import { getYamlDoc } from './hoverProvider';
 import { getSchema } from './schema';
 
 /**
@@ -48,15 +40,6 @@ const KEY_LINE_PATTERN = /^[\t ]*(?:-\s+)?(?:"([^"]+)"|'([^']+)'|([^\s:#]+)):/;
 const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.\-]+$/;
 
 /**
- * Document selector for the completion provider: identical to the hover
- * provider's, so both features light up on exactly the same files.
- * @returns The VS Code document selector.
- */
-export function completionSelector(): vscode.DocumentSelector {
-  return hoverSelector();
-}
-
-/**
  * Completion provider entry point: decide between key and value position,
  * resolve the matching schema node and build the suggestion list. Returns
  * null when there is no schema, no parseable document or nothing to suggest
@@ -65,10 +48,7 @@ export function completionSelector(): vscode.DocumentSelector {
  * @param position The cursor position.
  * @returns The completion items, or null when nothing can be suggested.
  */
-export function provideCompletionItems(
-  document: vscode.TextDocument,
-  position: vscode.Position
-): vscode.CompletionItem[] | null {
+export function provideCompletionItems(document: vscode.TextDocument,  position: vscode.Position): vscode.CompletionItem[] | null {
   const schema = getSchema();
   if (!schema) {
     return null;
@@ -108,13 +88,7 @@ export function provideCompletionItems(
  * @param prefix Text of the current line up to the cursor.
  * @returns The completion items, or null when nothing can be suggested.
  */
-function valueCompletions(
-  schema: Record<string, any>,
-  yamlDoc: any,
-  text: string,
-  lineStart: number,
-  prefix: string
-): vscode.CompletionItem[] | null {
+function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: string, lineStart: number, prefix: string): vscode.CompletionItem[] | null {
   const nextNewline = text.indexOf('\n', lineStart);
   const lineText = text.slice(lineStart, nextNewline === -1 ? undefined : nextNewline);
   const keyMatch = lineText.match(KEY_LINE_PATTERN);
@@ -161,12 +135,7 @@ function valueCompletions(
  * @param prefix Text of the current line up to the cursor.
  * @returns The completion items, or null when nothing can be suggested.
  */
-function keyCompletions(
-  schema: Record<string, any>,
-  yamlDoc: any,
-  offset: number,
-  prefix: string
-): vscode.CompletionItem[] | null {
+function keyCompletions(schema: Record<string, any>, yamlDoc: any, offset: number, prefix: string): vscode.CompletionItem[] | null {
   // pathAtOffset includes the key under the cursor as the last segment: drop
   // that segment so the lookup targets the PARENT map. While a key is being
   // typed the parse is unreliable: without a colon yet the word may simply be
