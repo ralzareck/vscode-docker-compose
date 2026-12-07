@@ -6,10 +6,17 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Schema-driven autocomplete for compose files: a completion provider (new `src/completionProvider.ts`) suggests the keys allowed at the current mapping position (with description and types from the compose-spec schema) and, after a key's `:`, the values the schema allows (enums such as `restart` / `condition`, plus `true`/`false` for boolean keys). Accepting a key suggestion inserts `key: ` including the colon. Suggestions keep working while a key is being typed between other keys (the broken intermediate YAML parse degrades to the nearest enclosing mapping). Reuses the hover provider's document selector and YAML AST cache; trigger characters are `:` and `"`. New test suite `src/test/completion.test.ts` (18 checks).
+- Schema-driven autocomplete for compose files, powered by the same bundled compose-spec schema used for validation and hover:
+  - **Key suggestions** — while typing at a mapping position, the keys allowed at that level are offered (top-level keys, service attributes, `depends_on` sub-keys, …), each with the official description and expected types from the schema. Literal `patternProperties` such as `x-` extension keys are suggested too. Accepting a suggestion inserts `key: ` including the colon.
+  - **Value suggestions** — after a key's `:` (trigger characters `:` and `"`), the values the schema allows are offered: enums such as `restart` (`always`, `on-failure`, …) and `condition` (`service_started`, `service_healthy`, `service_completed_successfully`), plus `true`/`false` for boolean keys.
+  - Suggestions keep working while a key is being typed between other keys: the broken intermediate YAML parse (the partial word merges with the following lines) degrades to the nearest enclosing mapping instead of suppressing all suggestions.
+- New test suite `src/test/completion.test.ts` (18 checks) exercising the real bundled schema.
 
 ### Changed
 
+- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `hover.ts`, and `getYamlDoc` (the version-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
+- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
+- Removed dead code from the completion provider: an unused completion selector function, an unused function parameter, an unreachable guard and a duplicated object check.
 - `extension.ts` split into focused sub-modules: `constants.ts` (shared values), `logging.ts` (output channel), `schema.ts` (validator lifecycle and the Update Compose Schema command), `validation.ts` (document recognition and diagnostics) and `hoverProvider.ts` (hover provider and AST cache). `extension.ts` now only wires them together; behavior is unchanged.
 
 ### Changed
