@@ -132,6 +132,12 @@ check('root key suggestions carry descriptions', (() => {
   return Boolean(services && typeof services.documentation === 'string' && services.documentation.length > 0);
 })());
 
+check('accepting a key suggestion inserts the colon', (() => {
+  const items = atEnd(rootDoc) ?? [];
+  const services = items.find((item: any) => item.label === 'services');
+  return Boolean(services && services.insertText === 'services: ');
+})());
+
 const nestedDoc = 'services:\n  web:\n    im';
 check('partial nested key => service attributes suggested', (() => {
   const l = labels(atEnd(nestedDoc));
@@ -155,6 +161,22 @@ const blankInsideDoc = 'services:\n  web:\n    image: nginx\n\n    ';
 check('cursor on blank line does not crash and suggests something', (() => {
   const items = atEnd(blankInsideDoc);
   return Array.isArray(items) && items.length > 0;
+})());
+
+// Inserting a key BETWEEN other keys: the partial word merges with the
+// following lines into one bogus AST key ("re ports"), which previously
+// broke the schema lookup and suppressed all suggestions. Cursor on the
+// partial-key line (line 3, after "re").
+const betweenDoc = 'services:\n  web:\n    image: nginx\n    re\n    ports:\n      - "8080:80"';
+check('partial key typed between other keys => service attributes suggested', (() => {
+  const l = labels(at(betweenDoc, 3, 6));
+  return l.includes('image') && l.includes('restart') && l.includes('depends_on');
+})());
+
+const blankBetweenDoc = 'services:\n  web:\n    image: nginx\n\n    ports:\n      - "8080:80"';
+check('blank line between other keys => service attributes suggested', (() => {
+  const l = labels(at(blankBetweenDoc, 3, 0));
+  return l.includes('image') && l.includes('restart') && l.includes('depends_on');
 })());
 
 const valuePartialDoc = 'services:\n  web:\n    restart: al';

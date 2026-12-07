@@ -168,20 +168,28 @@ function keyCompletions(
   prefix: string
 ): vscode.CompletionItem[] | null {
   // pathAtOffset includes the key under the cursor as the last segment: drop
-  // that segment so the lookup targets the PARENT map. For a word without a
-  // colon yet (e.g. "serv" or "im") the YAML parse yields the enclosing path
-  // already, so nothing is dropped; for a key the parser did register ("im:",
-  // or a complete key when the cursor sits at the start of the line) the last
-  // segment must be removed explicitly.
+  // that segment so the lookup targets the PARENT map. While a key is being
+  // typed the parse is unreliable: without a colon yet the word may simply be
+  // absent from the AST, and BETWEEN other keys the word gets merged with the
+  // following lines into one bogus key (e.g. typing "re" before "ports:") 
+  // both cases are covered by dropping the last segment when it starts with
+  // the partial word (or when there is no partial word on a blank line).
   const partialMatch = prefix.match(PARTIAL_KEY_PATTERN);
   const partial = partialMatch ? partialMatch[0] : '';
   let segments: PathSegments = pathAtOffset(yamlDoc, offset) ?? [];
   const last = segments[segments.length - 1];
-  if (segments.length > 0 && (partial === '' || last === partial)) {
+  if (segments.length > 0 && (partial === '' || (typeof last === 'string' && last.startsWith(partial)))) {
     segments = segments.slice(0, -1);
   }
 
-  const node = lookupSchemaPath(schema, segments);
+  // Last resort for parse states the AST cannot represent: walk up the path
+  // until a resolvable level is found, so suggestions degrade gracefully to
+  // the keys of the nearest enclosing mapping instead of disappearing.
+  let node = lookupSchemaPath(schema, segments);
+  while (!node && segments.length > 0) {
+    segments = segments.slice(0, -1);
+    node = lookupSchemaPath(schema, segments);
+  }
   if (!node) {
     return null;
   }
@@ -205,6 +213,7 @@ function keyCompletions(
       seen.add(literal);
       const item = new vscode.CompletionItem(literal, vscode.CompletionItemKind.Keyword);
       item.detail = `pattern property (${pattern})`;
+      item.insertText = `${literal}: `;
       items.push(item);
     }
   }
@@ -221,6 +230,9 @@ function keyCompletions(
  */
 function keyItem(name: string, subSchema: unknown, schema: Record<string, any>): vscode.CompletionItem {
   const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Property);
+  // Accepting a key suggestion inserts the colon (and a space) right away,
+  // ready for the value to be typed.
+  item.insertText = `${name}: `;
   const node = typeof subSchema === 'object' && subSchema !== null ? resolveRef(subSchema as Record<string, any>, schema) : null;
   if (node) {
     const types = getNodeTypes(node);

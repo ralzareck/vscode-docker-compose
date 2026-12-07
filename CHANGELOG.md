@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Schema-driven autocomplete for compose files: a completion provider (new `src/completionProvider.ts`) suggests the keys allowed at the current mapping position (with description and types from the compose-spec schema) and, after a key's `:`, the values the schema allows (enums such as `restart` / `condition`, plus `true`/`false` for boolean keys). Reuses the hover provider's document selector and YAML AST cache; trigger characters are `:` and `"`. New test suite `src/test/completion.test.ts` (15 checks).
+- Schema-driven autocomplete for compose files: a completion provider (new `src/completionProvider.ts`) suggests the keys allowed at the current mapping position (with description and types from the compose-spec schema) and, after a key's `:`, the values the schema allows (enums such as `restart` / `condition`, plus `true`/`false` for boolean keys). Accepting a key suggestion inserts `key: ` including the colon. Suggestions keep working while a key is being typed between other keys (the broken intermediate YAML parse degrades to the nearest enclosing mapping). Reuses the hover provider's document selector and YAML AST cache; trigger characters are `:` and `"`. New test suite `src/test/completion.test.ts` (18 checks).
 
 ### Changed
 
