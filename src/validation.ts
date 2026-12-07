@@ -60,7 +60,6 @@ export function validateDocument(document: vscode.TextDocument): void {
 
 /** 
  * Re-validate every currently open document (used after a schema update). 
- * @returns A promise resolving when all documents have been re-validated.
  */
 export function revalidateAll(): void {
   vscode.workspace.textDocuments.forEach(validateDocument);

@@ -3,7 +3,7 @@
  *
  * Reuses the hover infrastructure: the same document selector and the same
  * cached YAML ASTs (./hoverProvider), and the same schema-walking helpers
- * (./hover). Two completion contexts are handled:
+ * (./tools/hover). Two completion contexts are handled:
  *
  * - Key position (no `:` before the cursor): the schema node at the current
  *   path is resolved and its `properties` are suggested (plus simple
@@ -14,8 +14,16 @@
  *   boolean keys).
  */
 import * as vscode from 'vscode';
-import { PathSegments, branchesOf, getNodeAllowedValues, getNodeDescription, 
-         getNodeTypes, lookupSchemaPath, pathAtOffset, resolveRef } from './tools/hover';
+import {
+  PathSegments,
+  branchesOf,
+  getNodeAllowedValues,
+  getNodeDescription,
+  getNodeTypes,
+  lookupSchemaPath,
+  pathAtOffset,
+  resolveRef
+} from './tools/hover';
 import { getYamlDoc } from './hoverProvider';
 import { getSchema } from './schema';
 

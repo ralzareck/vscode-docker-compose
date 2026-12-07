@@ -3,7 +3,7 @@
  *
  * Owns the per-document YAML AST cache (hovers fire on every cursor move,
  * so parsed documents are reused) and delegates the pure schema-walking to
- * ./hover. The active schema comes from ./schema.
+ * ./tools/hover. The active schema comes from ./schema.
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
