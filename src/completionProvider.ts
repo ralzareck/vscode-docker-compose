@@ -48,7 +48,7 @@ const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.\-]+$/;
  * @param position The cursor position.
  * @returns The completion items, or null when nothing can be suggested.
  */
-export function provideCompletionItems(document: vscode.TextDocument,  position: vscode.Position): vscode.CompletionItem[] | null {
+export function provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem[] | null {
   const schema = getSchema();
   if (!schema) {
     return null;
@@ -72,7 +72,7 @@ export function provideCompletionItems(document: vscode.TextDocument,  position:
   }
 
   if (prefix.includes(':')) {
-    return valueCompletions(schema, yamlDoc, text, lineStart, prefix);
+    return valueCompletions(schema, yamlDoc, text, lineStart);
   }
   return keyCompletions(schema, yamlDoc, offset, prefix);
 }
@@ -85,10 +85,9 @@ export function provideCompletionItems(document: vscode.TextDocument,  position:
  * @param yamlDoc The parsed YAML document.
  * @param text The full document text.
  * @param lineStart Offset of the start of the current line.
- * @param prefix Text of the current line up to the cursor.
  * @returns The completion items, or null when nothing can be suggested.
  */
-function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: string, lineStart: number, prefix: string): vscode.CompletionItem[] | null {
+function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: string, lineStart: number): vscode.CompletionItem[] | null {
   const nextNewline = text.indexOf('\n', lineStart);
   const lineText = text.slice(lineStart, nextNewline === -1 ? undefined : nextNewline);
   const keyMatch = lineText.match(KEY_LINE_PATTERN);
@@ -96,9 +95,6 @@ function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: strin
     return null;
   }
   const key = keyMatch[1] ?? keyMatch[2] ?? keyMatch[3];
-  if (!key) {
-    return null;
-  }
 
   // Resolve the schema of the key: an offset inside the key makes
   // pathAtOffset return the path INCLUDING the key.
@@ -202,7 +198,9 @@ function keyItem(name: string, subSchema: unknown, schema: Record<string, any>):
   // Accepting a key suggestion inserts the colon (and a space) right away,
   // ready for the value to be typed.
   item.insertText = `${name}: `;
-  const node = typeof subSchema === 'object' && subSchema !== null ? resolveRef(subSchema as Record<string, any>, schema) : null;
+  // resolveRef() returns null for falsy input, so non-object sub-schemas
+  // simply yield no documentation.
+  const node = resolveRef(subSchema as Record<string, any> | undefined, schema);
   if (node) {
     const types = getNodeTypes(node);
     if (types.length > 0) {
