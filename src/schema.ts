@@ -12,8 +12,8 @@ import * as fs from 'fs';
 import * as https from 'https';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
-import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, DIAGNOSTIC_SOURCE, SCHEMA_STATE_KEY } from './constants';
-import { log } from './logging';
+import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, DIAGNOSTIC_SOURCE, MAX_DOWNLOAD_BYTES, SCHEMA_STATE_KEY } from './tools/constants';
+import { log } from './tools/logging';
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {
@@ -144,9 +144,19 @@ function fetchJson(url: string, redirects: number = 3): Promise<Record<string, a
         reject(new Error(`HTTP ${response.statusCode}`));
         return;
       }
+      // Abort once the body exceeds the download cap, so a misconfigured or
+      // hostile URL cannot exhaust memory.
+      let received = 0;
       let body = '';
       response.setEncoding('utf8');
-      response.on('data', (chunk: string) => (body += chunk));
+      response.on('data', (chunk: string) => {
+        received += Buffer.byteLength(chunk);
+        if (received > MAX_DOWNLOAD_BYTES) {
+          request.destroy(new Error(`response larger than ${MAX_DOWNLOAD_BYTES} bytes`));
+          return;
+        }
+        body += chunk;
+      });
       response.on('end', () => {
         try {
           resolve(JSON.parse(body));

@@ -1,6 +1,6 @@
 # Docker Compose Syntax
 
-Syntax highlighting and schema validation for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`).
+Syntax highlighting, schema validation, hover documentation and autocomplete for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`).
 
 The highlighting works the same way the [Ansible extension](https://marketplace.visualstudio.com/items?itemName=redhat.ansible) does it:
 
@@ -68,6 +68,8 @@ The extension validates compose files against the official [compose-spec JSON sc
   ```
   - `src/test/extension.test.ts` runs the compiled extension against a stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
   - `src/test/grammar.test.ts` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
+  - `src/test/hover.test.ts` checks hover path resolution against the real bundled schema (`$ref`/`oneOf` composition, list indices, allowed values) and the rendered Markdown.
+  - `src/test/completion.test.ts` checks schema-driven completions: key suggestions (including between existing keys), value suggestions (enums, booleans) and the inserted `key: ` text.
 - Open a `compose.yaml` sample and check the scopes with the built-in inspector: `Developer: Inspect Editor Tokens and Scopes`.
 - Package a `.vsix` with:
   ```sh
@@ -81,6 +83,15 @@ The extension is ready to package with publisher `ralzareck`. Update the copyrig
 ## Hover documentation
 
 Hovering over any Compose key or value shows its documentation: the resolved property path, the official description from the [compose-spec](https://github.com/compose-spec/compose-spec) schema, the expected type and the allowed values (for enums such as `condition: service_healthy`). This works in files with the `Docker Compose` language and in `compose*.yaml` files opened as plain YAML.
+
+## Autocomplete
+
+While writing a compose file, IntelliSense suggestions are provided from the same schema as validation and hover:
+
+- **Keys** — typing at a mapping position suggests the keys allowed at that level (e.g. top-level `services`, `networks`, `volumes`; service attributes like `image`, `build`, `restart`), each with its official description and expected types. `x-` extension keys are suggested too. Accepting a key suggestion inserts `key: ` including the colon, ready for the value to be typed.
+- **Values** — after a key's `:` (trigger characters are `:` and `"`), the allowed values of that key are suggested when the schema defines them: enums (e.g. `restart: always|no|on-failure|unless-stopped`, `condition: service_started|...`) and booleans (`true`/`false` for keys like `tty` or `stdin_open`).
+
+Suggestions follow the same `$ref` / `allOf` resolution as hover, so nested mappings such as `depends_on.<service>.condition` resolve correctly. While a new key is being typed between existing keys, the intermediate (not-yet-valid) YAML parse cannot represent the partial word; suggestions then fall back to the keys of the nearest enclosing mapping instead of disappearing.
 
 ## Troubleshooting
 
@@ -123,12 +134,14 @@ git push --follow-tags
 ```
 ├── src/
 │   ├── extension.ts                   # entry point: wires the sub-modules together
-│   ├── constants.ts                   # shared configuration values (patterns, limits, ajv options)
-│   ├── logging.ts                     # output-channel logging
 │   ├── schema.ts                      # ajv validator lifecycle + "Update Compose Schema" command
 │   ├── validation.ts                  # compose-file recognition and schema diagnostics
 │   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
-│   ├── hover.ts                       # pure schema-hover logic (path resolution, $ref, Markdown)
+│   ├── completionProvider.ts          # editor completion provider (schema-driven IntelliSense)
+│   ├── tools/
+│   │   ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
+│   │   ├── hover.ts                   # pure schema-hover logic (path resolution, $ref, Markdown)
+│   │   └── logging.ts                 # output-channel logging
 │   └── test/                          # test suite, compiled and run by `npm test`
 ├── dist/                              # compiled JavaScript (tsc output, generated)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language

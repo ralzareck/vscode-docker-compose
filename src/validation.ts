@@ -5,9 +5,9 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './constants';
+import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './tools/constants';
 import { getValidator } from './schema';
-import { log } from './logging';
+import { log } from './tools/logging';
 
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;
@@ -49,7 +49,9 @@ export function validateDocument(document: vscode.TextDocument): void {
   if (!reason || !diagnostics) {
     return;
   }
-  if (document.getText().length > MAX_FILE_BYTES) {
+  // Measured in real bytes (UTF-8), not UTF-16 code units, so the 2 MB
+  // limit means the same thing regardless of the file's content.
+  if (Buffer.byteLength(document.getText(), 'utf8') > MAX_FILE_BYTES) {
     log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
     return;
   }
@@ -60,7 +62,6 @@ export function validateDocument(document: vscode.TextDocument): void {
 
 /** 
  * Re-validate every currently open document (used after a schema update). 
- * @returns A promise resolving when all documents have been re-validated.
  */
 export function revalidateAll(): void {
   vscode.workspace.textDocuments.forEach(validateDocument);

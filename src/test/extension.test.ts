@@ -32,6 +32,10 @@ class Diagnostic {
   range: Range; message: string; severity: number;
 }
 
+// Diagnostics recorded by the stubbed collection, keyed by uri.fsPath: lets
+// the suite observe what validateDocument() actually reported.
+const storedDiagnostics = new Map<string, Diagnostic[]>();
+
 // Stub of the subset of the vscode API the extension touches.
 const stubVscode: any = {
   Position, Range, Diagnostic,
@@ -39,8 +43,12 @@ const stubVscode: any = {
   MarkdownString: function (this: any, value: string) { this.value = value; },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
   languages: {
-    createDiagnosticCollection: () => ({ set() {}, delete() {} }),
-    registerHoverProvider: () => ({ dispose() {} })
+    createDiagnosticCollection: () => ({
+      set: (uri: any, diags: Diagnostic[]) => storedDiagnostics.set(uri && uri.fsPath, diags),
+      delete: (uri: any) => storedDiagnostics.delete(uri && uri.fsPath)
+    }),
+    registerHoverProvider: () => ({ dispose() {} }),
+    registerCompletionItemProvider: () => ({ dispose() {} })
   },
   workspace: {
     onDidOpenTextDocument: () => ({ dispose() {} }),
@@ -192,6 +200,34 @@ function suiteTest(): void {
   const yamlDiags = ext.validateText(fakeDoc(invalidYaml));
   check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map((d: Diagnostic) => d.message), null, 2));
   check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every((d: Diagnostic) => /Invalid YAML/.test(d.message)));
+
+  // Multibyte content: the `yaml` package reports offsets in UTF-16 code
+  // units, matching document.positionAt. The three emoji on the image line
+  // shift every following offset by 3 UTF-16 units (3 code points less), so
+  // a code-point-based implementation would point the tab-error squiggle at
+  // the wrong line.
+  const emojiYamlError = 'services:\n  web:\n    image: "😀😀😀"\n\tbad: x\n';
+  const emojiDiags = ext.validateText(fakeDoc(emojiYamlError));
+  check('multibyte -> yaml syntax error found', emojiDiags.length >= 1, JSON.stringify(emojiDiags.map((d: Diagnostic) => d.message), null, 2));
+  check('multibyte -> error positioned on the tab line (utf-16 offsets)',
+    emojiDiags.length >= 1 && emojiDiags[0].range.start.line === 3 && emojiDiags[0].range.start.character === 0,
+    emojiDiags.length >= 1 ? `got line ${emojiDiags[0].range.start.line + 1}, char ${emojiDiags[0].range.start.character}` : 'no diagnostics');
+
+  // The 2 MB skip guard measures real UTF-8 bytes: this document is under
+  // 2,000,000 UTF-16 code units but its emoji push it over 2,000,000 bytes,
+  // so validateDocument must skip it (no diagnostics set) even though the
+  // YAML is invalid (unknown top-level key).
+  storedDiagnostics.clear();
+  const bigText = 'servicesz:\n  web:\n    image: ' + '😀'.repeat(700000) + '\n';
+  ext.validateDocument(fakeDoc(bigText, { uri: { fsPath: '/proj/big.yaml' }, fileName: '/proj/big.yaml' }));
+  check('oversize in bytes -> validation skipped (nothing reported)',
+    !storedDiagnostics.has('/proj/big.yaml'),
+    `utf-16 length ${bigText.length}, utf-8 bytes ${Buffer.byteLength(bigText, 'utf8')}`);
+
+  // Sanity check of the same path with a small document: diagnostics ARE set.
+  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/small.yaml' }, fileName: '/proj/small.yaml' }));
+  check('small document -> diagnostics still reported',
+    (storedDiagnostics.get('/proj/small.yaml') || []).length >= 1);
 
   // Document recognition: language id OR compose file name (.yaml only).
   check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);

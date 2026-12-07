@@ -3,11 +3,11 @@
  *
  * Owns the per-document YAML AST cache (hovers fire on every cursor move,
  * so parsed documents are reused) and delegates the pure schema-walking to
- * ./hover. The active schema comes from ./schema.
+ * ./tools/hover. The active schema comes from ./schema.
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { pathAtOffset, lookupSchemaPath, buildHoverText } from './hover';
+import { pathAtOffset, lookupSchemaPath, buildHoverText } from './tools/hover';
 import { getSchema } from './schema';
 
 /** Parsed YAML ASTs keyed by "uri#version" so hovers avoid re-parsing. */
@@ -75,7 +75,7 @@ function documentCacheKey(document: vscode.TextDocument): string {
  * @param document The document to parse.
  * @returns The parsed YAML document, or null on parse failure.
  */
-function getYamlDoc(document: vscode.TextDocument): any {
+export function getYamlDoc(document: vscode.TextDocument): any {
   const key = documentCacheKey(document);
   if (yamlDocCache.has(key)) {
     return yamlDocCache.get(key);

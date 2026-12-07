@@ -4,7 +4,7 @@
  */
 import chalk from 'chalk';
 
-let failures = 0;
+let failures = 0, success = 0;
 
 /** 
  * Report one assertion result; failures are counted and cause a non-zero exit.
@@ -19,6 +19,8 @@ export function check(label: string, cond: boolean, extra?: unknown): void {
   }
   if (!cond) {
     failures++;
+  } else {
+    success++;
   }
 }
 
@@ -40,7 +42,8 @@ export function finish(suite: string): void {
     console.log('=== ' + chalk.red(`${suite}: ${failures} FAILURES`) + ' ===');
     process.exit(1);
   } else {
-    console.log('=== ' + chalk.green(`${suite}: ALL-PASS`) + ' ===');
+    console.log('=== ' + chalk.green(`${suite}: ${success} SUCCESS`) + ' ===');
     failures = 0; // reset for the next suite
+    success = 0; // reset for the next suite
   }
 }

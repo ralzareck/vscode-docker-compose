@@ -16,6 +16,13 @@ export const MAX_DIAGNOSTICS = 50;
 export const MAX_FILE_BYTES = 2000000;
 
 /**
+ * Upper bound (bytes) for a schema downloaded by the "Update Compose Schema"
+ * command, so a misconfigured or hostile URL cannot exhaust memory. The
+ * bundled spec schema is ~90 kB, so 10 MB is a generous ceiling.
+ */
+export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
+
+/**
  * Fallback recognition when the language id is plain `yaml` (e.g. claimed by
  * another extension or a files.associations entry): match compose file names
  * such as compose.yaml, docker-compose.override.yaml or compose.prod.yaml.j2.

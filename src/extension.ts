@@ -2,17 +2,19 @@
  * Docker Compose Syntax — extension entry point.
  *
  * This file only wires the sub-modules together; the features live in:
- * - ./constants     shared configuration values
- * - ./logging       output-channel logging
- * - ./schema        ajv validator lifecycle + "Update Compose Schema" command
- * - ./validation    compose-file recognition and schema diagnostics
- * - ./hoverProvider editor hover provider (uses the pure ./hover helpers)
+ * - ./tools/constants     shared configuration values
+ * - ./tools/logging       output-channel logging
+ * - ./schema              ajv validator lifecycle + "Update Compose Schema" command
+ * - ./validation          compose-file recognition and schema diagnostics
+ * - ./hoverProvider       editor hover provider (uses the pure ./tools/hover helpers)
+ * - ./completionProvider  editor completion provider (IntelliSense from the schema)
  */
 import * as vscode from 'vscode';
-import { initOutputChannel, log } from './logging';
+import { initOutputChannel, log } from './tools/logging';
 import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
 import { hoverSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
+import { provideCompletionItems } from './completionProvider';
 
 /** 
  * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
@@ -51,7 +53,13 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true)),
     vscode.languages.registerHoverProvider(hoverSelector(), {
       provideHover: (document: vscode.TextDocument, position: vscode.Position) => provideHover(document, position)
-    })
+    }),
+    // Schema-driven completions: ':' and '"' re-trigger the popup when a
+    // value is being typed after a key.
+    vscode.languages.registerCompletionItemProvider(hoverSelector(), {
+      provideCompletionItems: (document: vscode.TextDocument, position: vscode.Position) =>
+        provideCompletionItems(document, position)
+    }, ':', '"')
   );
 
   // Validate documents that were already open before activation.
@@ -65,4 +73,4 @@ export function deactivate(): void {}
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.
-export { isComposeDocument, validateText };
+export { isComposeDocument, validateDocument, validateText };

@@ -23,7 +23,7 @@ Module._load = function (request: string, ...rest: any[]) {
   }
   return origLoad.apply(this, [request, ...rest]);
 };
-const { pathAtOffset, lookupSchemaPath, buildHoverText } = require('../hover');
+const { pathAtOffset, lookupSchemaPath, buildHoverText } = require('../tools/hover');
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
