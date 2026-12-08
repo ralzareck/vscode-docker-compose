@@ -66,8 +66,7 @@ export function shouldLog(level: LogLevel): boolean {
  * @param level The severity level of the message (default INFO).
  */
 export function log(message: string, level: LogLevel = 'INFO'): void {
-  if (!shouldLog(level)) {
-    return;
+  if (outputChannel && shouldLog(level)) {
+    outputChannel.appendLine(`[${new Date().toISOString()}] [${level}] ${message}`);
   }
-  outputChannel!.appendLine(`[${new Date().toISOString()}] [${level}] ${message}`);
 }

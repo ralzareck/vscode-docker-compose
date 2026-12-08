@@ -9,7 +9,7 @@ import * as vscode from 'vscode';
 import * as YAML from 'yaml';
 import { pathAtOffset, lookupSchemaPath, buildHoverText } from './tools/hover';
 import { getSchema } from './schema';
-import { COMPOSE_FILE_GLOBS, isTooLarge } from './tools/constants';
+import { COMPOSE_FILE_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './tools/constants';
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
@@ -57,7 +57,10 @@ export function provideHover(document: vscode.TextDocument, position: vscode.Pos
   if (!segments || segments.length === 0) {
     return null;
   }
-  const text = buildHoverText(lookupSchemaPath(schema, segments), segments, schema);
+  const sourceUrl = vscode.workspace
+    .getConfiguration('dockerComposeSyntax')
+    .get<string>('schemaUrl', DEFAULT_SCHEMA_URL);
+  const text = buildHoverText(lookupSchemaPath(schema, segments), segments, schema, sourceUrl);
   if (!text) {
     return null;
   }

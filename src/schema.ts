@@ -12,7 +12,7 @@ import * as fs from 'fs';
 import * as https from 'https';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
-import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, DIAGNOSTIC_SOURCE, MAX_DOWNLOAD_BYTES, SCHEMA_STATE_KEY } from './tools/constants';
+import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, MAX_DOWNLOAD_BYTES, SCHEMA_STATE_KEY } from './tools/constants';
 import { log } from './tools/logging';
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
@@ -58,50 +58,75 @@ function parseSchemaJson(text: string | undefined | null): Record<string, any> |
 }
 
 /**
+ * Compile a schema with Ajv2020, which also acts as a sanity check on the
+ * schema itself. Returns null (and logs why) when it does not compile.
+ * @param candidate The parsed schema.
+ * @param label Where the schema comes from, for the log message.
+ * @returns The compiled validator, or null.
+ */
+function compileSchema(candidate: Record<string, any>, label: string): Validator | null {
+  try {
+    return {
+      validate: new Ajv2020(AJV_OPTIONS).compile(candidate),
+      version: candidate.$id || 'compose_spec.json'
+    };
+  } catch (error: any) {
+    log(`Cannot compile ${label} schema: ${error.message}`, 'ERROR');
+    return null;
+  }
+}
+
+/**
+ * Read and parse the schema bundled with the extension.
+ * @param context The extension context provided by VSCode.
+ * @returns The parsed schema, or null when it cannot be read or parsed.
+ */
+function readBundledSchema(context: vscode.ExtensionContext): Record<string, any> | null {
+  try {
+    return parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
+  } catch (error: any) {
+    log(`Cannot load bundled schema: ${error.message}`, 'ERROR');
+    return null;
+  }
+}
+
+/**
  * Build the schema validator: prefer a schema previously downloaded with the
  * "Update Compose Schema" command (cached in globalState), fall back to the
- * bundled schemas/compose-spec.json. Each candidate is compiled with Ajv2020
- * before it is accepted, so a cached schema that no longer compiles (e.g.
- * after an ajv upgrade) cannot disable validation: the bundled schema is
- * used instead. When no candidate works, both the validator and the schema
- * are cleared so hover and completion never use a schema validation rejects.
+ * bundled schemas/compose-spec.json (only read when needed). A cached schema
+ * that no longer compiles (e.g. after an ajv upgrade) is dropped from
+ * globalState and the user is warned once, instead of being recompiled and
+ * failing silently at every activation. When nothing compiles, both the
+ * validator and the schema are cleared so hover and completion never use a
+ * schema validation rejects.
  * @param context The extension context provided by VSCode.
  */
 export function loadValidator(context: vscode.ExtensionContext): void {
-  const candidates = [parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY))];
-  try {
-    candidates.push(parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8')));
-  } catch (error: any) {
-    console.error(`[${DIAGNOSTIC_SOURCE}] cannot load bundled schema:`, error.message);
-    log(`Cannot load bundled schema: ${error.message}`, 'ERROR');
+  const cached = parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY));
+  if (cached) {
+    const compiled = compileSchema(cached, 'cached');
+    if (compiled) {
+      validator = compiled;
+      schema = cached;
+      return;
+    }
+    void context.globalState.update(SCHEMA_STATE_KEY, undefined);
+    void vscode.window.showWarningMessage(
+      'Docker Compose Syntax: the downloaded schema no longer compiles and was discarded; using the bundled schema.'
+    );
   }
 
-  for (const loadedSchema of candidates) {
-    if (!loadedSchema) {
-      continue;
-    }
-    try {
-      validator = {
-        validate: new Ajv2020(AJV_OPTIONS).compile(loadedSchema),
-        version: loadedSchema.$id || 'compose_spec.json'
-      };
-      schema = loadedSchema;
-      return;
-    } catch (error: any) {
-      console.error(`[${DIAGNOSTIC_SOURCE}] cannot compile schema (${loadedSchema.$id || 'bundled'}):`, error.message);
-      log(`Cannot compile schema (${loadedSchema.$id || 'bundled'}): ${error.message}`, 'ERROR');
-    }
-  }
-  validator = null;
-  schema = null;
+  const bundled = readBundledSchema(context);
+  validator = bundled ? compileSchema(bundled, 'bundled') : null;
+  schema = validator ? bundled : null;
 }
 
 /**
  * "Update Compose Schema" command: fetch the schema from the configured URL
- * and verify it still compiles before replacing the working copy, then
- * persist it in globalState and rebuild the validator. Returns the version
- * of the newly loaded schema, or null when the download or compilation
- * failed (the user is shown an error message in that case).
+ * and verify it compiles before replacing the working copy, then persist it
+ * in globalState and activate it. Returns the version of the newly loaded
+ * schema, or null when the download or compilation failed (the user is
+ * shown an error message in that case).
  * @param context The extension context provided by VSCode.
  * @returns The version of the newly loaded schema, or null on failure.
  */
@@ -118,16 +143,17 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
     return null;
   }
 
-  try {
-    new Ajv2020(AJV_OPTIONS).compile(downloaded);
-  } catch (error: any) {
-    await vscode.window.showErrorMessage(`Docker Compose Syntax: downloaded schema is not valid: ${error.message}`);
+  // Compiled once: the result becomes the active validator directly.
+  const compiled = compileSchema(downloaded, 'downloaded');
+  if (!compiled) {
+    await vscode.window.showErrorMessage('Docker Compose Syntax: downloaded schema is not valid (see the output log).');
     return null;
   }
 
   await context.globalState.update(SCHEMA_STATE_KEY, JSON.stringify(downloaded));
-  loadValidator(context);
-  return getValidator() ? getValidator()!.version : null;
+  validator = compiled;
+  schema = downloaded;
+  return compiled.version;
 }
 
 /** 

@@ -138,12 +138,12 @@ function suiteTest(): void {
 
   // getNodeTypes must return a FLAT array: nested `type: [a, b]` branches used
   // to produce [[...]], breaking the callers' .includes() checks.
-  check('getNodeTypes flattens nested type arrays', JSON.stringify(getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] })) === '["boolean","string"]', getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }));
+  check('getNodeTypes flattens nested type arrays', JSON.stringify(getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }, schema)) === '["boolean","string"]', getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }, schema));
 
   // oneOf branches that are $refs must be resolved through the schema root.
   const refRoot = { $defs: { b: { type: 'boolean' }, s: { type: 'string' } } };
   check('getNodeTypes resolves oneOf $ref branches via root', JSON.stringify(getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot)) === '["boolean","string"]', getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot));
-  check('getNodeTypes without root ignores unresolvable $ref branches', getNodeTypes({ $ref: '#/$defs/b' }).length === 0);
+  check('getNodeTypes ignores unresolvable $ref branches', getNodeTypes({ oneOf: [{ $ref: '#/$defs/missing' }] }, refRoot).length === 0);
 
   // Multi-line "Options include" descriptions: the `s` flag lets the pattern
   // span line breaks (single-line descriptions were matched before).

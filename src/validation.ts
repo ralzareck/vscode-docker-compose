@@ -132,6 +132,19 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
 }
 
 /**
+ * The offending key of an additionalProperties / unevaluatedProperties
+ * error, or undefined for any other error.
+ * @param error The AJV validation error.
+ * @returns The extra property name, or undefined.
+ */
+function extraPropertyOf(error: any): string | undefined {
+  if (error.keyword !== 'additionalProperties' && error.keyword !== 'unevaluatedProperties') {
+    return undefined;
+  }
+  return error.params?.additionalProperty ?? error.params?.unevaluatedProperty;
+}
+
+/**
  * Build a diagnostic message from an ajv error, appending the useful
  * parameters ajv leaves out of its short messages: the offending property
  * name for additionalProperties/unevaluatedProperties, the allowed values
@@ -141,13 +154,13 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
  */
 function describeAjvError(error: any): string {
   const base = error.message || error.keyword || 'schema validation failed';
-  const params = error.params || {};
-  const extraProperty = params.additionalProperty ?? params.unevaluatedProperty;
-  if ((error.keyword === 'additionalProperties' || error.keyword === 'unevaluatedProperties') && extraProperty !== undefined) {
+  const extraProperty = extraPropertyOf(error);
+  if (extraProperty !== undefined) {
     return `${base}: '${extraProperty}'`;
   }
-  if (error.keyword === 'enum' && Array.isArray(params.allowedValues)) {
-    return `${base} (${params.allowedValues.map((value: unknown) => JSON.stringify(value)).join(', ')})`;
+  const allowedValues = error.params?.allowedValues;
+  if (error.keyword === 'enum' && Array.isArray(allowedValues)) {
+    return `${base} (${allowedValues.map((value: unknown) => JSON.stringify(value)).join(', ')})`;
   }
   return base;
 }
@@ -174,10 +187,8 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   if (error.keyword === 'required' && error.params && error.params.missingProperty) {
     keys.push(toKey(error.params.missingProperty));
   }
-  const extraProperty: string | undefined =
-    (error.params && error.params.additionalProperty) ||
-    (error.params && error.params.unevaluatedProperty);
-  if ((error.keyword === 'additionalProperties' || error.keyword === 'unevaluatedProperties') && extraProperty) {
+  const extraProperty = extraPropertyOf(error);
+  if (extraProperty !== undefined) {
     keys.push(toKey(extraProperty));
     // Prefer the precise range of the offending key node itself.
     const parent = getNode(yamlDoc, keys.slice(0, -1));

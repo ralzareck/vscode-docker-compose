@@ -8,7 +8,6 @@
  * renders the resulting documentation as Markdown. Debug logging goes
  * through ./logging (the only vscode dependency, via the output channel).
  */
-import * as vscode from 'vscode';
 import { YAMLMap, YAMLSeq } from 'yaml';
 
 import { DEFAULT_SCHEMA_URL } from './constants';
@@ -271,13 +270,13 @@ export function getNodeDescription(schemaNode: Record<string, any>): string {
  * This function extracts the types from a schema node, if available. 
  * It uses the `type` property of the schema node, which can be a string or an array of strings.
  * If the `type` property is not defined, it checks for `oneOf` and collects the types from each branch,
- * resolving `$ref` branches when the schema root is provided. The result is always a flat array of
+ * resolving `$ref` branches against the schema root. The result is always a flat array of
  * unique type names.
  * @param schemaNode Complete schema of the object visualized.
- * @param root Optional root of the schema document, used to resolve `$ref` branches.
+ * @param root Root of the schema document, used to resolve `$ref` branches.
  * @returns An array of types for the schema node, or an empty array if no type is defined.
  */
-export function getNodeTypes(schemaNode: Record<string, any>, root?: Record<string, any>): Array<string> {
+export function getNodeTypes(schemaNode: Record<string, any>, root: Record<string, any>): Array<string> {
   const types: Array<string> = [];
   const push = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -291,8 +290,7 @@ export function getNodeTypes(schemaNode: Record<string, any>, root?: Record<stri
     push(schemaNode.type);
   } else if (schemaNode.oneOf) {
     for (const branch of schemaNode.oneOf) {
-      const resolved = root ? resolveRef(branch, root) : branch;
-      push(resolved?.type);
+      push(resolveRef(branch, root)?.type);
     }
   }
 
@@ -324,64 +322,52 @@ export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<str
 }
 
 /**
- * Render a resolved schema node as hover Markdown: the dotted document path,
- * the official description, the expected type and the allowed values (from
- * `enum`, or `const`/single-value `enum` branches of oneOf/anyOf). Returns
- * null when there is nothing meaningful to show.
+ * Render a resolved schema node as hover Markdown: the key name, the official
+ * description, the expected type, the allowed values and a link to the
+ * schema. Returns null only when there is no schema node.
  * @param schemaNode Complete schema of the object visualized.
  * @param segments The full path segments to the node, including numeric indices for sequence items.
- * @returns A Markdown string representing the hover text, or null if there is nothing to show.
+ * @param root Root of the schema document, used to resolve `$ref` branches.
+ * @param sourceUrl URL of the schema, shown as the hover's source link.
+ * @returns A Markdown string representing the hover text, or null if there is no schema node.
  */
-export function buildHoverText(schemaNode: SchemaNode, segments: PathSegments, root?: Record<string, any>): string | null {
+export function buildHoverText(
+  schemaNode: SchemaNode,
+  segments: PathSegments,
+  root: Record<string, any>,
+  sourceUrl: string = DEFAULT_SCHEMA_URL
+): string | null {
   if (!schemaNode) {
     return null;
   }
-  // Building the DEBUG payload serializes (potentially large) schema nodes:
-  // skip it entirely unless DEBUG is actually enabled.
-  if (shouldLog('DEBUG')) {
-    log(`buildHoverText: schemaNode=${JSON.stringify(schemaNode)}`, 'DEBUG');
-  }
 
   const lines: string[] = [];
-  const logLines: string[] = [];
-
-  const displayPath = getNodePath(segments);
-  const title = displayPath[displayPath.length - 1];
   // An all-numeric path (hovering a sequence item itself) has no string
   // segment to show as title.
+  const displayPath = getNodePath(segments);
+  const title: string | undefined = displayPath[displayPath.length - 1];
   if (title !== undefined) {
-    logLines.push(`displayPath=${JSON.stringify(displayPath)}`)
     lines.push(`**\`${title}\`**`);
   }
-
+  // getNodeDescription() already truncates.
   const description = getNodeDescription(schemaNode);
   if (description) {
-    logLines.push(`description=${description}`)
-    lines.push(truncate(description));
+    lines.push(description);
   }
-
   const types = getNodeTypes(schemaNode, root);
   if (types.length > 0) {
-    logLines.push(`types=${JSON.stringify(types)}`)
     lines.push(`*Type*: ${types.map(v => '`' + v + '`').join(' | ')}`);
   }
-
   const values = getNodeAllowedValues(schemaNode);
   if (values.length > 0) {
-    logLines.push(`values=${JSON.stringify(values)}`)
     lines.push(`*Allowed values*: ${values.map(v => '`' + v + '`').join(', ')}`);
   }
-  
-  const url: string = vscode.workspace
-      .getConfiguration('dockerComposeSyntax')
-      .get('schemaUrl', DEFAULT_SCHEMA_URL);
+  lines.push(`*Source*: [compose-spec.json](${sourceUrl})`);
 
-  lines.push(`*Source*: [compose-spec.json](${url})`);
-
-  // Per-hover trace at DEBUG level only: an INFO line on every cursor move
-  // would flood the output channel.
+  // Per-hover trace at DEBUG level only; the payload (a serialized schema
+  // node) is only built when DEBUG is actually enabled.
   if (shouldLog('DEBUG')) {
-    log(`buildHoverText[${title ?? ''}]: ${logLines.join(', ')}`, 'DEBUG');
+    log(`buildHoverText[${title ?? ''}]: ${lines.join(' / ')} | schemaNode=${JSON.stringify(schemaNode)}`, 'DEBUG');
   }
-  return lines.length > 0 ? lines.join('\n\n') : null;
+  return lines.join('\n\n');
 }

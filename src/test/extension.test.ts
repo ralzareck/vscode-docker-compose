@@ -37,6 +37,9 @@ class Diagnostic {
 // the suite observe what validateDocument() actually reported.
 const storedDiagnostics = new Map<string, Diagnostic[]>();
 
+// Warning messages shown to the user (schema fallback test).
+const warnings: string[] = [];
+
 // Stub of the subset of the vscode API the extension touches.
 const stubVscode: any = {
   Position, Range, Diagnostic,
@@ -61,6 +64,7 @@ const stubVscode: any = {
   commands: { registerCommand: () => ({ dispose() {} }) },
   window: {
     showErrorMessage: async () => {},
+    showWarningMessage: async (message: string) => { warnings.push(message); },
     showInformationMessage: async () => {},
     createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} })
   }
@@ -272,6 +276,18 @@ services:
   storedDiagnostics.set('/proj/compose.prod.yaml.j2', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
   ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.prod.yaml.j2'), fileName: '/proj/compose.prod.yaml.j2' }));
   check('.j2 template -> not validated, stale diagnostics dropped', !storedDiagnostics.has('/proj/compose.prod.yaml.j2'));
+
+  // A cached schema that no longer compiles is discarded (with a warning)
+  // and the bundled schema is used instead.
+  const schemaModule = require(path.join(repo, 'dist', 'schema.js'));
+  let cachedSchema: string | undefined = JSON.stringify({ type: 'object', properties: { a: { type: 'no-such-type' } } });
+  schemaModule.loadValidator({
+    asAbsolutePath: (p: string) => path.join(repo, p),
+    globalState: { get: () => cachedSchema, update: async (_key: string, value: string | undefined) => { cachedSchema = value; } }
+  });
+  check('broken cached schema -> bundled schema used', schemaModule.getValidator() !== null && schemaModule.getSchema()?.properties?.services !== undefined);
+  check('broken cached schema -> removed from globalState', cachedSchema === undefined);
+  check('broken cached schema -> user warned once', warnings.length === 1, warnings.join('\n'));
 
   // Document recognition: language id OR compose file name (.yaml only).
   check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);

@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 - **Read-only views are not validated**: only `file`, `untitled` and `vscode-remote` documents are checked, so git diff/merge views of compose files no longer get duplicate diagnostics.
 - **Stale diagnostics are cleared** when validation is skipped for an oversize (>2 MB) document instead of leaving the previous errors in the Problems panel.
 - **Hover AST cache** is now keyed by document URI with the version stored alongside the parsed doc, so invalidation on change/close actually works and entries are re-parsed after edits (previously, invalidation on change deleted the key of the *new* version, leaving the old entries in place).
-- **Schema fallback**: if the cached (downloaded) schema fails to compile, the bundled schema is tried as a fallback; if neither compiles, hover/completion no longer use a stale schema the validator has rejected.
+- **Schema fallback**: if the cached (downloaded) schema fails to compile, it is discarded from `globalState`, the user is warned once and the bundled schema is used; if neither compiles, hover/completion no longer use a stale schema the validator has rejected.
 - **Hover on a list item** (all-numeric path) no longer renders the title as the literal string "`undefined`".
 - **`getNodeTypes`** now returns a flat type array and resolves `oneOf` branches' `$ref`s against the schema root, so boolean/value completions work for keys typed as `type: [boolean, string]` or via `$ref` branches.
 - **Multi-line descriptions**: schema descriptions that span several lines now yield their "Options include:" allowed values for hover and completion (patterns use the `s` flag).
@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Simplified the review fixes: the schema is compiled once by `Update Compose Schema` (shared `compileSchema` helper) and the bundled schema is only read when needed; `buildHoverText` takes the schema root and source URL as parameters, so `tools/hover.ts` no longer reads the VS Code configuration; `describeAjvError` and `rangeForError` share an `extraPropertyOf` helper.
 - Per-hover log line demoted from INFO to DEBUG, and DEBUG payloads (large `JSON.stringify` of schema nodes) are only built when DEBUG logging is actually enabled.
 - `language-configuration.json` defines a `wordPattern` that includes `-`, so `x-` extension keys complete while typing them.
 - `.vscodeignore` also excludes `.github/**`; the Release workflow's `contents: write` permission is scoped to the release job only (the marketplace-publish job gets read access).
