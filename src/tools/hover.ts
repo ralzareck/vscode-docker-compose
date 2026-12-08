@@ -15,6 +15,13 @@ import { log, shouldLog } from './logging';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
+/**
+ * The compose-spec schema appends " Options include: 'a', 'b'." to some
+ * descriptions; group 1 is the plain description, group 2 the value list.
+ * The `s` flag lets the pattern span the line breaks of multi-line
+ * descriptions in the schema.
+ */
+const OPTIONS_INCLUDE_PATTERN = /^(.+) Options include: (.+?)\.$/s;
 /** Guard against infinite $ref / composition loops in (faulty) schemas. */
 const MAX_SCHEMA_DEPTH = 25;
 
@@ -236,34 +243,16 @@ function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
 }
 
 /**
- * This function extracts the string path segments from a list of path components.
- * @param segments The full path segments to the node, including numeric indices for sequence items.
- * @returns An array of string segments representing the path to the node, excluding numeric indices.
- */
-function getNodePath(segments: PathSegments): Array<string> {
-  return segments.filter(s => typeof s === 'string');
-}
-
-/**
  * This function extracts the description from a schema node, if available.
  * @param schemaNode Complete schema of the object visualized.
  * @returns The extracted description or an empty string.
  */
 export function getNodeDescription(schemaNode: Record<string, any>): string {
-  let description: string = '';
-
-  if (schemaNode.description) {
-    // The `s` flag lets the pattern span the line breaks of multi-line
-    // descriptions in the schema.
-    const descMatch = String(schemaNode.description).match(/^(.+) Options include: .+\.$/s);
-    if (descMatch) {
-      description = truncate(descMatch[1]);
-    } else {
-      description = truncate(schemaNode.description);
-    }
+  if (!schemaNode.description) {
+    return '';
   }
-
-  return description;
+  const descMatch = String(schemaNode.description).match(OPTIONS_INCLUDE_PATTERN);
+  return truncate(descMatch ? descMatch[1] : schemaNode.description);
 }
 
 /**
@@ -305,20 +294,16 @@ export function getNodeTypes(schemaNode: Record<string, any>, root: Record<strin
  * @returns An array of allowed values for the schema node, or an empty array if no allowed values are defined.
  */
 export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<string> {
-  let allowed: Array<string> = new Array();
-  
   if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
-    allowed.push(...schemaNode.enum);
-  } else if (schemaNode.description) {
-    // The `s` flag lets the pattern span the line breaks of multi-line
-    // descriptions in the schema.
-    const descMatch = String(schemaNode.description).match(/^.+ Options include: (.+?)\.$/s);
-    if (descMatch) {
-      allowed.push(...descMatch[1].split(',').map((s: string) => s.trim().replace(/^(and )?'|'$/g, '')));
-    }
+    return [...schemaNode.enum];
   }
-
-  return allowed;
+  const descMatch = schemaNode.description
+    ? String(schemaNode.description).match(OPTIONS_INCLUDE_PATTERN)
+    : null;
+  if (!descMatch) {
+    return [];
+  }
+  return descMatch[2].split(',').map((s: string) => s.trim().replace(/^(and )?'|'$/g, ''));
 }
 
 /**
@@ -344,7 +329,7 @@ export function buildHoverText(
   const lines: string[] = [];
   // An all-numeric path (hovering a sequence item itself) has no string
   // segment to show as title.
-  const displayPath = getNodePath(segments);
+  const displayPath = segments.filter(s => typeof s === 'string');
   const title: string | undefined = displayPath[displayPath.length - 1];
   if (title !== undefined) {
     lines.push(`**\`${title}\`**`);

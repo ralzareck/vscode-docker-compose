@@ -161,10 +161,12 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
     // a failure mode of the VS Code extension host's patched http stack,
     // not something the URL itself fixes. Say so, and make clear that
     // validation continues with the bundled schema.
-    const hint = isTransportError(error)
-      ? ' This usually means a proxy, VPN or antivirus is intercepting the connection. Validation keeps using the bundled schema.'
-      : ' Validation keeps using the bundled schema.';
-    await vscode.window.showErrorMessage(`Docker Compose Syntax: could not fetch schema from ${url}: ${error.message}.${hint}`);
+    const proxyHint = isTransportError(error)
+      ? ' This usually means a proxy, VPN or antivirus is intercepting the connection.'
+      : '';
+    await vscode.window.showErrorMessage(
+      `Docker Compose Syntax: could not fetch schema from ${url}: ${error.message}.${proxyHint} Validation keeps using the bundled schema.`
+    );
     return null;
   }
 
@@ -306,9 +308,9 @@ function fetchJsonOnce(url: string, redirects: number, token?: vscode.Cancellati
         response.resume();
         // A malformed Location header must not become a parser-level
         // "Parse Error" — turn it into an explicit, understandable error.
-        let target: string;
+        let targetUrl: URL;
         try {
-          target = new URL(response.headers.location, url).toString();
+          targetUrl = new URL(response.headers.location, url);
         } catch {
           reject(new Error(`redirect to invalid URL '${response.headers.location}'`));
           request.destroy();
@@ -316,13 +318,13 @@ function fetchJsonOnce(url: string, redirects: number, token?: vscode.Cancellati
         }
         // Never follow a redirect from https to a weaker protocol: the
         // schema is compiled as trusted code, so it must not travel in clear.
-        const downgrade = urlPolicyError(new URL(target), parsedUrl);
+        const downgrade = urlPolicyError(targetUrl, parsedUrl);
         if (downgrade) {
           reject(new Error(downgrade));
           request.destroy();
           return;
         }
-        resolve(fetchJsonOnce(target, redirects - 1, token));
+        resolve(fetchJsonOnce(targetUrl.toString(), redirects - 1, token));
         return;
       }
       if (response.statusCode !== 200) {

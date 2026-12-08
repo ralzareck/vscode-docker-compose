@@ -29,6 +29,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const loaded = getValidator();
   log(`extension activated (schema: ${loaded ? loaded.version : 'NOT LOADED'})`);
 
+  // One selector for both providers, computed once (it builds the glob list).
+  const selector = composeSelector();
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(validateDocument),
@@ -48,15 +50,12 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true)),
-    vscode.languages.registerHoverProvider(composeSelector(), {
-      provideHover: (document: vscode.TextDocument, position: vscode.Position) => provideHover(document, position)
-    }),
+    // The provider functions have exactly the (document, position) signature
+    // the providers call with, so they can be referenced directly.
+    vscode.languages.registerHoverProvider(selector, { provideHover }),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
-    vscode.languages.registerCompletionItemProvider(composeSelector(), {
-      provideCompletionItems: (document: vscode.TextDocument, position: vscode.Position) =>
-        provideCompletionItems(document, position)
-    }, ':', '"')
+    vscode.languages.registerCompletionItemProvider(selector, { provideCompletionItems }, ':', '"')
   );
 
   // Validate documents that were already open before activation.
