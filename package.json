@@ -153,12 +153,17 @@
       }
     }
   },
+  "config": {
+    "path": "/DATA/am-psd/npm"
+  },
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js",
-    "package": "npx @vscode/vsce package"
+    "package": "npx @vscode/vsce package",
+    "get-pkgs": "grep -o '\"resolved\": \"[^\"]*\"' package-lock.json | cut -d'\"' -f4 | sort -u > $npm_package_config_path/urls.txt && wget -i $npm_package_config_path/urls.txt -P $npm_package_config_path/tarballs",
+    "install-offline": "npm cache add $npm_package_config_path/tarballs/*.tgz && npm ci --offline --no-audit --no-fund"
   },
   "dependencies": {
     "ajv": "^8.17.1",
