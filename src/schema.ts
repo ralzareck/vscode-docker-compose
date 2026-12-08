@@ -9,6 +9,7 @@
  * validation module.
  */
 import * as fs from 'fs';
+import * as http from 'http';
 import * as https from 'https';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
@@ -139,7 +140,17 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
   try {
     downloaded = await fetchJson(url);
   } catch (error: any) {
-    await vscode.window.showErrorMessage(`Docker Compose Syntax: could not fetch schema from ${url}: ${error.message}`);
+    const code = error.code ? ` [${error.code}]` : '';
+    log(`Schema download from ${url} failed: ${error.message}${code}`, 'ERROR');
+    // Parser-level errors ("Parse Error", HPE_* codes) typically mean a
+    // proxy, VPN or TLS-inspecting antivirus intercepted the connection —
+    // a failure mode of the VS Code extension host's patched http stack,
+    // not something the URL itself fixes. Say so, and make clear that
+    // validation continues with the bundled schema.
+    const hint = isTransportError(error)
+      ? ' This usually means a proxy, VPN or antivirus is intercepting the connection. Validation keeps using the bundled schema.'
+      : ' Validation keeps using the bundled schema.';
+    await vscode.window.showErrorMessage(`Docker Compose Syntax: could not fetch schema from ${url}: ${error.message}.${hint}`);
     return null;
   }
 
@@ -156,18 +167,76 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
   return compiled.version;
 }
 
-/** 
- * Minimal HTTPS GET returning the parsed JSON body, following up to 3 redirects. 
- * @param url The URL to fetch.
- * @param redirects The number of redirects remaining to follow (default 3).
+/**
+ * True for errors that describe a broken connection or an unparseable HTTP
+ * response (as opposed to a definitive answer like "HTTP 404" or invalid
+ * JSON): these are worth retrying once, and typically point at a proxy,
+ * VPN or TLS-inspecting antivirus on the user's machine.
+ * @param error The error to classify.
+ * @returns True when the error describes a transport-level failure.
+ */
+function isTransportError(error: any): boolean {
+  const code: string = error.code || '';
+  if (/^HPE_|^E(CONNRESET|TIMEDOUT|CONNREFUSED|AI_AGAIN|PIPE)/.test(code)) {
+    return true;
+  }
+  // Node surfaces HTTP-parser failures as `Parse Error: <reason>`; in the
+  // VS Code extension host (whose http stack is patched by @vscode/proxy-agent)
+  // these commonly appear as "Parse Error: JS Exception".
+  return /^Parse Error|^timeout/.test(String(error.message));
+}
+
+/**
+ * Fetch a JSON document, following up to 3 redirects and retrying once on
+ * transport-level failures (reset connections, unparseable responses).
+ * @param url The URL to fetch (http or https).
  * @returns A promise resolving to the parsed JSON body.
  */
-function fetchJson(url: string, redirects: number = 3): Promise<Record<string, any>> {
+export async function fetchJson(url: string): Promise<Record<string, any>> {
+  try {
+    return await fetchJsonOnce(url, 3);
+  } catch (error: any) {
+    if (!isTransportError(error)) {
+      throw error;
+    }
+    log(`Schema download failed (${error.message}), retrying once`, 'WARN');
+    await new Promise(resolve => setTimeout(resolve, 500));
+    return fetchJsonOnce(url, 3);
+  }
+}
+
+/**
+ * Minimal GET returning the parsed JSON body. Uses the protocol the URL
+ * specifies (an `http://` mirror works; `https.get` against a plain-HTTP
+ * server fails the TLS handshake with a confusing parser error).
+ * @param url The URL to fetch.
+ * @param redirects The number of redirects remaining to follow.
+ * @returns A promise resolving to the parsed JSON body.
+ */
+function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, any>> {
   return new Promise((resolve, reject) => {
-    const request = https.get(url, response => {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      reject(new Error(`invalid URL '${url}'`));
+      return;
+    }
+    const transport = parsedUrl.protocol === 'http:' ? http : https;
+    const request = transport.get(url, { headers: { Accept: 'application/json' } }, response => {
       if (response.statusCode! >= 300 && response.statusCode! < 400 && response.headers.location && redirects > 0) {
         response.resume();
-        resolve(fetchJson(new URL(response.headers.location, url).toString(), redirects - 1));
+        // A malformed Location header must not become a parser-level
+        // "Parse Error" — turn it into an explicit, understandable error.
+        let target: string;
+        try {
+          target = new URL(response.headers.location, url).toString();
+        } catch {
+          reject(new Error(`redirect to invalid URL '${response.headers.location}'`));
+          request.destroy();
+          return;
+        }
+        resolve(fetchJsonOnce(target, redirects - 1));
         return;
       }
       if (response.statusCode !== 200) {

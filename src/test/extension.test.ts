@@ -183,7 +183,7 @@ function fakeDoc(text: string, overrides: any = {}): any {
  * Run the suite: validate a variety of documents and check the diagnostics.
  * Each check() prints a PASS/FAIL line and counts failures for the final exit.
  */
-function suiteTest(): void {
+async function suiteTest(): Promise<void> {
   start(SUITE);
 
   // A fully valid file must produce no diagnostics at all.
@@ -321,7 +321,66 @@ services:
   check('isComposeDocument: unrelated language and file name rejected',
     ext.isComposeDocument(fakeDoc(validSample, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
 
+  // --- Schema download (fetchJson) against a local HTTP server. -------------
+  // Covers the paths of the "Update Compose Schema" command that the stubbed
+  // vscode API cannot reach: success, redirects, definitive HTTP errors,
+  // unparseable responses (the "Parse Error" class seen behind proxies/VPN)
+  // and non-JSON bodies.
+  const fetchJson = schemaModule.fetchJson as (url: string) => Promise<Record<string, unknown>>;
+  const http = require('http');
+  const requests: string[] = [];
+  const server = http.createServer((req: any, res: any) => {
+    requests.push(req.url);
+    if (req.url === '/redirect') {
+      res.writeHead(302, { location: '/schema.json' });
+      res.end();
+    } else if (req.url === '/missing') {
+      res.writeHead(404, { 'content-type': 'text/plain' });
+      res.end('nope');
+    } else if (req.url === '/garbage') {
+      // Raw invalid HTTP on the socket: not even a status line.
+      res.socket.write('this is not HTTP\r\n\r\n');
+      res.socket.end();
+    } else if (req.url === '/notjson') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<html>not json</html>');
+    } else if (req.url === '/bad-redirect') {
+      res.writeHead(302, { location: 'http://[::1:broken' });
+      res.end();
+    } else {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('{"$id":"https://example.test/schema.json"}');
+    }
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const okFetched = await fetchJson(`${base}/schema.json`);
+  check('fetchJson: parses a JSON body', okFetched.$id === 'https://example.test/schema.json', JSON.stringify(okFetched));
+
+  const redirected = await fetchJson(`${base}/redirect`);
+  check('fetchJson: follows redirects', redirected.$id === 'https://example.test/schema.json');
+
+  const notFound: any = await fetchJson(`${base}/missing`).then(() => null, (e: any) => e);
+  check('fetchJson: HTTP 404 -> definitive error, no retry',
+    notFound?.message === 'HTTP 404' && requests.filter((u: string) => u === '/missing').length === 1, notFound?.message);
+
+  const garbage: any = await fetchJson(`${base}/garbage`).then(() => null, (e: any) => e);
+  const garbageAttempts = requests.filter((u: string) => u === '/garbage').length;
+  check('fetchJson: unparseable response -> Parse Error, retried once then fails',
+    /^Parse Error/.test(String(garbage?.message)) && garbageAttempts === 2, `${garbage?.message} after ${garbageAttempts} attempt(s)`);
+
+  const notJson: any = await fetchJson(`${base}/notjson`).then(() => null, (e: any) => e);
+  check('fetchJson: non-JSON body -> SyntaxError (definitive, no retry)',
+    notJson instanceof SyntaxError && requests.filter((u: string) => u === '/notjson').length === 1, String(notJson?.message));
+
+  const badRedirect: any = await fetchJson(`${base}/bad-redirect`).then(() => null, (e: any) => e);
+  check('fetchJson: malformed redirect Location -> explicit error (not a Parse Error)',
+    /invalid URL/.test(String(badRedirect?.message)), String(badRedirect?.message));
+
+  await new Promise<void>(resolve => server.close(() => resolve()));
+
   finish(SUITE);
 }
 
-suiteTest();
+void suiteTest();

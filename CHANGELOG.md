@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **"Update Compose Schema" is resilient to proxy/VPN environments**: the download is retried once on transport-level failures (connection resets, unparseable responses — e.g. the `Parse Error: JS Exception` the VS Code extension host reports behind proxies or TLS-inspecting antivirus), the failure is logged with the error code, and the error message now explains that validation keeps using the bundled schema. `http://` URLs are supported (previously `https.get` was used unconditionally, which fails the TLS handshake against plain-HTTP mirrors), and a malformed redirect `Location` now produces an explicit error instead of a parser-level "Parse Error".
 - **YAML merge keys**: documents are now parsed with `merge: true` for validation, hover and completion, so the common `x-common: &defaults` + `<<: *defaults` pattern no longer reports a false "must NOT have unevaluated properties: '<<'" error (Docker Compose itself accepts merge keys).
 - **Jinja templates** (`*.yaml.j2`) are highlighted but no longer validated (they are not valid YAML); any diagnostics left over from before this change are dropped, and they are no longer listed in `yamlValidation`.
 - **Read-only views are not validated**: only `file`, `untitled` and `vscode-remote` documents are checked, so git diff/merge views of compose files no longer get duplicate diagnostics.
