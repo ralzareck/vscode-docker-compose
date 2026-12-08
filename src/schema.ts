@@ -49,11 +49,14 @@ export function getSchema(): Record<string, any> | null {
  */
 function parseSchemaJson(text: string | undefined | null): Record<string, any> | null {
   if (typeof text !== 'string') {
+    log("Parsed schema is not valid JSON", "WARN");
     return null;
   }
   try {
+    log("Parsed schema is valid JSON", "DEBUG");
     return JSON.parse(text);
   } catch {
+    log("Parsed schema is not valid JSON", "WARN");
     return null;
   }
 }
@@ -67,6 +70,7 @@ function parseSchemaJson(text: string | undefined | null): Record<string, any> |
  */
 function compileSchema(candidate: Record<string, any>, label: string): Validator | null {
   try {
+    log(`Correctly compiled ${label} schema.`, 'DEBUG');
     return {
       validate: new Ajv2020(AJV_OPTIONS).compile(candidate),
       version: candidate.$id || 'compose_spec.json'
@@ -92,23 +96,28 @@ function readBundledSchema(context: vscode.ExtensionContext): Record<string, any
 }
 
 /**
- * Build the schema validator: prefer a schema previously downloaded with the
+ **Build the schema validator: prefer a schema previously downloaded with the
  * "Update Compose Schema" command (cached in globalState), fall back to the
- * bundled schemas/compose-spec.json (only read when needed). A cached schema
- * that no longer compiles (e.g. after an ajv upgrade) is dropped from
+ * bundled schemas/compose-spec.json (only read when needed). 
+ * 
+ * A cached schema that no longer compiles (e.g. after an ajv upgrade) is dropped from
  * globalState and the user is warned once, instead of being recompiled and
- * failing silently at every activation. When nothing compiles, both the
- * validator and the schema are cleared so hover and completion never use a
- * schema validation rejects.
+ * failing silently at every activation.
+ * 
+ * When nothing compiles, both the validator and the schema are cleared so hover 
+ * and completion never use a schema validation rejects.
+ * 
  * @param context The extension context provided by VSCode.
  */
 export function loadValidator(context: vscode.ExtensionContext): void {
+  // Parse the schema given by the context SCHEMA_STATE_KEY
   const cached = parseSchemaJson(context.globalState.get<string>(SCHEMA_STATE_KEY));
   if (cached) {
     const compiled = compileSchema(cached, 'cached');
     if (compiled) {
       validator = compiled;
       schema = cached;
+      log(`Cached schema is valid and was compiled correctly.`, "INFO");
       return;
     }
     void context.globalState.update(SCHEMA_STATE_KEY, undefined);
@@ -120,6 +129,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
   const bundled = readBundledSchema(context);
   validator = bundled ? compileSchema(bundled, 'bundled') : null;
   schema = validator ? bundled : null;
+  log(`Bundled schema is valid and was compiled correctly.`, "INFO");
 }
 
 /**
@@ -148,6 +158,7 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
       },
       (_progress, token) => fetchJson(url, token)
     );
+    log(`Schema download from ${url}`, 'INFO');
   } catch (error: any) {
     if (error.code === CANCELLED_CODE) {
       log(`Schema download from ${url} cancelled`, 'INFO');

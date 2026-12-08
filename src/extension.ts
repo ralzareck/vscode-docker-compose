@@ -11,6 +11,7 @@
  */
 import * as vscode from 'vscode';
 import { initOutputChannel, log } from './tools/logging';
+import { COMPOSE_FILE_GLOBS } from './tools/constants';
 import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
 import { composeSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
@@ -27,10 +28,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
   loadValidator(context);
   const loaded = getValidator();
-  log(`extension activated (schema: ${loaded ? loaded.version : 'NOT LOADED'})`);
+  log(`Extension activated, schema: ${loaded ? loaded.version : 'NOT LOADED'}`);
 
   // One selector for both providers, computed once (it builds the glob list).
   const selector = composeSelector();
+  log(`Documents selected: ${JSON.stringify(COMPOSE_FILE_GLOBS)}`, "INFO");
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(validateDocument),

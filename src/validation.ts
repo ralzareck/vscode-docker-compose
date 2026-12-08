@@ -37,7 +37,7 @@ export function initDiagnostics(): vscode.DiagnosticCollection {
  */
 export function isComposeDocument(document: vscode.TextDocument): string | null {
   if (document.languageId === 'docker-compose') {
-    return 'docker-compose language id';
+    return 'language mode docker-compose selected';
   }
   const fileName = String(document.fileName || '').split(/[\\/]/).pop();
   if (fileName && COMPOSE_FILENAME_PATTERN.test(fileName)) {
@@ -75,7 +75,7 @@ export function validateDocument(document: vscode.TextDocument): void {
     return;
   }
   const result = validateText(document);
-  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
+  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`, "DEBUG");
   diagnostics.set(document.uri, result);
 }
 

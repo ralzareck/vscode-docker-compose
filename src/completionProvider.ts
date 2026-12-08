@@ -14,15 +14,10 @@
  *   boolean keys).
  */
 import * as vscode from 'vscode';
+
 import {
-  PathSegments,
-  branchesOf,
-  getNodeAllowedValues,
-  getNodeDescription,
-  getNodeTypes,
-  lookupSchemaPath,
-  pathAtOffset,
-  resolveRef
+  PathSegments, branchesOf, getNodeAllowedValues, getNodeDescription,
+  getNodeTypes, lookupSchemaPath, pathAtOffset, resolveRef
 } from './tools/hover';
 import { getYamlDoc } from './hoverProvider';
 import { getSchema } from './schema';
