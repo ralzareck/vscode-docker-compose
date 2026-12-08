@@ -240,7 +240,14 @@ export async function fetchJson(url: string, token?: vscode.CancellationToken): 
   }
 }
 
-/** Host names that count as the local machine for plain-HTTP downloads. */
+/**
+ * Host names that count as "the local machine" for plain-HTTP downloads.
+ * This list is DELIBERATELY minimal and must keep failing closed: only these
+ * three exact spellings are accepted, so every other loopback spelling is
+ * refused by design (e.g. 127.0.0.2 through 127.255.255.255, `localhost.`
+ * with its trailing dot, or IPv6-mapped forms) — do NOT "fix" this by
+ * widening it into a prefix/regex match, an allow-list must be an allow-list.
+ */
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
 /**

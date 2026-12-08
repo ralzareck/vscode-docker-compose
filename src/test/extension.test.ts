@@ -347,6 +347,15 @@ services:
     } else if (req.url === '/bad-redirect') {
       res.writeHead(302, { location: 'http://[::1:broken' });
       res.end();
+    } else if (req.url === '/remote-redirect') {
+      // End-to-end policy check: an https origin is not needed to exercise the
+      // redirect branch — a plain-HTTP (loopback, therefore allowed) origin
+      // redirecting to a REMOTE http URL must be refused with the same
+      // "use https" policy error. The https -> http downgrade case itself
+      // needs a TLS test server, so it stays covered at the urlPolicyError()
+      // unit level below.
+      res.writeHead(302, { location: 'http://example.com/schema.json' });
+      res.end();
     } else {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end('{"$id":"https://example.test/schema.json"}');
@@ -377,6 +386,12 @@ services:
   const badRedirect: any = await fetchJson(`${base}/bad-redirect`).then(() => null, (e: any) => e);
   check('fetchJson: malformed redirect Location -> explicit error (not a Parse Error)',
     /invalid URL/.test(String(badRedirect?.message)), String(badRedirect?.message));
+
+  const remoteRedirect: any = await fetchJson(`${base}/remote-redirect`).then(() => null, (e: any) => e);
+  const remoteRedirectAttempts = requests.filter((u: string) => u === '/remote-redirect').length;
+  check('fetchJson: redirect to a remote http URL refused (no retry, target never contacted)',
+    /use https/.test(String(remoteRedirect?.message)) && remoteRedirectAttempts === 1,
+    `${remoteRedirect?.message} after ${remoteRedirectAttempts} request(s)`);
 
   await new Promise<void>(resolve => server.close(() => resolve()));
 
