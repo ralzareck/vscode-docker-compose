@@ -380,6 +380,23 @@ services:
 
   await new Promise<void>(resolve => server.close(() => resolve()));
 
+  // --- Download URL policy: the schema is compiled as trusted code, so it
+  // must not travel in clear (except from the local machine) and a redirect
+  // may never leave https.
+  const urlPolicyError = schemaModule.urlPolicyError as (target: URL, from?: URL) => string | null;
+  check('urlPolicy: https allowed', urlPolicyError(new URL('https://raw.githubusercontent.com/x.json')) === null);
+  check('urlPolicy: http to localhost / 127.0.0.1 / [::1] allowed',
+    ['http://localhost:8080/x.json', 'http://127.0.0.1/x.json', 'http://[::1]:9000/x.json'].every(u => urlPolicyError(new URL(u)) === null));
+  check('urlPolicy: http to a remote host refused', /use https/.test(String(urlPolicyError(new URL('http://example.com/x.json')))));
+  check('urlPolicy: other protocols refused', urlPolicyError(new URL('ftp://example.com/x.json')) !== null);
+  check('urlPolicy: https -> http redirect refused, even to localhost',
+    /refusing redirect from https/.test(String(urlPolicyError(new URL('http://localhost/x.json'), new URL('https://example.com/x.json')))));
+  check('urlPolicy: http (local) -> https redirect allowed',
+    urlPolicyError(new URL('https://example.com/x.json'), new URL('http://localhost/x.json')) === null);
+
+  const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
+  check('fetchJson: remote http URL refused before any request (no retry)', /use https/.test(String(remoteHttp?.message)), String(remoteHttp?.message));
+
   finish(SUITE);
 }
 

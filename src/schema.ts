@@ -138,7 +138,11 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
 
   let downloaded: Record<string, any>;
   try {
-    downloaded = await fetchJson(url);
+    // A failing download can take ~30 s (timeout, one retry): show progress.
+    downloaded = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: 'Docker Compose Syntax: downloading the Compose schema…' },
+      () => fetchJson(url)
+    );
   } catch (error: any) {
     const code = error.code ? ` [${error.code}]` : '';
     log(`Schema download from ${url} failed: ${error.message}${code}`, 'ERROR');
@@ -182,13 +186,17 @@ function isTransportError(error: any): boolean {
   }
   // Node surfaces HTTP-parser failures as `Parse Error: <reason>`; in the
   // VS Code extension host (whose http stack is patched by @vscode/proxy-agent)
-  // these commonly appear as "Parse Error: JS Exception".
-  return /^Parse Error|^timeout/.test(String(error.message));
+  // these commonly appear as "Parse Error: JS Exception". Timeouts carry the
+  // ETIMEDOUT code (see fetchJsonOnce) and are matched above.
+  return /^Parse Error/.test(String(error.message));
 }
 
 /**
  * Fetch a JSON document, following up to 3 redirects and retrying once on
  * transport-level failures (reset connections, unparseable responses).
+ * The retry only helps with transient failures: a proxy or antivirus that
+ * mangles every response will fail the same way twice. The main value for
+ * those users is the explanatory error message built by updateSchema().
  * @param url The URL to fetch (http or https).
  * @returns A promise resolving to the parsed JSON body.
  */
@@ -205,10 +213,36 @@ export async function fetchJson(url: string): Promise<Record<string, any>> {
   }
 }
 
+/** Host names that count as the local machine for plain-HTTP downloads. */
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/**
+ * Decide whether the schema may be downloaded from `target`. The schema is
+ * compiled by ajv, so it must not be tampered with in transit: https is
+ * always allowed, plain http only for the local machine (a local mirror or
+ * the test server), and a redirect may never leave https.
+ * @param target The URL about to be requested.
+ * @param from The URL that redirected to `target`, if any.
+ * @returns An error message when the URL is refused, or null.
+ */
+export function urlPolicyError(target: URL, from?: URL): string | null {
+  if (from && from.protocol === 'https:' && target.protocol !== 'https:') {
+    return `refusing redirect from https to ${target.protocol} (${target.toString()})`;
+  }
+  if (target.protocol === 'https:') {
+    return null;
+  }
+  if (target.protocol === 'http:' && LOOPBACK_HOSTS.includes(target.hostname)) {
+    return null;
+  }
+  return `refusing to download the schema over ${target.protocol} from ${target.host}: use https`;
+}
+
 /**
  * Minimal GET returning the parsed JSON body. Uses the protocol the URL
- * specifies (an `http://` mirror works; `https.get` against a plain-HTTP
- * server fails the TLS handshake with a confusing parser error).
+ * specifies (a local `http://` mirror works; `https.get` against a plain-HTTP
+ * server fails the TLS handshake with a confusing parser error). Every URL,
+ * including redirect targets, goes through urlPolicyError() first.
  * @param url The URL to fetch.
  * @param redirects The number of redirects remaining to follow.
  * @returns A promise resolving to the parsed JSON body.
@@ -222,6 +256,11 @@ function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, a
       reject(new Error(`invalid URL '${url}'`));
       return;
     }
+    const refused = urlPolicyError(parsedUrl);
+    if (refused) {
+      reject(new Error(refused));
+      return;
+    }
     const transport = parsedUrl.protocol === 'http:' ? http : https;
     const request = transport.get(url, { headers: { Accept: 'application/json' } }, response => {
       if (response.statusCode! >= 300 && response.statusCode! < 400 && response.headers.location && redirects > 0) {
@@ -233,6 +272,14 @@ function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, a
           target = new URL(response.headers.location, url).toString();
         } catch {
           reject(new Error(`redirect to invalid URL '${response.headers.location}'`));
+          request.destroy();
+          return;
+        }
+        // Never follow a redirect from https to a weaker protocol: the
+        // schema is compiled as trusted code, so it must not travel in clear.
+        const downgrade = urlPolicyError(new URL(target), parsedUrl);
+        if (downgrade) {
+          reject(new Error(downgrade));
           request.destroy();
           return;
         }
@@ -266,6 +313,6 @@ function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, a
       });
     });
     request.on('error', reject);
-    request.setTimeout(15000, () => request.destroy(new Error('timeout')));
+    request.setTimeout(15000, () => request.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
   });
 }
