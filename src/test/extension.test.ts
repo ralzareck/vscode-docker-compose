@@ -326,7 +326,7 @@ services:
   // vscode API cannot reach: success, redirects, definitive HTTP errors,
   // unparseable responses (the "Parse Error" class seen behind proxies/VPN)
   // and non-JSON bodies.
-  const fetchJson = schemaModule.fetchJson as (url: string) => Promise<Record<string, unknown>>;
+  const fetchJson = schemaModule.fetchJson as (url: string, token?: unknown) => Promise<Record<string, unknown>>;
   const http = require('http');
   const requests: string[] = [];
   const server = http.createServer((req: any, res: any) => {
@@ -396,6 +396,47 @@ services:
 
   const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
   check('fetchJson: remote http URL refused before any request (no retry)', /use https/.test(String(remoteHttp?.message)), String(remoteHttp?.message));
+
+  // --- Download cancellation: updateSchema() hands fetchJson the progress
+  // notification's token; the in-flight request must abort and never retry.
+  const fakeToken = (cancelAfterMs?: number): any => {
+    const token: any = {
+      isCancellationRequested: false,
+      onCancellationRequested: (fn: () => void) => {
+        if (cancelAfterMs !== undefined) {
+          setTimeout(() => { token.isCancellationRequested = true; fn(); }, cancelAfterMs);
+        }
+        return { dispose(): void { /* not observed by the stand-in */ } };
+      }
+    };
+    return token;
+  };
+  const cancelRequests: string[] = [];
+  const cancelServer = http.createServer((req: any, res: any) => {
+    cancelRequests.push(req.url);
+    // Trickle the body: headers immediately, end only after a cancellation
+    // (50 ms) could plausibly have fired.
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.write('{"partial":');
+    setTimeout(() => res.end('"done"}'), 300);
+  });
+  await new Promise<void>(resolve => cancelServer.listen(0, '127.0.0.1', resolve));
+  const cancelBase = `http://127.0.0.1:${cancelServer.address().port}`;
+
+  const preCancelled = fakeToken();
+  preCancelled.isCancellationRequested = true;
+  const preErr: any = await fetchJson(`${cancelBase}/x`, preCancelled).then(() => null, (e: any) => e);
+  check('fetchJson: pre-cancelled token -> rejected before any request',
+    /cancelled/i.test(String(preErr?.message)) && cancelRequests.length === 0, `${preErr?.message} (requests: ${cancelRequests.length})`);
+
+  const midErr: any = await fetchJson(`${cancelBase}/x`, fakeToken(50)).then(() => null, (e: any) => e);
+  check('fetchJson: mid-flight cancellation -> request aborted, no retry',
+    /cancelled/i.test(String(midErr?.message)) && cancelRequests.length === 1, `${midErr?.message} (requests: ${cancelRequests.length})`);
+
+  const live = await fetchJson(`${cancelBase}/x`, fakeToken());
+  check('fetchJson: non-cancelled token -> normal fetch', live.partial === 'done', JSON.stringify(live));
+
+  await new Promise<void>(resolve => cancelServer.close(() => resolve()));
 
   finish(SUITE);
 }

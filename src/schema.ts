@@ -138,12 +138,22 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
 
   let downloaded: Record<string, any>;
   try {
-    // A failing download can take ~30 s (timeout, one retry): show progress.
+    // A failing download can take ~30 s (timeout, one retry): show progress,
+    // and let the user cancel it instead of waiting it out.
     downloaded = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: 'Docker Compose Syntax: downloading the Compose schema…' },
-      () => fetchJson(url)
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: 'Docker Compose Syntax: downloading the Compose schema…',
+        cancellable: true
+      },
+      (_progress, token) => fetchJson(url, token)
     );
   } catch (error: any) {
+    if (error.code === CANCELLED_CODE) {
+      log(`Schema download from ${url} cancelled`, 'INFO');
+      await vscode.window.showInformationMessage('Docker Compose Syntax: schema download cancelled. Validation keeps using the current schema.');
+      return null;
+    }
     const code = error.code ? ` [${error.code}]` : '';
     log(`Schema download from ${url} failed: ${error.message}${code}`, 'ERROR');
     // Parser-level errors ("Parse Error", HPE_* codes) typically mean a
@@ -169,6 +179,20 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
   validator = compiled;
   schema = downloaded;
   return compiled.version;
+}
+
+/** Error code carried by the error raised when the user cancels a download. */
+const CANCELLED_CODE = 'CANCELLED';
+
+/**
+ * The error raised when the download is cancelled from the progress
+ * notification. The code distinguishes cancellation from genuine failures:
+ * it must never be retried, and updateSchema reports it as information,
+ * not as an error.
+ * @returns The cancellation error.
+ */
+function cancelledError(): Error {
+  return Object.assign(new Error('schema download cancelled'), { code: CANCELLED_CODE });
 }
 
 /**
@@ -197,19 +221,22 @@ function isTransportError(error: any): boolean {
  * The retry only helps with transient failures: a proxy or antivirus that
  * mangles every response will fail the same way twice. The main value for
  * those users is the explanatory error message built by updateSchema().
+ * Cancellation (from the progress notification) aborts the in-flight request
+ * and is never retried.
  * @param url The URL to fetch (http or https).
+ * @param token Optional cancellation token (from the progress notification).
  * @returns A promise resolving to the parsed JSON body.
  */
-export async function fetchJson(url: string): Promise<Record<string, any>> {
+export async function fetchJson(url: string, token?: vscode.CancellationToken): Promise<Record<string, any>> {
   try {
-    return await fetchJsonOnce(url, 3);
+    return await fetchJsonOnce(url, 3, token);
   } catch (error: any) {
-    if (!isTransportError(error)) {
+    if (error.code === CANCELLED_CODE || !isTransportError(error)) {
       throw error;
     }
     log(`Schema download failed (${error.message}), retrying once`, 'WARN');
     await new Promise(resolve => setTimeout(resolve, 500));
-    return fetchJsonOnce(url, 3);
+    return fetchJsonOnce(url, 3, token);
   }
 }
 
@@ -245,20 +272,25 @@ export function urlPolicyError(target: URL, from?: URL): string | null {
  * including redirect targets, goes through urlPolicyError() first.
  * @param url The URL to fetch.
  * @param redirects The number of redirects remaining to follow.
+ * @param token Optional cancellation token; destroying the request aborts it.
  * @returns A promise resolving to the parsed JSON body.
  */
-function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, any>> {
-  return new Promise((resolve, reject) => {
+function fetchJsonOnce(url: string, redirects: number, token?: vscode.CancellationToken): Promise<Record<string, any>> {
+  return new Promise((rawResolve, rawReject) => {
+    if (token?.isCancellationRequested) {
+      rawReject(cancelledError());
+      return;
+    }
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(url);
     } catch {
-      reject(new Error(`invalid URL '${url}'`));
+      rawReject(new Error(`invalid URL '${url}'`));
       return;
     }
     const refused = urlPolicyError(parsedUrl);
     if (refused) {
-      reject(new Error(refused));
+      rawReject(new Error(refused));
       return;
     }
     const transport = parsedUrl.protocol === 'http:' ? http : https;
@@ -283,7 +315,7 @@ function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, a
           request.destroy();
           return;
         }
-        resolve(fetchJsonOnce(target, redirects - 1));
+        resolve(fetchJsonOnce(target, redirects - 1, token));
         return;
       }
       if (response.statusCode !== 200) {
@@ -312,6 +344,18 @@ function fetchJsonOnce(url: string, redirects: number): Promise<Record<string, a
         }
       });
     });
+    // Abort the in-flight request (and skip the retry) when the user cancels
+    // the progress notification. The subscription is disposed on settle so a
+    // completed request does not keep listening on the token.
+    const cancelSubscription = token?.onCancellationRequested(() => request.destroy(cancelledError()));
+    const resolve = (value: Record<string, any>): void => {
+      cancelSubscription?.dispose();
+      rawResolve(value);
+    };
+    const reject = (error: any): void => {
+      cancelSubscription?.dispose();
+      rawReject(error);
+    };
     request.on('error', reject);
     request.setTimeout(15000, () => request.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })));
   });
