@@ -33,6 +33,28 @@ export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
 export const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yaml(?:\.j2)?$/i;
 
 /**
+ * Glob equivalents of COMPOSE_FILENAME_PATTERN, used for the plain-`yaml`
+ * document selector of the hover and completion providers. Keep in sync with
+ * `filenamePatterns` in package.json (which cannot import this file).
+ */
+export const COMPOSE_FILE_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
+  [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].flatMap(name => [`**/${name}`, `**/${name}.j2`])
+);
+
+/** Jinja2 templates: highlighted, but not valid YAML, so never validated. */
+export const TEMPLATE_SUFFIX = /\.j2$/i;
+
+/**
+ * True when a document text exceeds MAX_FILE_BYTES. Measured in real UTF-8
+ * bytes (not UTF-16 code units) so the limit is content-independent.
+ * @param text The document text.
+ * @returns True if the text is too large to parse or validate.
+ */
+export function isTooLarge(text: string): boolean {
+  return Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES;
+}
+
+/**
  * ajv configuration shared by the bundled and downloaded schema compilations:
  * allErrors reports every violation, strict: false tolerates the spec's
  * informal keywords, allowUnionTypes accepts array "type" values.

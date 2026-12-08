@@ -13,7 +13,7 @@ import * as vscode from 'vscode';
 import { initOutputChannel, log } from './tools/logging';
 import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
-import { hoverSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
+import { composeSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
 import { provideCompletionItems } from './completionProvider';
 
 /** 
@@ -32,11 +32,8 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(validateDocument),
-    vscode.workspace.onDidChangeTextDocument(event => {
-      // The cached AST is stale once the document version changes.
-      invalidateYamlDoc(event.document);
-      validateDocument(event.document);
-    }),
+    // The YAML AST cache detects edits by document version: no invalidation needed here.
+    vscode.workspace.onDidChangeTextDocument(event => validateDocument(event.document)),
     vscode.workspace.onDidCloseTextDocument(document => {
       diagnostics.delete(document.uri);
       invalidateYamlDoc(document);
@@ -51,12 +48,12 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true)),
-    vscode.languages.registerHoverProvider(hoverSelector(), {
+    vscode.languages.registerHoverProvider(composeSelector(), {
       provideHover: (document: vscode.TextDocument, position: vscode.Position) => provideHover(document, position)
     }),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
-    vscode.languages.registerCompletionItemProvider(hoverSelector(), {
+    vscode.languages.registerCompletionItemProvider(composeSelector(), {
       provideCompletionItems: (document: vscode.TextDocument, position: vscode.Position) =>
         provideCompletionItems(document, position)
     }, ':', '"')

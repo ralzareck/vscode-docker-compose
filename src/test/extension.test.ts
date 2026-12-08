@@ -137,6 +137,16 @@ const badUnknownProp = 'services:\n  web:\n    image: nginx\n    imag: bad\n';
 const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
 
 /**
+ * Fake Uri with the two fields the extension reads.
+ * @param fsPath The file system path.
+ * @param scheme The URI scheme (default `file`).
+ * @returns A fake Uri.
+ */
+function fileUri(fsPath: string, scheme = 'file'): any {
+  return { fsPath, scheme };
+}
+
+/**
  * Build a fake TextDocument exposing just what the extension uses, including
  * a real offset -> line/character conversion (positionAt) so diagnostics can
  * be checked against exact lines.
@@ -152,7 +162,7 @@ function fakeDoc(text: string, overrides: any = {}): any {
   return Object.assign({
     languageId: 'docker-compose',
     fileName: '/proj/compose.yaml',
-    uri: { fsPath: '/proj/compose.yaml' },
+    uri: fileUri('/proj/compose.yaml'),
     getText: () => text,
     positionAt(offset: number) {
       let lo = 0, hi = lineStarts.length - 1;
@@ -238,29 +248,29 @@ services:
   storedDiagnostics.clear();
   const bigText = 'servicesz:\n  web:\n    image: ' + '😀'.repeat(700000) + '\n';
   storedDiagnostics.set('/proj/big.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-  ext.validateDocument(fakeDoc(bigText, { uri: { fsPath: '/proj/big.yaml' }, fileName: '/proj/big.yaml' }));
+  ext.validateDocument(fakeDoc(bigText, { uri: fileUri('/proj/big.yaml'), fileName: '/proj/big.yaml' }));
   check('oversize in bytes -> validation skipped (nothing reported)',
     !storedDiagnostics.has('/proj/big.yaml'),
     `utf-16 length ${bigText.length}, utf-8 bytes ${Buffer.byteLength(bigText, 'utf8')}`);
 
   // Sanity check of the same path with a small document: diagnostics ARE set.
-  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/small.yaml' }, fileName: '/proj/small.yaml' }));
+  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/small.yaml'), fileName: '/proj/small.yaml' }));
   check('small document -> diagnostics still reported',
     (storedDiagnostics.get('/proj/small.yaml') || []).length >= 1);
 
   // Read-only views of compose files are not validated: their diagnostics
   // would duplicate the ones on the underlying file.
-  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/compose.yaml', scheme: 'git' }, fileName: '/proj/compose.yaml' }));
+  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml', 'git'), fileName: '/proj/compose.yaml' }));
   check('git diff view (scheme git) -> not validated', !storedDiagnostics.has('/proj/compose.yaml'));
   storedDiagnostics.clear();
-  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/compose.yaml', scheme: 'file' }, fileName: '/proj/compose.yaml' }));
+  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml'), fileName: '/proj/compose.yaml' }));
   check('scheme file -> validated', (storedDiagnostics.get('/proj/compose.yaml') || []).length >= 1);
 
   // Jinja templates (.j2) are highlighted but not valid YAML: never
   // validated, and stale diagnostics are dropped.
   storedDiagnostics.clear();
   storedDiagnostics.set('/proj/compose.prod.yaml.j2', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-  ext.validateDocument(fakeDoc(badTopKey, { uri: { fsPath: '/proj/compose.prod.yaml.j2' }, fileName: '/proj/compose.prod.yaml.j2' }));
+  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.prod.yaml.j2'), fileName: '/proj/compose.prod.yaml.j2' }));
   check('.j2 template -> not validated, stale diagnostics dropped', !storedDiagnostics.has('/proj/compose.prod.yaml.j2'));
 
   // Document recognition: language id OR compose file name (.yaml only).
@@ -273,6 +283,23 @@ services:
     ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
   check('isComposeDocument: yaml language, compose.dev.yaml file name',
     ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
+  check('isComposeDocument: composer.yaml is not a compose file',
+    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/composer.yaml' })) === null);
+
+  // The globs are duplicated in package.json (which cannot import TS): they
+  // must stay in sync with COMPOSE_FILE_GLOBS, and every glob must describe
+  // names that COMPOSE_FILENAME_PATTERN accepts.
+  const manifest = require(path.join(repo, 'package.json'));
+  const { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } = require(path.join(repo, 'dist', 'tools', 'constants.js'));
+  const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
+  check('package.json filenamePatterns == COMPOSE_FILE_GLOBS',
+    JSON.stringify([...filenamePatterns].sort()) === JSON.stringify([...COMPOSE_FILE_GLOBS].sort()), filenamePatterns.join(', '));
+  check('package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2 (templates are not validated)',
+    JSON.stringify([...manifest.contributes.yamlValidation[0].fileMatch].sort())
+      === JSON.stringify(COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith('.j2')).sort()));
+  check('every glob, instantiated, matches COMPOSE_FILENAME_PATTERN',
+    COMPOSE_FILE_GLOBS.every((g: string) => COMPOSE_FILENAME_PATTERN.test(g.replace('**/', '').replace('*', 'prod'))));
+
   check('isComposeDocument: unrelated yaml file rejected',
     ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
   check('isComposeDocument: unrelated language and file name rejected',

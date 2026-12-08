@@ -30,9 +30,8 @@
   },
   "capabilities": {
     "untrustedWorkspaces": {
-      "restrictedConfigurations": [
-        "dockerComposeSyntax.schemaUrl"
-      ]
+      "supported": true,
+      "description": "dockerComposeSyntax.schemaUrl is machine-scoped, so a workspace cannot override it."
     }
   },
   "contributes": {
@@ -84,10 +83,18 @@
           "compose"
         ],
         "filenamePatterns": [
-          "**/docker-compose*.yaml",
-          "**/docker-compose*.yaml.j2",
-          "**/compose*.yaml",
-          "**/compose*.yaml.j2"
+          "**/compose.yaml",
+          "**/compose.*.yaml",
+          "**/compose-*.yaml",
+          "**/docker-compose.yaml",
+          "**/docker-compose.*.yaml",
+          "**/docker-compose-*.yaml",
+          "**/compose.yaml.j2",
+          "**/compose.*.yaml.j2",
+          "**/compose-*.yaml.j2",
+          "**/docker-compose.yaml.j2",
+          "**/docker-compose.*.yaml.j2",
+          "**/docker-compose-*.yaml.j2"
         ],
         "filenames": [
           "docker-compose.yaml",
@@ -101,10 +108,12 @@
     "yamlValidation": [
       {
         "fileMatch": [
-          "**/docker-compose*.yaml",
-          "**/docker-compose*.yaml.j2",
-          "**/compose*.yaml",
-          "**/compose*.yaml.j2"
+          "**/compose.yaml",
+          "**/compose.*.yaml",
+          "**/compose-*.yaml",
+          "**/docker-compose.yaml",
+          "**/docker-compose.*.yaml",
+          "**/docker-compose-*.yaml"
         ],
         "url": "./schemas/compose-spec.json"
       }

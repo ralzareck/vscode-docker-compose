@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './tools/constants';
+import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isTooLarge } from './tools/constants';
 import { getValidator } from './schema';
 import { log } from './tools/logging';
 
@@ -17,9 +17,6 @@ let diagnostics: vscode.DiagnosticCollection | null = null;
  * editors, extension output) are skipped so their diagnostics do not
  * duplicate the ones on the underlying file. */
 const VALID_URI_SCHEMES = ['file', 'untitled', 'vscode-remote'];
-
-/** Template files (Jinja2) are highlighted but not valid YAML: never validate. */
-const TEMPLATE_SUFFIX = /\.j2$/i;
 
 /** 
  * Create the shared diagnostic collection (caller pushes it to subscriptions). 
@@ -60,8 +57,7 @@ export function validateDocument(document: vscode.TextDocument): void {
   }
   // Read-only views of compose files (git diff, merge editor, ...): skip so
   // the Problems panel does not list the same errors twice.
-  const scheme = document.uri?.scheme;
-  if (scheme && !VALID_URI_SCHEMES.includes(scheme)) {
+  if (!VALID_URI_SCHEMES.includes(document.uri.scheme)) {
     return;
   }
   // Jinja templates are not valid YAML: highlighting still applies, but any
@@ -71,9 +67,7 @@ export function validateDocument(document: vscode.TextDocument): void {
     diagnostics.delete(document.uri);
     return;
   }
-  // Measured in real bytes (UTF-8), not UTF-16 code units, so the 2 MB
-  // limit means the same thing regardless of the file's content.
-  if (Buffer.byteLength(document.getText(), 'utf8') > MAX_FILE_BYTES) {
+  if (isTooLarge(document.getText())) {
     log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
     // Drop diagnostics from before the file grew: stale errors must not
     // linger once validation is skipped.

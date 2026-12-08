@@ -7,17 +7,17 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **YAML merge keys**: documents are now parsed with `merge: true` for validation, hover and completion, so the common `x-common: &defaults` + `<<: *defaults` pattern no longer reports a false "must NOT have unevaluated properties: '<<'" error (Docker Compose itself accepts merge keys).
-- **Jinja templates** (`*.yaml.j2`) are highlighted but no longer validated (they are not valid YAML); any diagnostics left over from before this change are dropped.
+- **Jinja templates** (`*.yaml.j2`) are highlighted but no longer validated (they are not valid YAML); any diagnostics left over from before this change are dropped, and they are no longer listed in `yamlValidation`.
 - **Read-only views are not validated**: only `file`, `untitled` and `vscode-remote` documents are checked, so git diff/merge views of compose files no longer get duplicate diagnostics.
 - **Stale diagnostics are cleared** when validation is skipped for an oversize (>2 MB) document instead of leaving the previous errors in the Problems panel.
-- **Hover AST cache** is now keyed by document URI with the version stored alongside the parsed doc, so invalidation on change/close actually works and entries are re-parsed after edits (the previous `uri#version` key never matched the cache).
+- **Hover AST cache** is now keyed by document URI with the version stored alongside the parsed doc, so invalidation on change/close actually works and entries are re-parsed after edits (previously, invalidation on change deleted the key of the *new* version, leaving the old entries in place).
 - **Schema fallback**: if the cached (downloaded) schema fails to compile, the bundled schema is tried as a fallback; if neither compiles, hover/completion no longer use a stale schema the validator has rejected.
 - **Hover on a list item** (all-numeric path) no longer renders the title as the literal string "`undefined`".
 - **`getNodeTypes`** now returns a flat type array and resolves `oneOf` branches' `$ref`s against the schema root, so boolean/value completions work for keys typed as `type: [boolean, string]` or via `$ref` branches.
 - **Multi-line descriptions**: schema descriptions that span several lines now yield their "Options include:" allowed values for hover and completion (patterns use the `s` flag).
 - **Clearer validation messages**: `additionalProperties`/`unevaluatedProperties` errors name the offending property (e.g. "must NOT have unevaluated properties: 'imag'") and `enum` errors list the allowed values.
-- **File-name pattern tightened**: the fallback now requires a separator after `compose`, so unrelated files like `composer.yaml` or `composes.yaml` are no longer matched (`compose.prod.yaml` and `docker-compose.override.yaml` still are).
-- **`dockerComposeSyntax.schemaUrl` is machine-scoped** and declared in `capabilities.untrustedWorkspaces`: a cloned repository can no longer point the schema download (which ajv compiles as trusted code) at an arbitrary URL via workspace settings.
+- **File-name pattern tightened**: a separator (`.` or `-`) is now required after `compose`, so unrelated files like `composer.yaml` or `composes.yaml` are no longer matched (`compose.prod.yaml` and `docker-compose.override.yaml` still are). The rule is applied consistently to the language `filenamePatterns`, the `yamlValidation` globs, the hover/completion selector and the plain-`yaml` fallback; a test keeps `package.json` in sync with `COMPOSE_FILE_GLOBS`.
+- **`dockerComposeSyntax.schemaUrl` is machine-scoped**, so a cloned repository can no longer point the schema download (which ajv compiles as trusted code) at an arbitrary URL via workspace settings. The extension declares `untrustedWorkspaces.supported: true`, since no other setting needs restricting.
 
 ### Changed
 
