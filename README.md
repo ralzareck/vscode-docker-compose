@@ -51,6 +51,16 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 ## Known trade-offs
 
+- `.yml` files (`docker-compose.yml`, `compose.yml`, ...) are **not** claimed by default, because `.yml` names are shared with other tools and claimed by other extensions. If your compose files use `.yml` and their language is *YAML*, set `dockerComposeSyntax.includeYml` to `true` to get validation, hover and completion. For Compose highlighting as well, give them the language mode explicitly:
+  ```json
+  {
+    "files.associations": {
+      "compose*.yml": "docker-compose",
+      "docker-compose*.yml": "docker-compose"
+    }
+  }
+  ```
+  (With that association the language id alone is enough: `includeYml` is not needed.) If the Docker extension (`ms-azuretools.vscode-docker`) is installed, it already owns `docker-compose.yml` with its own language and diagnostics.
 - Compose files get the `docker-compose` language id, so `redhat.vscode-yaml` (whose document selector only matches the `yaml` language) will not validate them directly. This is the same trade-off as the Ansible extension — which is why this extension ships its own validator. A `contributes.yamlValidation` entry is also included, so if you associate compose files with the plain `yaml` language via `files.associations`, `redhat.vscode-yaml` will validate them with the same bundled schema (but the keyword highlighting is lost in that case):
   ```json
   {

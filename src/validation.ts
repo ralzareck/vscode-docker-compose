@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isTooLarge } from './tools/constants';
+import { DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isComposeFileName, isTooLarge } from './tools/constants';
 import { getValidator } from './schema';
 import { log } from './tools/logging';
 
@@ -30,7 +30,8 @@ export function initDiagnostics(): vscode.DiagnosticCollection {
 /**
  * Decide whether a document should be validated, and return the reason for
  * logging. Matches either the dedicated `docker-compose` language id or a
- * compose file name (when the language id is plain `yaml`). Returns null for
+ * compose file name (when the language id is plain `yaml`; `.yml` names only
+ * with the `dockerComposeSyntax.includeYml` setting). Returns null for
  * documents this extension should ignore.
  * @param document The document to check.
  * @returns A string describing why the document is a compose file, or null.
@@ -40,7 +41,8 @@ export function isComposeDocument(document: vscode.TextDocument): string | null 
     return 'language mode docker-compose selected';
   }
   const fileName = String(document.fileName || '').split(/[\\/]/).pop();
-  if (fileName && COMPOSE_FILENAME_PATTERN.test(fileName)) {
+  const includeYml = vscode.workspace.getConfiguration('dockerComposeSyntax').get<boolean>('includeYml', false) === true;
+  if (fileName && isComposeFileName(fileName, includeYml)) {
     return `file name match (${fileName})`;
   }
   return null;

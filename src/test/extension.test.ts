@@ -43,6 +43,9 @@ const warnings: string[] = [];
 // Values served by the stubbed workspace.getConfiguration() (tests override them).
 const settings: Record<string, unknown> = {};
 
+// Listeners registered with workspace.onDidChangeConfiguration().
+const configListeners: Array<(event: any) => void> = [];
+
 // Lines written to the output channel (activation / logging tests).
 const logLines: string[] = [];
 
@@ -65,7 +68,8 @@ const stubVscode: any = {
     onDidOpenTextDocument: () => ({ dispose() {} }),
     onDidChangeTextDocument: () => ({ dispose() {} }),
     onDidCloseTextDocument: () => ({ dispose() {} }),
-    textDocuments: [],
+    onDidChangeConfiguration: (listener: (event: any) => void) => { configListeners.push(listener); return { dispose() {} }; },
+    textDocuments: [] as any[],
     getConfiguration: () => ({ get: (key: string) => settings[key] })
   },
   commands: { registerCommand: () => ({ dispose() {} }) },
@@ -295,6 +299,44 @@ async function suiteTest(): Promise<void> {
   delete settings.warnObsoleteVersion;
   check('nested "version" keys are not flagged',
     ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    labels:\n      version: "1"\n')).length === 0);
+
+  // `.yml` files are opt-in (dockerComposeSyntax.includeYml, off by default).
+  const ymlDoc = (text: string, extra: any = {}) => fakeDoc(text, Object.assign({
+    languageId: 'yaml', fileName: '/proj/docker-compose.yml', uri: fileUri('/proj/docker-compose.yml')
+  }, extra));
+  check('.yml: not a compose file by default', ext.isComposeDocument(ymlDoc(validSample)) === null);
+  settings.includeYml = true;
+  check('.yml: compose file with includeYml', ext.isComposeDocument(ymlDoc(validSample)) !== null);
+  check('.yml: compose.prod.yml and docker-compose-dev.yml match',
+    ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml'].every(f => ext.isComposeDocument(ymlDoc(validSample, { fileName: f })) !== null));
+  check('.yml: composer.yml and other.yml still rejected',
+    ['/p/composer.yml', '/p/other.yml', '/p/composes.yml'].every(f => ext.isComposeDocument(ymlDoc(validSample, { fileName: f })) === null));
+  ext.validateDocument(ymlDoc(badUnknownProp));
+  check('.yml: validated with includeYml', (storedDiagnostics.get('/proj/docker-compose.yml') ?? []).length >= 1);
+
+  // Toggling the setting revalidates open documents and clears the others.
+  const openYml = ymlDoc(badUnknownProp);
+  stubVscode.workspace.textDocuments.push(openYml);
+  storedDiagnostics.delete('/proj/docker-compose.yml');
+  const configChange = (key: string) => configListeners.forEach(l => l({ affectsConfiguration: (k: string) => k === key }));
+  configChange('dockerComposeSyntax.includeYml');
+  check('includeYml on -> open .yml document validated', (storedDiagnostics.get('/proj/docker-compose.yml') ?? []).length >= 1);
+  settings.includeYml = false;
+  configChange('dockerComposeSyntax.includeYml');
+  check('includeYml off -> its diagnostics cleared', !storedDiagnostics.has('/proj/docker-compose.yml'));
+  stubVscode.workspace.textDocuments.length = 0;
+
+  // The providers re-check on every request, since their selector is static.
+  const hoverProvider = require(path.join(repo, 'dist', 'hoverProvider.js'));
+  const hoverText = 'services:\n  web:\n    image: nginx\n';
+  const hoverDoc = (extra: any) => ymlDoc(hoverText, Object.assign({ version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }, extra));
+  const hoverAt = new Position(2, 5);
+  check('hover on a .yml file: nothing without includeYml', hoverProvider.provideHover(hoverDoc({}), hoverAt) === null);
+  settings.includeYml = true;
+  check('hover on a .yml file: works with includeYml', hoverProvider.provideHover(hoverDoc({ uri: { fsPath: '/proj/docker-compose.yml', scheme: 'file', toString: () => 'file:///proj/docker-compose.yml' } }), hoverAt) !== null);
+  const selector = hoverProvider.composeSelector();
+  check('selector lists the .yml globs (language yaml)', selector.some((e: any) => e.language === 'yaml' && e.pattern === '**/docker-compose.yml'));
+  delete settings.includeYml;
 
   // Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
   // schema validation until fixed.

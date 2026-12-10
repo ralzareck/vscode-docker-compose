@@ -9,7 +9,8 @@ import * as vscode from 'vscode';
 import * as YAML from 'yaml';
 import { pathAtOffset, lookupSchemaPath, buildHoverText } from './tools/hover';
 import { getSchema } from './schema';
-import { COMPOSE_FILE_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './tools/constants';
+import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './tools/constants';
+import { isComposeDocument } from './validation';
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
@@ -22,13 +23,15 @@ const yamlDocCache = new Map<string, CachedDoc>();
 
 /**
  * Document selector for the hover and completion providers: dedicated-language
- * files plus plain-yaml files whose names match the compose patterns (same
- * .yaml-only recognition as the validator, see COMPOSE_FILE_GLOBS).
+ * files plus plain-yaml files whose names match the compose patterns (see
+ * COMPOSE_FILE_GLOBS). The `.yml` globs are always listed because a selector
+ * is fixed at activation, while the `includeYml` setting can change at any
+ * time: the providers re-check isComposeDocument() on every request.
  */
 export function composeSelector(): vscode.DocumentSelector {
   return [
     { language: 'docker-compose' },
-    ...COMPOSE_FILE_GLOBS.map(pattern => ({ language: 'yaml', pattern }))
+    ...[...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS].map(pattern => ({ language: 'yaml', pattern }))
   ];
 }
 
@@ -46,7 +49,7 @@ export function invalidateYamlDoc(document: vscode.TextDocument): void {
  */
 export function provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | null {
   const schema = getSchema();
-  if (!schema) {
+  if (!schema || !isComposeDocument(document)) {
     return null;
   }
   const yamlDoc = getYamlDoc(document);

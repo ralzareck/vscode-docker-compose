@@ -42,6 +42,22 @@ export function activate(context: vscode.ExtensionContext): void {
       diagnostics.delete(document.uri);
       invalidateYamlDoc(document);
     }),
+    // Turning includeYml on or off changes which open documents are compose
+    // files: validate the new ones, drop the diagnostics of the others.
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (event.affectsConfiguration('dockerComposeSyntax.includeYml')) {
+        vscode.workspace.textDocuments.forEach(document => {
+          if (isComposeDocument(document)) {
+            validateDocument(document);
+          } else {
+            diagnostics.delete(document.uri);
+          }
+        });
+      }
+      if (event.affectsConfiguration('dockerComposeSyntax.warnObsoleteVersion')) {
+        vscode.workspace.textDocuments.forEach(validateDocument);
+      }
+    }),
     vscode.commands.registerCommand('docker-compose-syntax.updateSchema', async () => {
       // updateSchema() returns the new schema version, or null on failure
       // (the error is already shown to the user in that case).
