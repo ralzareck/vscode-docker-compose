@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Outline, breadcrumbs and "Go to Symbol"**: every mapping key becomes a document symbol (`services` -> each service name -> each service attribute), powering the Outline view, the breadcrumb bar and `Ctrl+Shift+O`. The outline is built from the YAML AST alone, so it works even when no schema could be loaded, and reuses the shared AST cache. Sequence items (e.g. every `- "8080:80"` port entry) are deliberately not listed.
 - Schema-driven autocomplete for compose files, powered by the same bundled compose-spec schema used for validation and hover:
   - **Key suggestions** — while typing at a mapping position, the keys allowed at that level are offered (top-level keys, service attributes, `depends_on` sub-keys, …), each with the official description and expected types from the schema. Literal `patternProperties` such as `x-` extension keys are suggested too. Accepting a suggestion inserts `key: ` including the colon.
   - **Value suggestions** — after a key's `:` (trigger characters `:` and `"`), the values the schema allows are offered: enums such as `restart` (`always`, `on-failure`, …) and `condition` (`service_started`, `service_healthy`, `service_completed_successfully`), plus `true`/`false` for boolean keys.

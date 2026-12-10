@@ -8,6 +8,7 @@
  * - ./validation          compose-file recognition and schema diagnostics
  * - ./hoverProvider       editor hover provider (uses the pure ./tools/hover helpers)
  * - ./completionProvider  editor completion provider (IntelliSense from the schema)
+ * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from 'vscode';
 import { initOutputChannel, log } from './tools/logging';
@@ -15,6 +16,7 @@ import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
 import { hoverSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
 import { provideCompletionItems } from './completionProvider';
+import { provideDocumentSymbols } from './symbolProvider';
 
 /** 
  * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
@@ -59,7 +61,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerCompletionItemProvider(hoverSelector(), {
       provideCompletionItems: (document: vscode.TextDocument, position: vscode.Position) =>
         provideCompletionItems(document, position)
-    }, ':', '"')
+    }, ':', '"'),
+    // Structure of the file for the Outline view, breadcrumbs and
+    // "Go to Symbol in Editor" (AST-based, works without a loaded schema).
+    vscode.languages.registerDocumentSymbolProvider(hoverSelector(), {
+      provideDocumentSymbols: (document: vscode.TextDocument) => provideDocumentSymbols(document)
+    })
   );
 
   // Validate documents that were already open before activation.

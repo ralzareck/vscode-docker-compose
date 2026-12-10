@@ -140,7 +140,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js",
+    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js && node dist/test/symbol.test.js",
     "package": "npx @vscode/vsce package"
   },
   "dependencies": {

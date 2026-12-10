@@ -93,6 +93,16 @@ While writing a compose file, IntelliSense suggestions are provided from the sam
 
 Suggestions follow the same `$ref` / `allOf` resolution as hover, so nested mappings such as `depends_on.<service>.condition` resolve correctly. While a new key is being typed between existing keys, the intermediate (not-yet-valid) YAML parse cannot represent the partial word; suggestions then fall back to the keys of the nearest enclosing mapping instead of disappearing.
 
+## Outline & breadcrumbs
+
+Every mapping key is offered as a document symbol, which powers three VS Code features at once:
+
+- the **Outline view** (Explorer sidebar): `services` -> each service name -> its attributes;
+- the **breadcrumb bar** at the top of the editor, showing where the cursor is (`services > web > image`);
+- **"Go to Symbol in Editor"** (`Ctrl+Shift+O`): fuzzy-jump to any key.
+
+The outline is built from the YAML AST alone (no schema needed, so it works even when no schema could be loaded). Sequence items are not listed - `ports` appears, but not every `- "8080:80"` entry. This also fills a gap: files with the dedicated `Docker Compose` language get no outline from `redhat.vscode-yaml`, which only matches the plain `yaml` language.
+
 ## Troubleshooting
 
 If validation does not run on your compose files:
@@ -138,6 +148,7 @@ git push --follow-tags
 │   ├── validation.ts                  # compose-file recognition and schema diagnostics
 │   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
 │   ├── completionProvider.ts          # editor completion provider (schema-driven IntelliSense)
+│   ├── symbolProvider.ts              # document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
 │   ├── tools/
 │   │   ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
 │   │   ├── hover.ts                   # pure schema-hover logic (path resolution, $ref, Markdown)

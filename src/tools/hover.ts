@@ -40,7 +40,7 @@ function inRange(node: any, offset: number): boolean {
  * @param key The YAML key node.
  * @returns The string value or null.
  */
-function keyValue(key: any): string | null {
+export function keyValue(key: any): string | null {
   if (!key) {
     return null;
   }

@@ -48,7 +48,8 @@ const stubVscode: any = {
       delete: (uri: any) => storedDiagnostics.delete(uri && uri.fsPath)
     }),
     registerHoverProvider: () => ({ dispose() {} }),
-    registerCompletionItemProvider: () => ({ dispose() {} })
+    registerCompletionItemProvider: () => ({ dispose() {} }),
+    registerDocumentSymbolProvider: () => ({ dispose() {} })
   },
   workspace: {
     onDidOpenTextDocument: () => ({ dispose() {} }),
