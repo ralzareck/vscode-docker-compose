@@ -23,7 +23,18 @@ jobs:
         run: npm test
 
       - name: Package (smoke)
-        run: npx --yes @vscode/vsce@3 package -o docker-compose-syntax.vsix
+        run: npx --yes @vscode/vsce@3 package --no-dependencies -o docker-compose-syntax.vsix
+
+      - name: Check the package content
+        run: |
+          unzip -Z1 docker-compose-syntax.vsix > vsix-files.txt
+          cat vsix-files.txt
+          grep -qx 'extension/dist/bundle/extension.js' vsix-files.txt
+          grep -qx 'extension/schemas/compose-spec.json' vsix-files.txt
+          if grep -qE '^extension/(node_modules|src|dist/test)/' vsix-files.txt; then
+            echo "unexpected files in the package" >&2
+            exit 1
+          fi
 
       - name: Upload vsix artifact
         uses: actions/upload-artifact@v4

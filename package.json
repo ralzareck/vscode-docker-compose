@@ -3,7 +3,7 @@
   "displayName": "Docker Compose Syntax",
   "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yaml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
   "version": "0.5.1",
-  "main": "./dist/extension.js",
+  "main": "./dist/bundle/extension.js",
   "activationEvents": [
     "onLanguage:docker-compose",
     "onStartupFinished"
@@ -164,11 +164,12 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && npm run bundle",
     "compile": "tsc -p ./",
+    "bundle": "npx --yes esbuild@0.28.2 src/extension.ts --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js",
-    "package": "npx @vscode/vsce package",
+    "package": "npx @vscode/vsce package --no-dependencies",
     "get-pkgs": "sh scripts/offline-npm.sh get",
     "install-offline": "sh scripts/offline-npm.sh install"
   },

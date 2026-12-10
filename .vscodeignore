@@ -1,7 +1,9 @@
 .vscode/**
 .github/**
 src/**
-dist/test/**
+dist/**
+!dist/bundle/**
+node_modules/**
 tsconfig.json
 samples/**
 .gitignore
