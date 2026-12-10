@@ -41,9 +41,12 @@ Everything else (strings, comments, numbers, booleans, anchors, tags) is highlig
 The extension validates compose files against the official [compose-spec JSON schema](https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json):
 
 - The schema (JSON Schema draft 2020-12) is compiled with `ajv` and checked on open and on every change.
-- Errors are reported as editor diagnostics, underlining the offending key or value.
+- Errors are reported as editor diagnostics, underlining the offending key or value. Unknown-property errors name the offending key; enum errors list the allowed values.
 - YAML syntax errors are reported first and stop schema validation until fixed.
-- A bundled copy of the schema is used offline; the command **Docker Compose Syntax: Update Compose Schema** downloads a fresh copy from `dockerComposeSyntax.schemaUrl` (configurable) and caches it.
+- YAML merge keys (`<<: *anchor`) are resolved before validation, so anchored `x-` extension blocks are validated as if merged (like Docker Compose does).
+- Only real documents are validated (`file`, `untitled`, `vscode-remote`): read-only views such as git diffs are skipped, and files larger than 2 MB are skipped with their previous diagnostics cleared.
+- Jinja templates (`*.yaml.j2`) are highlighted but **not** validated: template syntax (`{% if %}`, `{{ var }}`) is not valid YAML, so every real template would be covered in errors.
+- A bundled copy of the schema is used offline; the command **Docker Compose Syntax: Update Compose Schema** downloads a fresh copy from `dockerComposeSyntax.schemaUrl` and caches it. The URL is a machine-scoped setting (user or remote settings only, never workspace settings), and if a cached schema fails to compile the bundled one is used as fallback.
 
 ## Known trade-offs
 
@@ -56,6 +59,8 @@ The extension validates compose files against the official [compose-spec JSON sc
     }
   }
   ```
+  Note: in that configuration both extensions may report the same errors, since the `contributes.yamlValidation` entry is active for plain-`yaml` compose files.
+- The injection grammar finds attribute keys by fixed indentation (two spaces or a tab, per the Compose convention). With 4-space indentation or keys after a list dash, the second-layer key highlighting is incomplete. This is a limitation of TextMate grammars, which cannot track arbitrary indentation levels.
 
 ## Development
 
@@ -101,6 +106,8 @@ If validation does not run on your compose files:
 2. **Check the language id** — open a compose file and look at the status bar (bottom right). This extension validates when the file uses the `Docker Compose` language *or* when its file name matches `compose*.yaml` / `docker-compose*.yaml` (including `.yaml.j2` templates). If the status bar shows plain `YAML`, another extension or a `files.associations` entry is claiming the file; validation still runs in that case as long as the file name matches the patterns above, but the Compose keyword highlighting will not.
 3. **Check the output log** — run the command `Docker Compose Syntax: Show Output Log`. Every validation pass is logged with the file, the reason it matched, and the diagnostic count, as well as any schema load/compile errors.
 4. **Check the squiggle severity** — diagnostics appear as red underlines and in the *Problems* panel (`Ctrl+Shift+M`), filtered by source `docker-compose-syntax`.
+5. **Schema download fails with a "Parse Error"** — if **Docker Compose Syntax: Update Compose Schema** reports an error like `could not fetch schema ... Parse Error: JS Exception`, the connection was interrupted or the response was mangled in transit. This is typical behind a corporate proxy, a VPN, or antivirus software with TLS inspection (VS Code routes extension traffic through its own proxy agent, which is sensitive to interception). The download is retried once automatically; if it still fails, validation and hover keep working with the bundled schema — the command only refreshes the optional downloaded copy. First try adding the schema host (`raw.githubusercontent.com` by default) to your proxy or antivirus exceptions. Setting `http.proxySupport` to `off` can confirm the diagnosis, but it disables VS Code's proxy handling for *all* extensions, which can break other network features behind a corporate proxy, so revert it afterwards.
+6. **Schema URL rules** — the schema is compiled by the extension, so it is only downloaded over `https`, or over plain `http` from the local machine (`localhost`, `127.0.0.1`, `[::1]`, e.g. a local mirror). Redirects from `https` to any other protocol are refused.
 
 ## CI & Publishing
 

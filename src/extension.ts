@@ -11,9 +11,10 @@
  */
 import * as vscode from 'vscode';
 import { initOutputChannel, log } from './tools/logging';
+import { COMPOSE_FILE_GLOBS } from './tools/constants';
 import { getValidator, loadValidator, updateSchema } from './schema';
-import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
-import { hoverSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
+import { initDiagnostics, isComposeDocument, validateDocument, validateText } from './validation';
+import { composeSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
 import { provideCompletionItems } from './completionProvider';
 
 /** 
@@ -27,16 +28,16 @@ export function activate(context: vscode.ExtensionContext): void {
 
   loadValidator(context);
   const loaded = getValidator();
-  log(`extension activated (schema: ${loaded ? loaded.version : 'NOT LOADED'})`);
+  log(`Extension activated, schema: ${loaded ? loaded.version : 'NOT LOADED'}`);
 
+  // One selector for both providers, computed once (it builds the glob list).
+  const selector = composeSelector();
+  log(`Documents selected: ${JSON.stringify(COMPOSE_FILE_GLOBS)}`, "INFO");
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(validateDocument),
-    vscode.workspace.onDidChangeTextDocument(event => {
-      // The cached AST is stale once the document version changes.
-      invalidateYamlDoc(event.document);
-      validateDocument(event.document);
-    }),
+    // The YAML AST cache detects edits by document version: no invalidation needed here.
+    vscode.workspace.onDidChangeTextDocument(event => validateDocument(event.document)),
     vscode.workspace.onDidCloseTextDocument(document => {
       diagnostics.delete(document.uri);
       invalidateYamlDoc(document);
@@ -46,20 +47,17 @@ export function activate(context: vscode.ExtensionContext): void {
       // (the error is already shown to the user in that case).
       const version = await updateSchema(context);
       if (version !== null) {
-        revalidateAll();
+        vscode.workspace.textDocuments.forEach(validateDocument);
         await vscode.window.showInformationMessage(`Docker Compose Syntax: schema updated (${version})`);
       }
     }),
     vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => outputChannel.show(true)),
-    vscode.languages.registerHoverProvider(hoverSelector(), {
-      provideHover: (document: vscode.TextDocument, position: vscode.Position) => provideHover(document, position)
-    }),
+    // The provider functions have exactly the (document, position) signature
+    // the providers call with, so they can be referenced directly.
+    vscode.languages.registerHoverProvider(selector, { provideHover }),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
-    vscode.languages.registerCompletionItemProvider(hoverSelector(), {
-      provideCompletionItems: (document: vscode.TextDocument, position: vscode.Position) =>
-        provideCompletionItems(document, position)
-    }, ':', '"')
+    vscode.languages.registerCompletionItemProvider(selector, { provideCompletionItems }, ':', '"')
   );
 
   // Validate documents that were already open before activation.

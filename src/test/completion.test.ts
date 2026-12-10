@@ -49,21 +49,23 @@ loadValidator({
 
 /**
  * Minimal TextDocument stand-in: the completion provider only uses getText(),
- * offsetAt() and (transitively) the version-keyed YAML cache.
+ * offsetAt() and (transitively) the URI-keyed YAML AST cache. `version` can be
+ * overridden to simulate editing the same document (same URI) repeatedly.
  */
-// Monotonic identity so each FakeDocument gets its own entry in the
-// provider's uri#version-keyed YAML AST cache (they must not share it).
 let nextFakeId = 0;
 
 class FakeDocument {
-  constructor(text: string) {
+  constructor(text: string, version = 1) {
     this._text = text;
+    // Monotonic identity so each FakeDocument gets its own entry in the
+    // provider's URI-keyed YAML AST cache (they must not share it).
     const id = nextFakeId++;
     this.uri = { toString: () => `file:///fake/compose-${id}.yaml` };
+    this.version = version;
   }
   _text: string;
   uri: { toString: () => string };
-  version = 1;
+  version: number;
   languageId = 'docker-compose';
   fileName = '/fake/compose.yaml';
 
@@ -215,6 +217,22 @@ check('comment line => no completions', (() => {
 
 check('no schema fallback: value position on unknown key => null', (() => {
   return atEnd('services:\n  web:\n    totally_unknown_key: ') === null;
+})());
+
+// The YAML AST cache is keyed by URI only (with the version stored alongside
+// the doc): the SAME document with a bumped version must be re-parsed, not
+// served from a stale cache entry.
+check('same URI with bumped version => cache re-parses new content', (() => {
+  const v1Text = 'services:\n  web:\n    restart: al';
+  const doc = new FakeDocument(v1Text);
+  const lines1 = v1Text.split('\n');
+  const before = labels(provideCompletionItems(doc, { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as any));
+  const v2Text = 'services:\n  web:\n    tty: ';
+  doc._text = v2Text;
+  doc.version = 2;
+  const lines2 = v2Text.split('\n');
+  const after = labels(provideCompletionItems(doc, { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as any));
+  return before.includes('always') && after.includes('true') && after.includes('false');
 })());
 
 finish(SUITE);

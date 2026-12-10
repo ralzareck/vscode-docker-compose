@@ -5,12 +5,18 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, MAX_FILE_BYTES } from './tools/constants';
+import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isTooLarge } from './tools/constants';
 import { getValidator } from './schema';
 import { log } from './tools/logging';
 
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;
+
+/** URI schemes a compose document may live in to be validated: real files,
+ * unsaved buffers and remote windows. Read-only views (git diffs, merge
+ * editors, extension output) are skipped so their diagnostics do not
+ * duplicate the ones on the underlying file. */
+const VALID_URI_SCHEMES = ['file', 'untitled', 'vscode-remote'];
 
 /** 
  * Create the shared diagnostic collection (caller pushes it to subscriptions). 
@@ -31,7 +37,7 @@ export function initDiagnostics(): vscode.DiagnosticCollection {
  */
 export function isComposeDocument(document: vscode.TextDocument): string | null {
   if (document.languageId === 'docker-compose') {
-    return 'docker-compose language id';
+    return 'language mode docker-compose selected';
   }
   const fileName = String(document.fileName || '').split(/[\\/]/).pop();
   if (fileName && COMPOSE_FILENAME_PATTERN.test(fileName)) {
@@ -49,22 +55,28 @@ export function validateDocument(document: vscode.TextDocument): void {
   if (!reason || !diagnostics) {
     return;
   }
-  // Measured in real bytes (UTF-8), not UTF-16 code units, so the 2 MB
-  // limit means the same thing regardless of the file's content.
-  if (Buffer.byteLength(document.getText(), 'utf8') > MAX_FILE_BYTES) {
+  // Read-only views of compose files (git diff, merge editor, ...): skip so
+  // the Problems panel does not list the same errors twice.
+  if (!VALID_URI_SCHEMES.includes(document.uri.scheme)) {
+    return;
+  }
+  // Jinja templates are not valid YAML: highlighting still applies, but any
+  // {% ... %} / {{ ... }} block would only produce false schema errors.
+  if (TEMPLATE_SUFFIX.test(document.fileName || '')) {
+    log(`${document.uri.fsPath}: skipped validation (Jinja template)`);
+    diagnostics.delete(document.uri);
+    return;
+  }
+  if (isTooLarge(document.getText())) {
     log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+    // Drop diagnostics from before the file grew: stale errors must not
+    // linger once validation is skipped.
+    diagnostics.delete(document.uri);
     return;
   }
   const result = validateText(document);
-  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
+  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`, "DEBUG");
   diagnostics.set(document.uri, result);
-}
-
-/** 
- * Re-validate every currently open document (used after a schema update). 
- */
-export function revalidateAll(): void {
-  vscode.workspace.textDocuments.forEach(validateDocument);
 }
 
 /**
@@ -82,7 +94,10 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   }
   let yamlDoc: YAML.Document.Parsed;
   try {
-    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true });
+    // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
+    // commonly use to share configuration; under YAML 1.2 they would
+    // otherwise surface as an ordinary "<<" key and fail schema validation.
+    yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true, merge: true });
   } catch (error: any) {
     return [
       makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error.message}`)
@@ -99,14 +114,72 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   }
 
   if (!currentValidator.validate(yamlDoc.toJS())) {
-    for (const error of currentValidator.validate.errors || []) {
-      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), error.message || error.keyword || 'schema validation failed'));
+    for (const error of filterAjvErrors(currentValidator.validate.errors || [])) {
+      result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), describeAjvError(error)));
       if (result.length >= MAX_DIAGNOSTICS) {
         break;
       }
     }
   }
   return result;
+}
+
+/**
+ * The offending key of an additionalProperties / unevaluatedProperties
+ * error, or undefined for any other error.
+ * @param error The AJV validation error.
+ * @returns The extra property name, or undefined.
+ */
+function extraPropertyOf(error: any): string | undefined {
+  if (error.keyword !== 'additionalProperties' && error.keyword !== 'unevaluatedProperties') {
+    return undefined;
+  }
+  return error.params?.additionalProperty ?? error.params?.unevaluatedProperty;
+}
+
+/**
+ * Drop the false "must NOT have unevaluated properties" errors ajv produces
+ * for the siblings of a genuinely broken property. The compose-spec service
+ * schema is `allOf: [container_spec, workload_spec]` + `unevaluatedProperties:
+ * false`, and ajv discards the property evaluations of an allOf branch that
+ * failed: one error inside the service (e.g. `logging:` with an empty value,
+ * which must be an object) makes every OTHER property of that same branch
+ * surface as bogus unevaluated-properties errors. They are suppressed when a
+ * more specific error exists inside the same object; once it is fixed, any
+ * real extra property is reported on the next validation pass.
+ * @param errors The raw ajv errors.
+ * @returns The errors worth reporting.
+ */
+function filterAjvErrors(errors: any[]): any[] {
+  return errors.filter((error, index) => {
+    if (error.keyword !== 'unevaluatedProperties') {
+      return true;
+    }
+    const path = `${error.instancePath || ''}/`;
+    return !errors.some((other, otherIndex) =>
+      otherIndex !== index && String(other.instancePath || '').startsWith(path));
+  });
+}
+
+/**
+ * Build a diagnostic message from an ajv error, appending the useful
+ * parameters ajv leaves out of its short messages: the offending property
+ * name for additionalProperties/unevaluatedProperties, the allowed values
+ * for enum errors.
+ * @param error The AJV validation error.
+ * @returns A human-readable message.
+ */
+function describeAjvError(error: any): string {
+  const base = error.message || error.keyword || 'schema validation failed';
+  const extraProperty = extraPropertyOf(error);
+  if (extraProperty !== undefined) {
+    return `${base}: '${extraProperty}'`;
+  }
+  const allowedValues = error.params?.allowedValues;
+  if (error.keyword === 'enum' && Array.isArray(allowedValues)) {
+    return `${base} (${allowedValues.map((value: unknown) => JSON.stringify(value)).join(', ')})`;
+  }
+  return base;
 }
 
 /**
@@ -131,17 +204,11 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   if (error.keyword === 'required' && error.params && error.params.missingProperty) {
     keys.push(toKey(error.params.missingProperty));
   }
-  const extraProperty: string | undefined =
-    (error.params && error.params.additionalProperty) ||
-    (error.params && error.params.unevaluatedProperty);
-  if ((error.keyword === 'additionalProperties' || error.keyword === 'unevaluatedProperties') && extraProperty) {
+  const extraProperty = extraPropertyOf(error);
+  if (extraProperty !== undefined) {
     keys.push(toKey(extraProperty));
     // Prefer the precise range of the offending key node itself.
-    const parent = getNode(yamlDoc, keys.slice(0, -1));
-    const keyNode = parent && parent.items
-      ? parent.items.find((item: any) => item.key && String(item.key.value) === String(extraProperty))
-      : null;
-    const keyRange = keyNode && keyNode.key ? nodeRange(document, keyNode.key) : null;
+    const keyRange = keyRangeAt(document, yamlDoc, keys);
     if (keyRange) {
       return keyRange;
     }
@@ -153,7 +220,36 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   for (let depth = keys.length; !node && depth > 0; depth--) {
     node = getNode(yamlDoc, keys.slice(0, depth - 1));
   }
+  // An empty value (`key:` with nothing after it) is a zero-width scalar:
+  // underline its KEY instead, otherwise the range collapses to the
+  // document start and the squiggle points at the wrong place entirely.
+  if (node && Array.isArray(node.range) && node.range[0] === node.range[node.range.length - 1]) {
+    const keyRange = keyRangeAt(document, yamlDoc, keys);
+    if (keyRange) {
+      return keyRange;
+    }
+  }
   return nodeRange(document, node) ?? new vscode.Range(0, 0, 0, 1);
+}
+
+/**
+ * Range of the KEY node ending a key path, when the path resolves to a pair
+ * of a mapping (used to underline the key rather than its value).
+ * @param document The document containing the YAML.
+ * @param yamlDoc The parsed YAML document.
+ * @param keys The key path whose last segment names the key.
+ * @returns The range of the key node, or null.
+ */
+function keyRangeAt(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): vscode.Range | null {
+  const lastKey = keys[keys.length - 1];
+  if (typeof lastKey !== 'string') {
+    return null;
+  }
+  const parent = getNode(yamlDoc, keys.slice(0, -1));
+  const pair = parent && parent.items
+    ? parent.items.find((item: any) => item.key && String(item.key.value) === lastKey)
+    : null;
+  return pair && pair.key ? nodeRange(document, pair.key) : null;
 }
 
 /** 
