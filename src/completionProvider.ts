@@ -14,18 +14,14 @@
  *   boolean keys).
  */
 import * as vscode from 'vscode';
+
 import {
-  PathSegments,
-  branchesOf,
-  getNodeAllowedValues,
-  getNodeDescription,
-  getNodeTypes,
-  lookupSchemaPath,
-  pathAtOffset,
-  resolveRef
+  PathSegments, branchesOf, getNodeAllowedValues, getNodeDescription,
+  getNodeTypes, lookupSchemaPath, pathAtOffset, resolveRef
 } from './tools/hover';
 import { getYamlDoc } from './hoverProvider';
 import { getSchema } from './schema';
+import { isComposeDocument } from './validation';
 
 /**
  * Characters that mark a real regex pattern. Used to filter
@@ -58,7 +54,7 @@ const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.\-]+$/;
  */
 export function provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem[] | null {
   const schema = getSchema();
-  if (!schema) {
+  if (!schema || !isComposeDocument(document)) {
     return null;
   }
   const yamlDoc = getYamlDoc(document);
@@ -122,7 +118,7 @@ function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: strin
   }
   // Boolean keys are often schema-typed ["boolean", "string"]: suggest the
   // literals in addition to any string enum values.
-  if (getNodeTypes(node).includes('boolean')) {
+  if (getNodeTypes(node, schema).includes('boolean')) {
     for (const value of ['true', 'false']) {
       items.push(new vscode.CompletionItem(value, vscode.CompletionItemKind.Value));
     }
@@ -210,7 +206,7 @@ function keyItem(name: string, subSchema: unknown, schema: Record<string, any>):
   // simply yield no documentation.
   const node = resolveRef(subSchema as Record<string, any> | undefined, schema);
   if (node) {
-    const types = getNodeTypes(node);
+    const types = getNodeTypes(node, schema);
     if (types.length > 0) {
       item.detail = types.join(' | ');
     }

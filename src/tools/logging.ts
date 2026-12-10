@@ -46,17 +46,27 @@ export function initOutputChannel(): vscode.OutputChannel {
 }
 
 /**
+ * True when a message with the given level would currently be logged. Lets
+ * callers skip expensive message construction (e.g. serializing large
+ * objects for DEBUG output) when the level is filtered out.
+ * @param level The severity level to check.
+ * @returns True if the message would be logged.
+ */
+export function shouldLog(level: LogLevel): boolean {
+  if (!outputChannel) {
+    return false;
+  }
+  return LOG_LEVELS.indexOf(level) >= LOG_LEVELS.indexOf(minimumLogLevel());
+}
+
+/**
  * Append a level-stamped, timestamped line to the output channel. No-op
  * before activation and for messages below the configured minimum level.
  * @param message The message to log.
  * @param level The severity level of the message (default INFO).
  */
 export function log(message: string, level: LogLevel = 'INFO'): void {
-  if (!outputChannel) {
-    return;
+  if (outputChannel && shouldLog(level)) {
+    outputChannel.appendLine(`[${new Date().toISOString()}] [${level}] ${message}`);
   }
-  if (LOG_LEVELS.indexOf(level) < LOG_LEVELS.indexOf(minimumLogLevel())) {
-    return;
-  }
-  outputChannel.appendLine(`[${new Date().toISOString()}] [${level}] ${message}`);
 }

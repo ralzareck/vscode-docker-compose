@@ -2,8 +2,8 @@
   "name": "docker-compose-syntax",
   "displayName": "Docker Compose Syntax",
   "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yaml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
-  "version": "0.5.0",
-  "main": "./dist/extension.js",
+  "version": "0.5.2",
+  "main": "./dist/bundle/extension.js",
   "activationEvents": [
     "onLanguage:docker-compose",
     "onStartupFinished"
@@ -28,6 +28,12 @@
   "engines": {
     "vscode": "^1.70.0"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true,
+      "description": "dockerComposeSyntax.schemaUrl is machine-scoped, so a workspace cannot override it."
+    }
+  },
   "contributes": {
     "commands": [
       {
@@ -46,8 +52,19 @@
       "properties": {
         "dockerComposeSyntax.schemaUrl": {
           "type": "string",
+          "scope": "machine",
           "default": "https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json",
-          "markdownDescription": "URL of the [Compose spec](https://github.com/compose-spec/compose-spec) JSON schema used for validation. Use the command `Docker Compose Syntax: Update Compose Schema` to download and cache it."
+          "markdownDescription": "URL of the [Compose spec](https://github.com/compose-spec/compose-spec) JSON schema used for validation. Use the command `Docker Compose Syntax: Update Compose Schema` to download and cache it. The schema is compiled by the extension, so the URL can only be set in user (or remote) settings, never per workspace."
+        },
+        "dockerComposeSyntax.includeYml": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Also validate, hover and complete `compose*.yml` / `docker-compose*.yml` files whose language is **YAML**. Off by default because `.yml` names are shared with other tools. This does not change the language mode: to get Compose highlighting too, add `\"files.associations\": { \"docker-compose*.yml\": \"docker-compose\" }`."
+        },
+        "dockerComposeSyntax.warnObsoleteVersion": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a warning on the obsolete top-level `version:` key, which Docker Compose ignores."
         },
         "dockerComposeSyntax.logLevel": {
           "type": "string",
@@ -76,10 +93,18 @@
           "compose"
         ],
         "filenamePatterns": [
-          "**/docker-compose*.yaml",
-          "**/docker-compose*.yaml.j2",
-          "**/compose*.yaml",
-          "**/compose*.yaml.j2"
+          "**/compose.yaml",
+          "**/compose.*.yaml",
+          "**/compose-*.yaml",
+          "**/docker-compose.yaml",
+          "**/docker-compose.*.yaml",
+          "**/docker-compose-*.yaml",
+          "**/compose.yaml.j2",
+          "**/compose.*.yaml.j2",
+          "**/compose-*.yaml.j2",
+          "**/docker-compose.yaml.j2",
+          "**/docker-compose.*.yaml.j2",
+          "**/docker-compose-*.yaml.j2"
         ],
         "filenames": [
           "docker-compose.yaml",
@@ -93,10 +118,12 @@
     "yamlValidation": [
       {
         "fileMatch": [
-          "**/docker-compose*.yaml",
-          "**/docker-compose*.yaml.j2",
-          "**/compose*.yaml",
-          "**/compose*.yaml.j2"
+          "**/compose.yaml",
+          "**/compose.*.yaml",
+          "**/compose-*.yaml",
+          "**/docker-compose.yaml",
+          "**/docker-compose.*.yaml",
+          "**/docker-compose-*.yaml"
         ],
         "url": "./schemas/compose-spec.json"
       }
@@ -137,11 +164,16 @@
     }
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run compile && npm run bundle",
     "compile": "tsc -p ./",
+    "bundle": "npx --yes esbuild@0.28.2 src/extension.ts --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js && node dist/test/symbol.test.js",
     "package": "npx @vscode/vsce package"
+    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js",
+    "package": "npx @vscode/vsce package --no-dependencies",
+    "local:get-pkgs": "sh scripts/local-npm.sh get",
+    "local:install": "sh scripts/local-npm.sh install"
   },
   "dependencies": {
     "ajv": "^8.17.1",
@@ -150,7 +182,6 @@
   "devDependencies": {
     "@types/node": "^20.14.0",
     "@types/vscode": "1.70.0",
-    "chalk": "5.3.0",
     "typescript": "^5.5.0",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.2.0"

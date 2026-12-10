@@ -1,6 +1,9 @@
 .vscode/**
+.github/**
 src/**
-dist/test/**
+dist/**
+!dist/bundle/**
+node_modules/**
 tsconfig.json
 samples/**
 .gitignore
@@ -9,3 +12,5 @@ npm-shrinkwrap.json
 yarn.lock
 **/*.ts
 **/*.map
+scripts/**
+.offline/**

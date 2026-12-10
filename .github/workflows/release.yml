@@ -4,12 +4,11 @@ on:
   push:
     tags: ['v*']
 
-permissions:
-  contents: write
-
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +33,7 @@ jobs:
           echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
 
       - name: Package vsix
-        run: npx --yes @vscode/vsce@3 package -o "docker-compose-syntax-${VERSION}.vsix"
+        run: npx --yes @vscode/vsce@3 package --no-dependencies -o "docker-compose-syntax-${VERSION}.vsix"
 
       - name: Create GitHub release
         env:
@@ -44,6 +43,8 @@ jobs:
   marketplace:
     runs-on: ubuntu-latest
     needs: release
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -69,6 +70,6 @@ jobs:
 
       - name: Publish to VS Code Marketplace
         if: steps.pat.outputs.publish == 'true'
-        run: npx --yes @vscode/vsce@3 publish
+        run: npx --yes @vscode/vsce@3 publish --no-dependencies
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
