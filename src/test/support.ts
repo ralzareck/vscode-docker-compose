@@ -2,7 +2,15 @@
  * Shared helper for the plain-Node test suites: PASS/FAIL reporting plus the
  * common exit handling (`finish`).
  */
-import chalk from 'chalk';
+
+/**
+ * Minimal ANSI colouring (the suites only need four colours).
+ * Honours NO_COLOR and FORCE_COLOR, and stays plain when stdout
+ * is not a terminal (CI logs).
+ */
+const useColor = !process.env.NO_COLOR && (Boolean(process.env.FORCE_COLOR) || Boolean(process.stdout.isTTY));
+const paint = (code: number) => (text: string): string => (useColor ? `\u001b[${code}m${text}\u001b[39m` : text);
+const ansi = { red: paint(31), green: paint(32), yellow: paint(33), blue: paint(34) };
 
 let failures = 0, success = 0;
 
@@ -13,9 +21,9 @@ let failures = 0, success = 0;
  * @param extra Extra information to display.
  */
 export function check(label: string, cond: boolean, extra?: unknown): void {
-  console.log((cond ? ` => ${chalk.green('PASS')}` : ` => ${chalk.red('FAIL')}`), label);
+  console.log((cond ? ` => ${ansi.green('PASS')}` : ` => ${ansi.red('FAIL')}`), label);
   if (extra) {
-    console.log(chalk.yellow(String(extra)).replace(/^/gm, "    "));
+    console.log(ansi.yellow(String(extra)).replace(/^/gm, "    "));
   }
   if (!cond) {
     failures++;
@@ -30,7 +38,7 @@ export function check(label: string, cond: boolean, extra?: unknown): void {
  */
 export function start(suite: string): void {
   console.log(''); // blank line to separate suites in the output
-  console.log('=== ' + chalk.blue(`${suite}: STARTING`) + ' ===');
+  console.log('=== ' + ansi.blue(`${suite}: STARTING`) + ' ===');
 }
 
 /** 
@@ -39,10 +47,10 @@ export function start(suite: string): void {
  */
 export function finish(suite: string): void {
   if (failures > 0) {
-    console.log('=== ' + chalk.red(`${suite}: ${failures} FAILURES`) + ' ===');
+    console.log('=== ' + ansi.red(`${suite}: ${failures} FAILURES`) + ' ===');
     process.exit(1);
   } else {
-    console.log('=== ' + chalk.green(`${suite}: ${success} SUCCESS`) + ' ===');
+    console.log('=== ' + ansi.green(`${suite}: ${success} SUCCESS`) + ' ===');
     failures = 0; // reset for the next suite
     success = 0; // reset for the next suite
   }

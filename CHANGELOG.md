@@ -35,6 +35,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The test suites no longer depend on `chalk` (ESM-only since v5, it was loaded through `require()` and only worked on Node ≥ 20.19 / 22.12); a few lines of ANSI colouring replace it, honouring `NO_COLOR` / `FORCE_COLOR`. `package.json` and `package-lock.json` drop the dev dependency.
 - The offline-npm helpers (`get-pkgs`, `install-offline`) moved to `scripts/offline-npm.sh`. They no longer depend on a hard-coded path in `package.json` (which was published inside the `.vsix`): the directory comes from `OFFLINE_DIR` (default `./.offline`, git-ignored and excluded from the package). To keep a previous location: `OFFLINE_DIR=/your/dir npm run get-pkgs`.
 - Simplified the review fixes: the schema is compiled once by `Update Compose Schema` (shared `compileSchema` helper) and the bundled schema is only read when needed; `buildHoverText` takes the schema root and source URL as parameters, so `tools/hover.ts` no longer reads the VS Code configuration; `describeAjvError` and `rangeForError` share an `extraPropertyOf` helper.
 - Per-hover log line demoted from INFO to DEBUG, and DEBUG payloads (large `JSON.stringify` of schema nodes) are only built when DEBUG logging is actually enabled.
