@@ -92,7 +92,7 @@ The extension validates compose files against the official [compose-spec JSON sc
   npm install
   npm run package
   ```
-  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/bundle/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `esbuild` is fetched with `npx` at a pinned version, so bundling needs network access; to use a local copy instead, add `esbuild` as a dev dependency (`npm install --save-dev --save-exact esbuild`) and replace `npx --yes esbuild@<version>` by `esbuild` in the `bundle` script. CI checks the package content (bundle present, no `node_modules`, `src` or tests).
+  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/bundle/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `esbuild` is fetched with `npx` at a pinned version, so bundling needs network access; to use a local copy instead, add `esbuild` as a dev dependency (`npm install --save-dev --save-exact esbuild`) and replace `npx --yes esbuild@<version>` by `esbuild` in the `bundle` script. CI checks the package content (bundle present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
