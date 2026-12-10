@@ -121,7 +121,7 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   }
 
   if (!currentValidator.validate(yamlDoc.toJS())) {
-    for (const error of currentValidator.validate.errors || []) {
+    for (const error of filterAjvErrors(currentValidator.validate.errors || [])) {
       result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), describeAjvError(error)));
       if (result.length >= MAX_DIAGNOSTICS) {
         break;
@@ -142,6 +142,30 @@ function extraPropertyOf(error: any): string | undefined {
     return undefined;
   }
   return error.params?.additionalProperty ?? error.params?.unevaluatedProperty;
+}
+
+/**
+ * Drop the false "must NOT have unevaluated properties" errors ajv produces
+ * for the siblings of a genuinely broken property. The compose-spec service
+ * schema is `allOf: [container_spec, workload_spec]` + `unevaluatedProperties:
+ * false`, and ajv discards the property evaluations of an allOf branch that
+ * failed: one error inside the service (e.g. `logging:` with an empty value,
+ * which must be an object) makes every OTHER property of that same branch
+ * surface as bogus unevaluated-properties errors. They are suppressed when a
+ * more specific error exists inside the same object; once it is fixed, any
+ * real extra property is reported on the next validation pass.
+ * @param errors The raw ajv errors.
+ * @returns The errors worth reporting.
+ */
+function filterAjvErrors(errors: any[]): any[] {
+  return errors.filter((error, index) => {
+    if (error.keyword !== 'unevaluatedProperties') {
+      return true;
+    }
+    const path = `${error.instancePath || ''}/`;
+    return !errors.some((other, otherIndex) =>
+      otherIndex !== index && String(other.instancePath || '').startsWith(path));
+  });
 }
 
 /**
@@ -191,11 +215,7 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   if (extraProperty !== undefined) {
     keys.push(toKey(extraProperty));
     // Prefer the precise range of the offending key node itself.
-    const parent = getNode(yamlDoc, keys.slice(0, -1));
-    const keyNode = parent && parent.items
-      ? parent.items.find((item: any) => item.key && String(item.key.value) === String(extraProperty))
-      : null;
-    const keyRange = keyNode && keyNode.key ? nodeRange(document, keyNode.key) : null;
+    const keyRange = keyRangeAt(document, yamlDoc, keys);
     if (keyRange) {
       return keyRange;
     }
@@ -207,7 +227,36 @@ function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Par
   for (let depth = keys.length; !node && depth > 0; depth--) {
     node = getNode(yamlDoc, keys.slice(0, depth - 1));
   }
+  // An empty value (`key:` with nothing after it) is a zero-width scalar:
+  // underline its KEY instead, otherwise the range collapses to the
+  // document start and the squiggle points at the wrong place entirely.
+  if (node && Array.isArray(node.range) && node.range[0] === node.range[node.range.length - 1]) {
+    const keyRange = keyRangeAt(document, yamlDoc, keys);
+    if (keyRange) {
+      return keyRange;
+    }
+  }
   return nodeRange(document, node) ?? new vscode.Range(0, 0, 0, 1);
+}
+
+/**
+ * Range of the KEY node ending a key path, when the path resolves to a pair
+ * of a mapping (used to underline the key rather than its value).
+ * @param document The document containing the YAML.
+ * @param yamlDoc The parsed YAML document.
+ * @param keys The key path whose last segment names the key.
+ * @returns The range of the key node, or null.
+ */
+function keyRangeAt(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): vscode.Range | null {
+  const lastKey = keys[keys.length - 1];
+  if (typeof lastKey !== 'string') {
+    return null;
+  }
+  const parent = getNode(yamlDoc, keys.slice(0, -1));
+  const pair = parent && parent.items
+    ? parent.items.find((item: any) => item.key && String(item.key.value) === lastKey)
+    : null;
+  return pair && pair.key ? nodeRange(document, pair.key) : null;
 }
 
 /** 

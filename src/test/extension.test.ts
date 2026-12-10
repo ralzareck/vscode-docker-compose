@@ -228,6 +228,34 @@ services:
   const mergeDiags = ext.validateText(fakeDoc(mergeSample));
   check('merge keys -> 0 diagnostics', mergeDiags.length === 0, JSON.stringify(mergeDiags.map((d: Diagnostic) => d.message), null, 2));
 
+  // One broken property inside a service must not cascade into bogus
+  // "unevaluated properties" errors for its siblings (ajv drops the property
+  // evaluations of the failed allOf branch; see filterAjvErrors). An empty
+  // `logging:` value — a YAML null where the schema wants an object — is the
+  // real-world trigger. The diagnostic must also underline the `logging` KEY
+  // on its own line, not the document start (the null value is a zero-width
+  // AST node whose range would otherwise collapse to 1:1).
+  const cascadeSample = `services:
+  web:
+    image: nginx
+    hostname: web
+    volumes:
+      - /data
+    environment:
+      TZ: UTC
+    labels:
+      stack: utility
+    logging:
+`;
+  const cascadeDiags = ext.validateText(fakeDoc(cascadeSample));
+  const loggingLine = cascadeSample.split('\n').findIndex(l => l.trim() === 'logging:');
+  check('empty logging value -> single error, no unevaluated cascade',
+    cascadeDiags.length === 1 && !/unevaluated/.test(cascadeDiags[0].message) && /object/.test(cascadeDiags[0].message),
+    JSON.stringify(cascadeDiags.map((d: Diagnostic) => d.message)));
+  check('empty logging value -> squiggle on the logging key',
+    cascadeDiags.length === 1 && cascadeDiags[0].range.start.line === loggingLine && cascadeDiags[0].range.start.character === 4,
+    `expected line ${loggingLine + 1} col 5, got ${cascadeDiags.length ? `${cascadeDiags[0].range.start.line + 1}:${cascadeDiags[0].range.start.character + 1}` : 'none'}`);
+
   // ajv messages carry the useful parameters: the offending property name.
   check('unknown service key -> message names the property',
     propDiags.length >= 1 && propDiags[0].message.includes("'imag'"), propDiags.length && propDiags[0].message);
