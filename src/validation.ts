@@ -5,7 +5,7 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isTooLarge } from './tools/constants';
+import { COMPOSE_FILENAME_PATTERN, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isTooLarge } from './tools/constants';
 import { getValidator } from './schema';
 import { log } from './tools/logging';
 
@@ -74,7 +74,16 @@ export function validateDocument(document: vscode.TextDocument): void {
     diagnostics.delete(document.uri);
     return;
   }
-  const result = validateText(document);
+  let result: vscode.Diagnostic[];
+  try {
+    result = validateText(document);
+  } catch (error: any) {
+    // An unexpected failure must neither escape into the VS Code event
+    // dispatcher nor leave diagnostics from an older version of the text.
+    log(`${document.uri.fsPath}: validation failed: ${error?.stack ?? error}`, 'ERROR');
+    diagnostics.delete(document.uri);
+    return;
+  }
   log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`, "DEBUG");
   diagnostics.set(document.uri, result);
 }
@@ -112,8 +121,21 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   if (yamlDoc.errors.length > 0) {
     return result;
   }
+  // An empty or comment-only file is not an error worth reporting.
+  if (yamlDoc.contents === null) {
+    return result;
+  }
 
-  if (!currentValidator.validate(yamlDoc.toJS())) {
+  stripComposeTags(yamlDoc);
+  let instance: unknown;
+  try {
+    instance = yamlDoc.toJS({ maxAliasCount: MAX_ALIAS_COUNT });
+  } catch (error: any) {
+    // e.g. "Excessive alias count": report it instead of letting validation
+    // die silently with stale diagnostics left on screen.
+    return [makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Cannot validate: ${error.message}`)];
+  }
+  if (!currentValidator.validate(instance)) {
     for (const error of filterAjvErrors(currentValidator.validate.errors || [])) {
       result.push(makeDiagnostic(document, rangeForError(document, yamlDoc, error), describeAjvError(error)));
       if (result.length >= MAX_DIAGNOSTICS) {
@@ -122,6 +144,34 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
     }
   }
   return result;
+}
+
+/**
+ * Compose merges files with the custom YAML tags `!reset` (remove the value
+ * inherited from the base file) and `!override` (replace instead of merge).
+ * They are valid in any compose file but unknown to the YAML core schema,
+ * which would resolve the tagged node to a plain string and fail the JSON
+ * schema. For validation they mean: `!override` is just the plain value, and
+ * a `!reset` entry does not exist, so it is removed (an `environment: !reset
+ * null` must not be validated as `environment: null`). Operates on the
+ * parsed AST in place; source ranges of the remaining nodes are untouched.
+ * @param yamlDoc The parsed YAML document (mutated).
+ */
+function stripComposeTags(yamlDoc: YAML.Document.Parsed): void {
+  YAML.visit(yamlDoc, {
+    Pair(_key, pair: any) {
+      return pair.value?.tag === '!reset' ? YAML.visit.REMOVE : undefined;
+    },
+    Node(_key, node: any) {
+      if (node.tag === '!reset') {
+        return YAML.visit.REMOVE; // an item of a sequence
+      }
+      if (node.tag === '!override') {
+        node.tag = undefined;
+      }
+      return undefined;
+    }
+  });
 }
 
 /**
@@ -151,6 +201,47 @@ function extraPropertyOf(error: any): string | undefined {
  * @returns The errors worth reporting.
  */
 function filterAjvErrors(errors: any[]): any[] {
+  return dropUnevaluatedCascade(dropOneOfNoise(errors));
+}
+
+/**
+ * Reduce the noise ajv produces for `oneOf` / `anyOf` (compose-spec uses them
+ * for every "list or map" key such as depends_on, environment or ports):
+ * - the generic "must match exactly one schema in oneOf" parent error says
+ *   nothing the branch errors do not, so it is dropped whenever at least one
+ *   branch reported its own error at or below the same location;
+ * - when the value had the right shape for one branch, the "must be array" /
+ *   "must be object" type errors of the OTHER branches are wrong-shape noise:
+ *   they are dropped when a deeper error exists below the same location.
+ * A value of the wrong type everywhere (`ports: 12`) keeps its type errors.
+ * @param errors The raw ajv errors.
+ * @returns The errors without composition noise.
+ */
+function dropOneOfNoise(errors: any[]): any[] {
+  const isParent = (error: any): boolean => error.keyword === 'oneOf' || error.keyword === 'anyOf';
+  const parentPaths = new Set(errors.filter(isParent).map(error => String(error.instancePath || '')));
+  return errors.filter(error => {
+    const path = String(error.instancePath || '');
+    const below = `${path}/`;
+    if (isParent(error)) {
+      return !errors.some(other => {
+        const otherPath = String(other.instancePath || '');
+        return !isParent(other) && (otherPath === path || otherPath.startsWith(below));
+      });
+    }
+    if (error.keyword === 'type' && parentPaths.has(path)) {
+      return !errors.some(other => !isParent(other) && String(other.instancePath || '').startsWith(below));
+    }
+    return true;
+  });
+}
+
+/**
+ * Drop the cascade of false unevaluatedProperties errors (see filterAjvErrors).
+ * @param errors The errors, after composition noise was removed.
+ * @returns The errors worth reporting.
+ */
+function dropUnevaluatedCascade(errors: any[]): any[] {
   return errors.filter((error, index) => {
     if (error.keyword !== 'unevaluatedProperties') {
       return true;

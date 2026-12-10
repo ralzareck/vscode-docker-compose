@@ -40,6 +40,9 @@ const storedDiagnostics = new Map<string, Diagnostic[]>();
 // Warning messages shown to the user (schema fallback test).
 const warnings: string[] = [];
 
+// Lines written to the output channel (activation / logging tests).
+const logLines: string[] = [];
+
 // Stub of the subset of the vscode API the extension touches.
 const stubVscode: any = {
   Position, Range, Diagnostic,
@@ -66,7 +69,7 @@ const stubVscode: any = {
     showErrorMessage: async () => {},
     showWarningMessage: async (message: string) => { warnings.push(message); },
     showInformationMessage: async () => {},
-    createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} })
+    createOutputChannel: () => ({ appendLine(line: string) { logLines.push(line); }, show() {}, dispose() {} })
   }
 };
 
@@ -88,6 +91,8 @@ const context = {
   globalState: { get: () => undefined, update: async () => {} }
 };
 ext.activate(context);
+// What activation alone logged (later tests log errors on purpose).
+const activationLog = logLines.slice();
 
 const validSample = `name: my-stack
 version: "3.9"
@@ -209,6 +214,68 @@ async function suiteTest(): Promise<void> {
   check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map((d: Diagnostic) => d.message), null, 2));
   check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].range.start.line === 3,
     `got line ${propDiags.length && propDiags[0].range.start.line + 1}`);
+
+  // --- Regression tests from the full review ------------------------------
+  const messages = (diags: Diagnostic[]): string => JSON.stringify(diags.map(d => d.message));
+
+  // One anchor referenced by many services must not blow the `yaml`
+  // package's default alias budget (100): that used to throw out of
+  // validateText and leave the previous diagnostics on screen.
+  const manyAliases = 'x-log: &log\n  driver: json-file\nservices:\n'
+    + Array.from({ length: 150 }, (_, i) => `  s${i}:\n    image: nginx\n    logging: *log\n`).join('');
+  let aliasDiags: Diagnostic[] | null = null;
+  let aliasError: unknown = null;
+  try { aliasDiags = ext.validateText(fakeDoc(manyAliases)); } catch (error) { aliasError = error; }
+  check('150 references to one anchor -> no exception, 0 diagnostics', aliasDiags !== null && aliasDiags.length === 0, aliasError ?? (aliasDiags && messages(aliasDiags)));
+
+  // Past the (large) budget the problem is reported, not thrown.
+  const aliasBomb = 'x-a: &a v\nservices:\n  w:\n    image: nginx\n    labels:\n'
+    + Array.from({ length: 11000 }, (_, i) => `      k${i}: *a`).join('\n') + '\n';
+  const bombDiags = ext.validateText(fakeDoc(aliasBomb));
+  check('alias budget exceeded -> one explicit diagnostic', bombDiags.length === 1 && /Cannot validate/.test(bombDiags[0].message), messages(bombDiags));
+
+  // validateDocument() must survive an unexpected failure and clear stale diagnostics.
+  // A YAML syntax error makes validateText() call positionAt(), which fails here.
+  const throwingDoc = fakeDoc(invalidYaml, { positionAt: () => { throw new Error('boom'); } });
+  storedDiagnostics.set('/proj/compose.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
+  let escaped: unknown = null;
+  try { ext.validateDocument(throwingDoc); } catch (error) { escaped = error; }
+  check('validateDocument: unexpected failure does not escape', escaped === null, escaped);
+  check('validateDocument: unexpected failure clears stale diagnostics', !storedDiagnostics.has('/proj/compose.yaml'));
+
+  // Compose's merge tags: valid, and meaningless for schema validation.
+  const tagged = `services:
+  web:
+    image: nginx
+    ports: !override
+      - "80:80"
+    environment: !reset null
+    volumes:
+      - !reset "./a:/a"
+      - ./b:/b
+`;
+  const taggedDiags = ext.validateText(fakeDoc(tagged));
+  check('!override / !reset -> 0 diagnostics', taggedDiags.length === 0, messages(taggedDiags));
+  const overrideBad = ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: !override 12\n'));
+  check('!override does not hide a real error', overrideBad.length === 1 && overrideBad[0].range.start.line === 3, messages(overrideBad));
+
+  // Empty / comment-only files are not errors.
+  check('empty file -> 0 diagnostics', ext.validateText(fakeDoc('')).length === 0);
+  check('comment-only file -> 0 diagnostics', ext.validateText(fakeDoc('# nothing here yet\n')).length === 0);
+
+  // oneOf noise: a bad depends_on condition is ONE diagnostic, naming the allowed values.
+  const badCondition = 'services:\n  web:\n    image: nginx\n    depends_on:\n      db:\n        condition: service_ready\n  db:\n    image: postgres\n';
+  const conditionDiags = ext.validateText(fakeDoc(badCondition));
+  check('bad depends_on condition -> exactly 1 diagnostic', conditionDiags.length === 1, messages(conditionDiags));
+  check('bad depends_on condition -> allowed values listed, on the value line',
+    conditionDiags.length === 1 && /service_healthy/.test(conditionDiags[0].message) && conditionDiags[0].range.start.line === 5, messages(conditionDiags));
+  // A value of the wrong shape for EVERY branch keeps its type errors.
+  const badPorts = ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: 12\n'));
+  check('ports: 12 -> a type diagnostic is kept', badPorts.length >= 1 && badPorts.every((d: Diagnostic) => /must be/.test(d.message)), messages(badPorts));
+
+  // Logging: a user who never downloaded a schema must not get warnings.
+  check('activation with no cached schema -> no WARN/ERROR in the log', !activationLog.some(l => /\[(WARN|ERROR)\]/.test(l)), activationLog.join('\n'));
+  check('activation logs which schema is used', activationLog.some(l => /Using the bundled schema/.test(l)));
 
   // Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
   // schema validation until fixed.

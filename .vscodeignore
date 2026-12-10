@@ -10,3 +10,5 @@ npm-shrinkwrap.json
 yarn.lock
 **/*.ts
 **/*.map
+scripts/**
+.offline/**

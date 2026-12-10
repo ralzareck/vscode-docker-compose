@@ -48,15 +48,17 @@ export function getSchema(): Record<string, any> | null {
  * @returns The parsed object or null.
  */
 function parseSchemaJson(text: string | undefined | null): Record<string, any> | null {
+  // No text at all (e.g. nothing cached because "Update Compose Schema" was
+  // never run) is the normal case, not worth a warning.
   if (typeof text !== 'string') {
-    log("Parsed schema is not valid JSON", "WARN");
     return null;
   }
   try {
-    log("Parsed schema is valid JSON", "DEBUG");
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    log('Schema text parsed as JSON', 'DEBUG');
+    return parsed;
   } catch {
-    log("Parsed schema is not valid JSON", "WARN");
+    log('Schema text is not valid JSON', 'WARN');
     return null;
   }
 }
@@ -70,11 +72,12 @@ function parseSchemaJson(text: string | undefined | null): Record<string, any> |
  */
 function compileSchema(candidate: Record<string, any>, label: string): Validator | null {
   try {
-    log(`Correctly compiled ${label} schema.`, 'DEBUG');
-    return {
+    const compiled: Validator = {
       validate: new Ajv2020(AJV_OPTIONS).compile(candidate),
       version: candidate.$id || 'compose_spec.json'
     };
+    log(`Compiled ${label} schema (${compiled.version})`, 'DEBUG');
+    return compiled;
   } catch (error: any) {
     log(`Cannot compile ${label} schema: ${error.message}`, 'ERROR');
     return null;
@@ -96,17 +99,16 @@ function readBundledSchema(context: vscode.ExtensionContext): Record<string, any
 }
 
 /**
- **Build the schema validator: prefer a schema previously downloaded with the
+ * Build the schema validator: prefer a schema previously downloaded with the
  * "Update Compose Schema" command (cached in globalState), fall back to the
- * bundled schemas/compose-spec.json (only read when needed). 
- * 
- * A cached schema that no longer compiles (e.g. after an ajv upgrade) is dropped from
- * globalState and the user is warned once, instead of being recompiled and
- * failing silently at every activation.
- * 
- * When nothing compiles, both the validator and the schema are cleared so hover 
- * and completion never use a schema validation rejects.
- * 
+ * bundled schemas/compose-spec.json (only read when needed).
+ *
+ * A cached schema that no longer compiles (e.g. after an ajv upgrade) is
+ * dropped from globalState and the user is warned once, instead of being
+ * recompiled and failing silently at every activation.
+ *
+ * When nothing compiles, both the validator and the schema are cleared so
+ * hover and completion never use a schema validation rejects.
  * @param context The extension context provided by VSCode.
  */
 export function loadValidator(context: vscode.ExtensionContext): void {
@@ -117,7 +119,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
     if (compiled) {
       validator = compiled;
       schema = cached;
-      log(`Cached schema is valid and was compiled correctly.`, "INFO");
+      log('Using the downloaded (cached) schema', 'INFO');
       return;
     }
     void context.globalState.update(SCHEMA_STATE_KEY, undefined);
@@ -129,7 +131,11 @@ export function loadValidator(context: vscode.ExtensionContext): void {
   const bundled = readBundledSchema(context);
   validator = bundled ? compileSchema(bundled, 'bundled') : null;
   schema = validator ? bundled : null;
-  log(`Bundled schema is valid and was compiled correctly.`, "INFO");
+  if (validator) {
+    log('Using the bundled schema', 'INFO');
+  } else {
+    log('No usable schema: validation, hover and completion are disabled', 'ERROR');
+  }
 }
 
 /**
@@ -158,7 +164,7 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
       },
       (_progress, token) => fetchJson(url, token)
     );
-    log(`Schema download from ${url}`, 'INFO');
+    log(`Schema downloaded from ${url}`, 'INFO');
   } catch (error: any) {
     if (error.code === CANCELLED_CODE) {
       log(`Schema download from ${url} cancelled`, 'INFO');
