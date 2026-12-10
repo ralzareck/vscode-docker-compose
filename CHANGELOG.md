@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Validation no longer stops on files with many anchor references**: the `yaml` package's default alias budget (100) made `toJS()` throw as soon as one anchor was referenced about 100 times (e.g. `logging: *log` in 100 services); the exception escaped, so diagnostics froze on their previous state. The budget is now 10 000, an overrun is reported as a diagnostic, and `validateDocument` catches any unexpected failure, logs it and clears the stale diagnostics.
+- **`!reset` and `!override` tags** (Compose merge tags) no longer produce false errors: `!override` is validated as the plain value, and `!reset` entries are ignored.
+- **Empty or comment-only files** are no longer reported as "must be object".
+- **Less noise on `oneOf` errors**: a bad `depends_on` condition used to yield three diagnostics ("must be array", the allowed values, "must match exactly one schema"); it now yields the one that matters. A value of the wrong type everywhere (`ports: 12`) still reports its type error.
+- **Schema logging**: no more WARN "not valid JSON" at every activation when no schema was downloaded, and the messages ("Using the bundled schema", "Compiled … schema") are logged after the fact instead of before it.
+
 - **"Update Compose Schema" is resilient to proxy/VPN environments**: the download is retried once on transport-level failures (connection resets, unparseable responses — e.g. the `Parse Error: JS Exception` the VS Code extension host reports behind proxies or TLS-inspecting antivirus), the failure is logged with the error code, and the error message now explains that validation keeps using the bundled schema. Plain `http://` is supported for local mirrors only (`localhost`, `127.0.0.1`, `[::1]`; previously `https.get` was used unconditionally, which fails the TLS handshake against plain-HTTP servers); remote `http://` URLs and redirects from `https` to any other protocol are refused, since the schema is compiled as trusted code. A malformed redirect `Location` now produces an explicit error instead of a parser-level "Parse Error". The download shows a cancellable progress notification (cancelling aborts the in-flight request and reports an information message instead of an error), and timeouts carry the `ETIMEDOUT` code.
 - **YAML merge keys**: documents are now parsed with `merge: true` for validation, hover and completion, so the common `x-common: &defaults` + `<<: *defaults` pattern no longer reports a false "must NOT have unevaluated properties: '<<'" error (Docker Compose itself accepts merge keys).
 - **Jinja templates** (`*.yaml.j2`) are highlighted but no longer validated (they are not valid YAML); any diagnostics left over from before this change are dropped, and they are no longer listed in `yamlValidation`.
@@ -24,6 +30,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- The offline-npm helpers (`get-pkgs`, `install-offline`) moved to `scripts/offline-npm.sh`. They no longer depend on a hard-coded path in `package.json` (which was published inside the `.vsix`): the directory comes from `OFFLINE_DIR` (default `./.offline`, git-ignored and excluded from the package). To keep a previous location: `OFFLINE_DIR=/your/dir npm run get-pkgs`.
 - Simplified the review fixes: the schema is compiled once by `Update Compose Schema` (shared `compileSchema` helper) and the bundled schema is only read when needed; `buildHoverText` takes the schema root and source URL as parameters, so `tools/hover.ts` no longer reads the VS Code configuration; `describeAjvError` and `rangeForError` share an `extraPropertyOf` helper.
 - Per-hover log line demoted from INFO to DEBUG, and DEBUG payloads (large `JSON.stringify` of schema nodes) are only built when DEBUG logging is actually enabled.
 - `language-configuration.json` defines a `wordPattern` that includes `-`, so `x-` extension keys complete while typing them.

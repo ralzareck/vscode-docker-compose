@@ -9,6 +9,15 @@ export const DIAGNOSTIC_SOURCE = 'docker-compose-syntax';
 /** Key under context.globalState where a user-downloaded schema is cached. */
 export const SCHEMA_STATE_KEY = 'dockerComposeSyntax.customSchema';
 
+/**
+ * Alias-expansion budget for YAML -> JS conversion (the `yaml` package's
+ * `maxAliasCount`). Its default of 100 is far too low for real compose files:
+ * one anchor referenced by ~100 services already exceeds it. The budget still
+ * bounds "billion laughs" style documents, which are bounded by MAX_FILE_BYTES
+ * on top of this.
+ */
+export const MAX_ALIAS_COUNT = 10000;
+
 /** Upper bound on diagnostics reported per document. */
 export const MAX_DIAGNOSTICS = 50;
 
