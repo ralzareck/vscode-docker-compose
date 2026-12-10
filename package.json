@@ -170,8 +170,8 @@
     "watch": "tsc -watch -p ./",
     "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js",
     "package": "npx @vscode/vsce package --no-dependencies",
-    "get-pkgs": "sh scripts/offline-npm.sh get",
-    "install-offline": "sh scripts/offline-npm.sh install"
+    "local:get-pkgs": "sh scripts/local-npm.sh get",
+    "local:install": "sh scripts/local-npm.sh install"
   },
   "dependencies": {
     "ajv": "^8.17.1",
