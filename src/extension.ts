@@ -13,7 +13,7 @@ import * as vscode from 'vscode';
 import { initOutputChannel, log } from './tools/logging';
 import { COMPOSE_FILE_GLOBS } from './tools/constants';
 import { getValidator, loadValidator, updateSchema } from './schema';
-import { initDiagnostics, isComposeDocument, revalidateAll, validateDocument, validateText } from './validation';
+import { initDiagnostics, isComposeDocument, validateDocument, validateText } from './validation';
 import { composeSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
 import { provideCompletionItems } from './completionProvider';
 
@@ -47,7 +47,7 @@ export function activate(context: vscode.ExtensionContext): void {
       // (the error is already shown to the user in that case).
       const version = await updateSchema(context);
       if (version !== null) {
-        revalidateAll();
+        vscode.workspace.textDocuments.forEach(validateDocument);
         await vscode.window.showInformationMessage(`Docker Compose Syntax: schema updated (${version})`);
       }
     }),

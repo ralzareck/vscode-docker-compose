@@ -79,13 +79,6 @@ export function validateDocument(document: vscode.TextDocument): void {
   diagnostics.set(document.uri, result);
 }
 
-/** 
- * Re-validate every currently open document (used after a schema update). 
- */
-export function revalidateAll(): void {
-  vscode.workspace.textDocuments.forEach(validateDocument);
-}
-
 /**
  * Core validation: parse the text with the `yaml` package (keeping source
  * tokens so node ranges are available), report YAML syntax errors first, and
