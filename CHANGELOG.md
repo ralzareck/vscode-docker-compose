@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [5.2]
 
 ### Added
 
@@ -16,6 +16,24 @@ All notable changes to this project will be documented in this file.
 - **Empty or comment-only files** are no longer reported as "must be object".
 - **Less noise on `oneOf` errors**: a bad `depends_on` condition used to yield three diagnostics ("must be array", the allowed values, "must match exactly one schema"); it now yields the one that matters. A value of the wrong type everywhere (`ports: 12`) still reports its type error.
 - **Schema logging**: no more WARN "not valid JSON" at every activation when no schema was downloaded, and the messages ("Using the bundled schema", "Compiled … schema") are logged after the fact instead of before it.
+
+### Changed
+
+- **The extension is bundled with esbuild** (`npm run bundle` → `dist/bundle/extension.js`, now the `main` entry): `ajv` and `yaml` are inlined (≈ 570 kB) instead of shipping `node_modules` (several MB) in the `.vsix`, and the extension loads faster. `esbuild` runs through `npx` at a pinned version, `vsce` is called with `--no-dependencies`, and `.vscodeignore` excludes everything in `dist/` but the bundle. CI verifies the package content. `.vscode/launch.json` and `tasks.json` make `F5` build the bundle first.
+- The test suites no longer depend on `chalk` (ESM-only since v5, it was loaded through `require()` and only worked on Node ≥ 20.19 / 22.12); a few lines of ANSI colouring replace it, honouring `NO_COLOR` / `FORCE_COLOR`. `package.json` and `package-lock.json` drop the dev dependency.
+- The offline-npm helpers (`get-pkgs`, `install-offline`) moved to `scripts/offline-npm.sh`. They no longer depend on a hard-coded path in `package.json` (which was published inside the `.vsix`): the directory comes from `OFFLINE_DIR` (default `./.offline`, git-ignored and excluded from the package). To keep a previous location: `OFFLINE_DIR=/your/dir npm run get-pkgs`.
+
+## [5.1]
+
+### Added
+
+- New test suite `src/test/completion.test.ts` exercising the real bundled schema (key/value suggestions, colon insertion, between-keys robustness, cache re-parse on edit).
+- Regression tests for multibyte documents: YAML error positions with astral characters are verified to be UTF-16-correct, and the 2 MB skip guard is verified against real UTF-8 byte size.
+- Tests for the review fixes: merge keys, URI-scheme filter, `.j2` skip with stale-diagnostic cleanup, enriched validation messages, hover title/types fixes and the schema compile fallback (78 checks across the four suites).
+- Hover documentation for Compose keywords: hovering a key or value shows its description, type and allowed values, resolved live from the bundled compose-spec schema (including `$defs`/`$ref`/`oneOf` composition, pattern properties and `x-` extension keys).
+- GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).
+
+### Fixed
 
 - **"Update Compose Schema" is resilient to proxy/VPN environments**: the download is retried once on transport-level failures (connection resets, unparseable responses — e.g. the `Parse Error: JS Exception` the VS Code extension host reports behind proxies or TLS-inspecting antivirus), the failure is logged with the error code, and the error message now explains that validation keeps using the bundled schema. Plain `http://` is supported for local mirrors only (`localhost`, `127.0.0.1`, `[::1]`; previously `https.get` was used unconditionally, which fails the TLS handshake against plain-HTTP servers); remote `http://` URLs and redirects from `https` to any other protocol are refused, since the schema is compiled as trusted code. A malformed redirect `Location` now produces an explicit error instead of a parser-level "Parse Error". The download shows a cancellable progress notification (cancelling aborts the in-flight request and reports an information message instead of an error), and timeouts carry the `ETIMEDOUT` code.
 - **YAML merge keys**: documents are now parsed with `merge: true` for validation, hover and completion, so the common `x-common: &defaults` + `<<: *defaults` pattern no longer reports a false "must NOT have unevaluated properties: '<<'" error (Docker Compose itself accepts merge keys).
@@ -35,15 +53,17 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **The extension is bundled with esbuild** (`npm run bundle` → `dist/bundle/extension.js`, now the `main` entry): `ajv` and `yaml` are inlined (≈ 570 kB) instead of shipping `node_modules` (several MB) in the `.vsix`, and the extension loads faster. `esbuild` runs through `npx` at a pinned version, `vsce` is called with `--no-dependencies`, and `.vscodeignore` excludes everything in `dist/` but the bundle. CI verifies the package content. `.vscode/launch.json` and `tasks.json` make `F5` build the bundle first.
-- The test suites no longer depend on `chalk` (ESM-only since v5, it was loaded through `require()` and only worked on Node ≥ 20.19 / 22.12); a few lines of ANSI colouring replace it, honouring `NO_COLOR` / `FORCE_COLOR`. `package.json` and `package-lock.json` drop the dev dependency.
-- The offline-npm helpers (`get-pkgs`, `install-offline`) moved to `scripts/offline-npm.sh`. They no longer depend on a hard-coded path in `package.json` (which was published inside the `.vsix`): the directory comes from `OFFLINE_DIR` (default `./.offline`, git-ignored and excluded from the package). To keep a previous location: `OFFLINE_DIR=/your/dir npm run get-pkgs`.
 - Simplified the review fixes: the schema is compiled once by `Update Compose Schema` (shared `compileSchema` helper) and the bundled schema is only read when needed; `buildHoverText` takes the schema root and source URL as parameters, so `tools/hover.ts` no longer reads the VS Code configuration; `describeAjvError` and `rangeForError` share an `extraPropertyOf` helper.
 - Per-hover log line demoted from INFO to DEBUG, and DEBUG payloads (large `JSON.stringify` of schema nodes) are only built when DEBUG logging is actually enabled.
 - `language-configuration.json` defines a `wordPattern` that includes `-`, so `x-` extension keys complete while typing them.
 - `.vscodeignore` also excludes `.github/**`; the Release workflow's `contents: write` permission is scoped to the release job only (the marketplace-publish job gets read access).
 - The large-file skip guard now measures real UTF-8 bytes (`Buffer.byteLength`) instead of UTF-16 code units, so the 2 MB limit is content-independent.
 - Schema downloads are capped at 10 MB: the "Update Compose Schema" command aborts and reports an error instead of buffering an unbounded response.
+- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `tools/hover.ts`, and `getYamlDoc` (the URI-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
+- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
+- Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing, extracted node-range / property-matching / allowed-values helpers, removed dead code from the completion provider, and a shared PASS/FAIL helper for the test suites (`src/test/support.ts`).
+
+## [5.0]
 
 ### Added
 
@@ -51,25 +71,53 @@ All notable changes to this project will be documented in this file.
   - **Key suggestions** — while typing at a mapping position, the keys allowed at that level are offered (top-level keys, service attributes, `depends_on` sub-keys, …), each with the official description and expected types from the schema. Literal `patternProperties` such as `x-` extension keys are suggested too. Accepting a suggestion inserts `key: ` including the colon.
   - **Value suggestions** — after a key's `:` (trigger characters `:` and `"`), the values the schema allows are offered: enums such as `restart` (`always`, `on-failure`, …) and `condition` (`service_started`, `service_healthy`, `service_completed_successfully`), plus `true`/`false` for boolean keys.
   - Suggestions keep working while a key is being typed between other keys: the broken intermediate YAML parse (the partial word merges with the following lines) degrades to the nearest enclosing mapping instead of suppressing all suggestions.
-- New test suite `src/test/completion.test.ts` exercising the real bundled schema (key/value suggestions, colon insertion, between-keys robustness, cache re-parse on edit).
-- Regression tests for multibyte documents: YAML error positions with astral characters are verified to be UTF-16-correct, and the 2 MB skip guard is verified against real UTF-8 byte size.
-- Tests for the review fixes: merge keys, URI-scheme filter, `.j2` skip with stale-diagnostic cleanup, enriched validation messages, hover title/types fixes and the schema compile fallback (78 checks across the four suites).
-- Hover documentation for Compose keywords: hovering a key or value shows its description, type and allowed values, resolved live from the bundled compose-spec schema (including `$defs`/`$ref`/`oneOf` composition, pattern properties and `x-` extension keys).
-- GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).
+- New test suite `src/test/completion.test.ts` (18 checks) exercising the real bundled schema.
+- Regression tests for multibyte documents: YAML error positions with astral characters are verified to be UTF-16-correct, and the 2 MB skip guard is verified against real UTF-8 byte size (extension.test now 21 checks).
+
+### Changed
+
+- The large-file skip guard now measures real UTF-8 bytes (`Buffer.byteLength`) instead of UTF-16 code units, so the 2 MB limit is content-independent.
+- Schema downloads are capped at 10 MB: the "Update Compose Schema" command aborts and reports an error instead of buffering an unbounded response.
+
+- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `hover.ts`, and `getYamlDoc` (the version-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
+- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
+- Removed dead code from the completion provider: an unused completion selector function, an unused function parameter, an unreachable guard and a duplicated object check.
+
+## [0.4.0]
 
 ### Changed
 
 - `extension.ts` split into focused sub-modules: `constants.ts` (shared values), `logging.ts` (output channel), `schema.ts` (validator lifecycle and the Update Compose Schema command), `validation.ts` (document recognition and diagnostics) and `hoverProvider.ts` (hover provider and AST cache). `extension.ts` now only wires them together; behavior is unchanged.
+
+## [0.3.4]
+
+### Changed
+
+- Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing in `extension.ts`, extracted node-range / property-matching / allowed-values helpers in `hover.ts`, and a shared PASS/FAIL helper for the three test suites (`src/test/support.ts`).
 - Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `dist/` with `tsc` (strict mode), `main` now points to `./dist/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
-- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `tools/hover.ts`, and `getYamlDoc` (the URI-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
-- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
-- Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing, extracted node-range / property-matching / allowed-values helpers, removed dead code from the completion provider, and a shared PASS/FAIL helper for the test suites (`src/test/support.ts`).
+
+## [0.3.3]
+
+### Changed
+
+- Rewritten in TypeScript following the standard VS Code extension architecture: sources in `src/` compiled to `dist/` with `tsc` (strict mode), `main` now points to `./dist/extension.js`, packaging compiles via `vscode:prepublish`. Runtime behavior, dependencies and grammar contributions are unchanged.
+
+## [0.3.2]
 
 ### Fixed
 
+- Injection scopes renamed to standard TextMate prefixes (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`, each suffixed `.docker-compose`). Themes match scopes by prefix, so the previous fully custom names (`top.keys.*`, `element.keys.*`, ...) matched no theme rule and the Compose highlighting rendered in the default color in every existing theme.
+- Removed a redundant `{1}` quantifier in the `compose-element-keys` pattern (no-op).
+- Added grammar tests for the second-layer element scope: service/network/volume names, attribute-vs-element include-order precedence at 2-space indentation, and no element scope at deeper indentation.
 - Schema validation now also runs when the file is associated with the plain `yaml` language (by another extension or `files.associations`) as long as its file name matches the compose file patterns, so validation is no longer lost to language-id conflicts.
 - Added an output channel (`Docker Compose Syntax: Show Output Log`) logging activation, loaded schema version and every validation pass, plus a 2 MB size guard for very large files.
-- Injection scopes renamed to standard TextMate prefixes (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`, each suffixed `.docker-compose`). Themes match scopes by prefix, so the previous fully custom names (`top.keys.*`, `element.keys.*`, ...) matched no theme rule and the Compose highlighting rendered in the default color in every existing theme.
+
+
+### Added
+
+- Hover documentation for Compose keywords: hovering a key or value shows its description, type and allowed values, resolved live from the bundled compose-spec schema (including `$defs`/`$ref`/`oneOf` composition, pattern properties and `x-` extension keys).
+- GitHub Actions workflows: CI (tests + packaging smoke on push/PR) and Release (on `v*` tags: tests, GitHub release with the packaged `.vsix`, and optional Marketplace publishing via the `VSCE_PAT` secret).
+
 
 ## [0.3.1]
 
