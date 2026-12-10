@@ -50,6 +50,28 @@ export const COMPOSE_FILE_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
   [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].flatMap(name => [`**/${name}`, `**/${name}.j2`])
 );
 
+/**
+ * `.yml` flavour of COMPOSE_FILENAME_PATTERN. Only honoured when the
+ * `dockerComposeSyntax.includeYml` setting is on: `.yml` names are shared with
+ * other tools (and claimed by other extensions), so they are opt-in.
+ */
+export const COMPOSE_YML_FILENAME_PATTERN = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yml$/i;
+
+/** Glob equivalents of COMPOSE_YML_FILENAME_PATTERN (document selector). */
+export const COMPOSE_YML_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
+  [`${base}.yml`, `${base}.*.yml`, `${base}-*.yml`].map(name => `**/${name}`)
+);
+
+/**
+ * True when a bare file name is a compose file name.
+ * @param fileName The file name (no directory).
+ * @param includeYml Whether `.yml` names count too (the includeYml setting).
+ * @returns True for names such as compose.yaml, docker-compose.override.yaml, or (with includeYml) compose.yml.
+ */
+export function isComposeFileName(fileName: string, includeYml: boolean): boolean {
+  return COMPOSE_FILENAME_PATTERN.test(fileName) || (includeYml && COMPOSE_YML_FILENAME_PATTERN.test(fileName));
+}
+
 /** Jinja2 templates: highlighted, but not valid YAML, so never validated. */
 export const TEMPLATE_SUFFIX = /\.j2$/i;
 

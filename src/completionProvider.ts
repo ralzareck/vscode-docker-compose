@@ -21,6 +21,7 @@ import {
 } from './tools/hover';
 import { getYamlDoc } from './hoverProvider';
 import { getSchema } from './schema';
+import { isComposeDocument } from './validation';
 
 /**
  * Characters that mark a real regex pattern. Used to filter
@@ -53,7 +54,7 @@ const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.\-]+$/;
  */
 export function provideCompletionItems(document: vscode.TextDocument, position: vscode.Position): vscode.CompletionItem[] | null {
   const schema = getSchema();
-  if (!schema) {
+  if (!schema || !isComposeDocument(document)) {
     return null;
   }
   const yamlDoc = getYamlDoc(document);

@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **Opt-in `.yml` support** (`dockerComposeSyntax.includeYml`, off by default): `compose*.yml` / `docker-compose*.yml` files whose language is **YAML** get validation, hover and completion, like their `.yaml` counterparts. The setting is applied live: toggling it revalidates the open documents and clears the diagnostics of those that no longer qualify. Highlighting still needs the language mode (see the README for the `files.associations` entry). The providers now re-check `isComposeDocument()` on every request, since a document selector is fixed at activation.
 - **Warning on the obsolete `version:` key**: Docker Compose ignores the top-level `version` and prints a warning for it. The key is now underlined (struck through as deprecated) with a Warning-severity diagnostic; the file stays valid. Set `dockerComposeSyntax.warnObsoleteVersion` to `false` to silence it.
 
 ### Fixed
