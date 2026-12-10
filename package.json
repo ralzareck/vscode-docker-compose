@@ -165,11 +165,12 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile && npm run bundle",
+    "vscode:package": "npx @vscode/vsce package --no-dependencies",
     "compile": "tsc -p ./",
+    "watch:compile": "tsc -watch -p ./",
     "bundle": "npx --yes esbuild@0.28.2 src/extension.ts --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
-    "watch": "tsc -watch -p ./",
     "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js",
-    "package": "npx @vscode/vsce package --no-dependencies",
+    "local:bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
     "local:get-pkgs": "sh scripts/local-npm.sh get",
     "local:install": "sh scripts/local-npm.sh install"
   },
