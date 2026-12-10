@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Warning on the obsolete `version:` key**: Docker Compose ignores the top-level `version` and prints a warning for it. The key is now underlined (struck through as deprecated) with a Warning-severity diagnostic; the file stays valid. Set `dockerComposeSyntax.warnObsoleteVersion` to `false` to silence it.
+
 ### Fixed
 
 - **Validation no longer stops on files with many anchor references**: the `yaml` package's default alias budget (100) made `toJS()` throw as soon as one anchor was referenced about 100 times (e.g. `logging: *log` in 100 services); the exception escaped, so diagnostics froze on their previous state. The budget is now 10 000, an overrun is reported as a diagnostic, and `validateDocument` catches any unexpected failure, logs it and clears the stale diagnostics.

@@ -44,6 +44,7 @@ The extension validates compose files against the official [compose-spec JSON sc
 - Errors are reported as editor diagnostics, underlining the offending key or value. Unknown-property errors name the offending key; enum errors list the allowed values.
 - YAML syntax errors are reported first and stop schema validation until fixed.
 - YAML merge keys (`<<: *anchor`) are resolved before validation, so anchored `x-` extension blocks are validated as if merged (like Docker Compose does).
+- The obsolete top-level `version:` key gets a Warning (Docker Compose ignores it); disable it with `dockerComposeSyntax.warnObsoleteVersion`.
 - Only real documents are validated (`file`, `untitled`, `vscode-remote`): read-only views such as git diffs are skipped, and files larger than 2 MB are skipped with their previous diagnostics cleared.
 - Jinja templates (`*.yaml.j2`) are highlighted but **not** validated: template syntax (`{% if %}`, `{{ var }}`) is not valid YAML, so every real template would be covered in errors.
 - A bundled copy of the schema is used offline; the command **Docker Compose Syntax: Update Compose Schema** downloads a fresh copy from `dockerComposeSyntax.schemaUrl` and caches it. The URL is a machine-scoped setting (user or remote settings only, never workspace settings), and if a cached schema fails to compile the bundled one is used as fallback.

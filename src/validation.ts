@@ -126,6 +126,12 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
     return result;
   }
 
+  // Warnings first, so they survive the MAX_DIAGNOSTICS cut-off below.
+  const obsoleteVersion = obsoleteVersionDiagnostic(document, yamlDoc);
+  if (obsoleteVersion) {
+    result.push(obsoleteVersion);
+  }
+
   stripComposeTags(yamlDoc);
   let instance: unknown;
   try {
@@ -144,6 +150,33 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
     }
   }
   return result;
+}
+
+/**
+ * The top-level `version:` key is obsolete: the Compose Specification ignores
+ * it and `docker compose` prints a warning for it. The schema still accepts it
+ * (old files stay valid), so this is a warning, struck through as deprecated,
+ * and can be switched off with `dockerComposeSyntax.warnObsoleteVersion`.
+ * @param document The document containing the YAML.
+ * @param yamlDoc The parsed YAML document.
+ * @returns A warning on the `version` key, or null.
+ */
+function obsoleteVersionDiagnostic(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed): vscode.Diagnostic | null {
+  const enabled = vscode.workspace.getConfiguration('dockerComposeSyntax').get<boolean>('warnObsoleteVersion', true);
+  if (enabled === false || !YAML.isMap(yamlDoc.contents) || !yamlDoc.has('version')) {
+    return null;
+  }
+  const range = keyRangeAt(document, yamlDoc, ['version']);
+  if (!range) {
+    return null;
+  }
+  const diagnostic = makeDiagnostic(
+    document, range,
+    "'version' is obsolete: Docker Compose ignores it and prints a warning. Remove it.",
+    vscode.DiagnosticSeverity.Warning
+  );
+  diagnostic.tags = [vscode.DiagnosticTag.Deprecated];
+  return diagnostic;
 }
 
 /**
@@ -393,14 +426,20 @@ function rangeFromOffsets(document: vscode.TextDocument, start: unknown, end: un
 }
 
 /** 
- * Build an error-severity diagnostic stamped with this extension's source. 
+ * Build a diagnostic (error severity by default) stamped with this extension's source.
  * @param document The document containing the YAML.
- * @param range The range to underline for the error.
- * @param message The error message.
+ * @param range The range to underline.
+ * @param message The message.
+ * @param severity The severity (default Error).
  * @returns The diagnostic.
  */
-function makeDiagnostic(document: vscode.TextDocument, range: vscode.Range, message: string): vscode.Diagnostic {
-  const diagnostic = new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Error);
+function makeDiagnostic(
+  document: vscode.TextDocument,
+  range: vscode.Range,
+  message: string,
+  severity: vscode.DiagnosticSeverity = vscode.DiagnosticSeverity.Error
+): vscode.Diagnostic {
+  const diagnostic = new vscode.Diagnostic(range, message, severity);
   diagnostic.source = DIAGNOSTIC_SOURCE;
   return diagnostic;
 }
