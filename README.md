@@ -75,8 +75,8 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 ## Development
 
-- Open this folder in VS Code and press `F5` to launch an Extension Development Host with the grammar loaded.
-- The extension is written in **TypeScript**: sources live in `src/`, `npm test` / `vsce package` compile them to `dist/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
+- Open this folder in VS Code and press `F5` to launch an Extension Development Host (the `build` task compiles with `tsc`, then bundles `dist/bundle/extension.js`, the extension's entry point).
+- The extension is written in **TypeScript**: sources live in `src/`, `npm test` compiles them to `dist/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
 - Run the test suite with:
   ```sh
   npm install
@@ -90,9 +90,9 @@ The extension validates compose files against the official [compose-spec JSON sc
 - Package a `.vsix` with:
   ```sh
   npm install
-  npx @vscode/vsce package
+  npm run package
   ```
-  (do not pass `--no-dependencies`; the validator's runtime dependencies must be bundled)
+  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/bundle/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `esbuild` is fetched with `npx` at a pinned version, so bundling needs network access; to use a local copy instead, add `esbuild` as a dev dependency (`npm install --save-dev --save-exact esbuild`) and replace `npx --yes esbuild@<version>` by `esbuild` in the `bundle` script. CI checks the package content (bundle present, no `node_modules`, `src` or tests).
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
