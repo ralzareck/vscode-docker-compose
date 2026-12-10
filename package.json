@@ -2,7 +2,7 @@
   "name": "docker-compose-syntax",
   "displayName": "Docker Compose Syntax",
   "description": "Docker Compose syntax highlighting and schema validation for compose.yaml / docker-compose.yaml files, using YAML as the base grammar and injecting Compose keywords, in the same way the Ansible extension does for playbooks.",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "main": "./dist/bundle/extension.js",
   "activationEvents": [
     "onLanguage:docker-compose",
