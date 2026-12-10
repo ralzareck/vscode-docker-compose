@@ -40,6 +40,9 @@ const storedDiagnostics = new Map<string, Diagnostic[]>();
 // Warning messages shown to the user (schema fallback test).
 const warnings: string[] = [];
 
+// Values served by the stubbed workspace.getConfiguration() (tests override them).
+const settings: Record<string, unknown> = {};
+
 // Lines written to the output channel (activation / logging tests).
 const logLines: string[] = [];
 
@@ -49,6 +52,7 @@ const stubVscode: any = {
   Hover: function (this: any, contents: any) { this.contents = contents; },
   MarkdownString: function (this: any, value: string) { this.value = value; },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
+  DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
   languages: {
     createDiagnosticCollection: () => ({
       set: (uri: any, diags: Diagnostic[]) => storedDiagnostics.set(uri && uri.fsPath, diags),
@@ -62,7 +66,7 @@ const stubVscode: any = {
     onDidChangeTextDocument: () => ({ dispose() {} }),
     onDidCloseTextDocument: () => ({ dispose() {} }),
     textDocuments: [],
-    getConfiguration: () => ({ get: () => undefined })
+    getConfiguration: () => ({ get: (key: string) => settings[key] })
   },
   commands: { registerCommand: () => ({ dispose() {} }) },
   window: {
@@ -95,7 +99,6 @@ ext.activate(context);
 const activationLog = logLines.slice();
 
 const validSample = `name: my-stack
-version: "3.9"
 x-common: &default
   restart: unless-stopped
 services:
@@ -276,6 +279,22 @@ async function suiteTest(): Promise<void> {
   // Logging: a user who never downloaded a schema must not get warnings.
   check('activation with no cached schema -> no WARN/ERROR in the log', !activationLog.some(l => /\[(WARN|ERROR)\]/.test(l)), activationLog.join('\n'));
   check('activation logs which schema is used', activationLog.some(l => /Using the bundled schema/.test(l)));
+
+  // Obsolete top-level `version:`: a Warning on the key, valid file otherwise.
+  const withVersion = 'version: "3.9"\n' + validSample;
+  const versionDiags = ext.validateText(fakeDoc(withVersion));
+  check('version: -> exactly 1 diagnostic, a Warning', versionDiags.length === 1 && versionDiags[0].severity === 1, messages(versionDiags));
+  check('version: -> on line 1, flagged deprecated',
+    versionDiags.length === 1 && versionDiags[0].range.start.line === 0 && versionDiags[0].range.end.character === 'version'.length
+      && versionDiags[0].tags?.[0] === 2, JSON.stringify(versionDiags.map((d: any) => [d.range, d.tags])));
+  check('version: -> message says obsolete', versionDiags.length === 1 && /obsolete/.test(versionDiags[0].message));
+  const versionAndError = ext.validateText(fakeDoc('version: "3"\n' + badUnknownProp));
+  check('version: + real error -> warning first, error kept', versionAndError.length === 2 && versionAndError[0].severity === 1 && versionAndError[1].severity === 0, messages(versionAndError));
+  settings.warnObsoleteVersion = false;
+  check('warnObsoleteVersion=false -> no diagnostic', ext.validateText(fakeDoc(withVersion)).length === 0);
+  delete settings.warnObsoleteVersion;
+  check('nested "version" keys are not flagged',
+    ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    labels:\n      version: "1"\n')).length === 0);
 
   // Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
   // schema validation until fixed.
