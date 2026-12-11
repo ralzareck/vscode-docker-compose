@@ -2,13 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.6.0]
 
 ### Added
 
 - **Outline, breadcrumbs and "Go to Symbol"**: every mapping key becomes a document symbol (`services` -> each service name -> each service attribute), powering the Outline view, the breadcrumb bar and `Ctrl+Shift+O` in compose files. The outline is built from the YAML AST alone, so it works even when no schema could be loaded, and reuses the shared AST cache. Sequence items (e.g. every `- "8080:80"` port entry) are deliberately not listed. Like hover and completion, the provider re-checks `isComposeDocument()` on every request, so the opt-in `.yml` support applies to the outline too.
 
-## [5.2]
+## [0.5.2]
 
 ### Added
 
@@ -29,7 +29,7 @@ All notable changes to this project will be documented in this file.
 - The test suites no longer depend on `chalk` (ESM-only since v5, it was loaded through `require()` and only worked on Node ≥ 20.19 / 22.12); a few lines of ANSI colouring replace it, honouring `NO_COLOR` / `FORCE_COLOR`. `package.json` and `package-lock.json` drop the dev dependency.
 - The offline-npm helpers (`get-pkgs`, `install-offline`) moved to `scripts/offline-npm.sh`. They no longer depend on a hard-coded path in `package.json` (which was published inside the `.vsix`): the directory comes from `OFFLINE_DIR` (default `./.offline`, git-ignored and excluded from the package). To keep a previous location: `OFFLINE_DIR=/your/dir npm run get-pkgs`.
 
-## [5.1]
+## [0.5.1]
 
 ### Added
 
@@ -69,7 +69,7 @@ All notable changes to this project will be documented in this file.
 - Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
 - Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing, extracted node-range / property-matching / allowed-values helpers, removed dead code from the completion provider, and a shared PASS/FAIL helper for the test suites (`src/test/support.ts`).
 
-## [5.0]
+## [0.5.0]
 
 ### Added
 
