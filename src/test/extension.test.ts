@@ -8,6 +8,7 @@
  * `npm test`.
  */
 import * as path from 'path';
+import { SAMPLE_EXTENSION } from './samples';
 import { check, start, finish } from './support';
 
 const SUITE = 'extension.test';
@@ -103,52 +104,8 @@ ext.activate(context);
 // What activation alone logged (later tests log errors on purpose).
 const activationLog = logLines.slice();
 
-const validSample = `name: my-stack
-x-common: &default
-  restart: unless-stopped
-services:
-  web:
-    image: nginx:1.27
-    build:
-      context: ./web
-      dockerfile: Dockerfile
-      target: dev
-    ports:
-      - "8080:80"
-    environment:
-      DEBUG: true
-    depends_on:
-      db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost"]
-      interval: 30s
-    volumes:
-      - ./site:/usr/share/nginx/html:ro
-    networks:
-      - frontend
-    deploy:
-      replicas: 3
-      resources:
-        limits:
-          memory: 512M
-  db:
-    image: postgres:16
-    restart: always
-    networks:
-      frontend:
-        aliases:
-          - database
-networks:
-  frontend:
-    driver: bridge
-volumes:
-  data:
-    external: true
-`;
-
 // Test documents derived from the valid sample, each violating one rule.
-const badType = validSample.replace('      replicas: 3', '      replicas: true');
+const badType = SAMPLE_EXTENSION.replace('      replicas: 3', '      replicas: true');
 const badTopKey = 'servicesz:\n  web:\n    image: nginx\n';
 const badUnknownProp = 'services:\n  web:\n    image: nginx\n    imag: bad\n';
 const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
@@ -200,7 +157,7 @@ async function suiteTest(): Promise<void> {
   start(SUITE);
 
   // A fully valid file must produce no diagnostics at all.
-  const okDiags = ext.validateText(fakeDoc(validSample));
+  const okDiags = ext.validateText(fakeDoc(SAMPLE_EXTENSION));
   check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map((d: Diagnostic) => d.message), null, 2));
 
   // Type violation: replicas must be an integer, not a boolean.
@@ -286,7 +243,7 @@ async function suiteTest(): Promise<void> {
   check('activation logs which schema is used', activationLog.some(l => /Using the bundled schema/.test(l)));
 
   // Obsolete top-level `version:`: a Warning on the key, valid file otherwise.
-  const withVersion = 'version: "3.9"\n' + validSample;
+  const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
   const versionDiags = ext.validateText(fakeDoc(withVersion));
   check('version: -> exactly 1 diagnostic, a Warning', versionDiags.length === 1 && versionDiags[0].severity === 1, messages(versionDiags));
   check('version: -> on line 1, flagged deprecated',
@@ -305,13 +262,13 @@ async function suiteTest(): Promise<void> {
   const ymlDoc = (text: string, extra: any = {}) => fakeDoc(text, Object.assign({
     languageId: 'yaml', fileName: '/proj/docker-compose.yml', uri: fileUri('/proj/docker-compose.yml')
   }, extra));
-  check('.yml: not a compose file by default', ext.isComposeDocument(ymlDoc(validSample)) === null);
+  check('.yml: not a compose file by default', ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION)) === null);
   settings.includeYml = true;
-  check('.yml: compose file with includeYml', ext.isComposeDocument(ymlDoc(validSample)) !== null);
+  check('.yml: compose file with includeYml', ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION)) !== null);
   check('.yml: compose.prod.yml and docker-compose-dev.yml match',
-    ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml'].every(f => ext.isComposeDocument(ymlDoc(validSample, { fileName: f })) !== null));
+    ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml'].every(f => ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) !== null));
   check('.yml: composer.yml and other.yml still rejected',
-    ['/p/composer.yml', '/p/other.yml', '/p/composes.yml'].every(f => ext.isComposeDocument(ymlDoc(validSample, { fileName: f })) === null));
+    ['/p/composer.yml', '/p/other.yml', '/p/composes.yml'].every(f => ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) === null));
   ext.validateDocument(ymlDoc(badUnknownProp));
   check('.yml: validated with includeYml', (storedDiagnostics.get('/proj/docker-compose.yml') ?? []).length >= 1);
 
@@ -447,17 +404,17 @@ services:
   check('broken cached schema -> user warned once', warnings.length === 1, warnings.join('\n'));
 
   // Document recognition: language id OR compose file name (.yaml only).
-  check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(validSample)) !== null);
+  check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION)) !== null);
   check('isComposeDocument: yaml language but compose file name',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' })) !== null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' })) !== null);
   check('isComposeDocument: yaml language, .j2 template file name',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' })) !== null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' })) !== null);
   check('isComposeDocument: .yml files are not matched (yaml-only recognition)',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
   check('isComposeDocument: yaml language, compose.dev.yaml file name',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
   check('isComposeDocument: composer.yaml is not a compose file',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/composer.yaml' })) === null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/composer.yaml' })) === null);
 
   // The globs are duplicated in package.json (which cannot import TS): they
   // must stay in sync with COMPOSE_FILE_GLOBS, and every glob must describe
@@ -474,9 +431,9 @@ services:
     COMPOSE_FILE_GLOBS.every((g: string) => COMPOSE_FILENAME_PATTERN.test(g.replace('**/', '').replace('*', 'prod'))));
 
   check('isComposeDocument: unrelated yaml file rejected',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
   check('isComposeDocument: unrelated language and file name rejected',
-    ext.isComposeDocument(fakeDoc(validSample, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
+    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
 
   // --- Schema download (fetchJson) against a local HTTP server. -------------
   // Covers the paths of the "Update Compose Schema" command that the stubbed
@@ -613,4 +570,4 @@ services:
   finish(SUITE);
 }
 
-void suiteTest();
+suiteTest();

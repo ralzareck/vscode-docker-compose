@@ -8,6 +8,7 @@
  * the symbol kinds, the key selection ranges, and robustness for empty
  * values and unparseable documents. Run with `npm test`.
  */
+import { SAMPLE_SYMBOL } from './samples';
 import { check, start, finish } from './support';
 
 const SUITE = 'symbol.test';
@@ -54,26 +55,10 @@ function fakeDoc(text: string, uri: string, languageId = 'docker-compose', fileN
   };
 }
 
-const sample = `name: my-stack
-
-services:
-  web:
-    image: nginx:1.27
-    ports:
-      - "8080:80"
-    logging:
-  db:
-    image: postgres:16
-
-volumes:
-  data: {}
-
-x-custom: value
-`;
 
 start(SUITE);
 
-const symbols = provideDocumentSymbols(fakeDoc(sample, '/sample.yaml'));
+const symbols = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, '/sample.yaml'));
 const names = symbols.map((s: any) => s.name);
 
 check('top-level keys become symbols, in document order',
@@ -96,14 +81,14 @@ check('service attributes are grandchildren, sequence items are NOT emitted',
   JSON.stringify(webNames));
 
 const image = web?.children.find((s: any) => s.name === 'image');
-const imageLine = sample.split('\n').findIndex(l => l.includes('image: nginx'));
+const imageLine = SAMPLE_SYMBOL.split('\n').findIndex(l => l.includes('image: nginx'));
 check('selection range points at the key, full range spans the value',
   image?.selectionRange.start.line === imageLine && image?.range.end.line === imageLine,
   image ? `selection=${image.selectionRange.start.line} full=${image.range.end.line}` : 'no image symbol');
 
-const servicesLine = sample.split('\n').findIndex(l => l === 'services:');
-const dbImageLine = sample.split('\n').findIndex(l => l.includes('image: postgres'));
-const volumesLine = sample.split('\n').findIndex(l => l === 'volumes:');
+const servicesLine = SAMPLE_SYMBOL.split('\n').findIndex(l => l === 'services:');
+const dbImageLine = SAMPLE_SYMBOL.split('\n').findIndex(l => l.includes('image: postgres'));
+const volumesLine = SAMPLE_SYMBOL.split('\n').findIndex(l => l === 'volumes:');
 check('a mapping symbol spans its whole value block (down to the last service)',
   services?.range.start.line === servicesLine && services?.range.end.line >= dbImageLine && services?.range.end.line < volumesLine,
   services ? `${services.range.start.line}..${services.range.end.line}, expected ${servicesLine}..(>=${dbImageLine})` : 'no services symbol');
@@ -116,7 +101,7 @@ check('an empty value (`logging:`) still yields a symbol',
 // The provider re-checks isComposeDocument() on every request (the document
 // selector is fixed at activation, but the opt-in .yml support is not): an
 // unrelated document gets no symbols even with a parseable YAML body.
-const unrelated = provideDocumentSymbols(fakeDoc(sample, '/data.json', 'json', '/data.json'));
+const unrelated = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, '/data.json', 'json', '/data.json'));
 check('a non-compose document -> no symbols', Array.isArray(unrelated) && unrelated.length === 0,
   JSON.stringify(unrelated));
 
@@ -128,7 +113,7 @@ const blank = provideDocumentSymbols(fakeDoc('', '/empty.yaml'));
 check('empty document -> no symbols (no AST contents)', Array.isArray(blank) && blank.length === 0,
   JSON.stringify(blank));
 
-const again = provideDocumentSymbols(fakeDoc(sample, '/sample.yaml'));
+const again = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, '/sample.yaml'));
 check('second call served from the shared AST cache (same result)',
   again.length === symbols.length && again[0].name === symbols[0].name,
   `${again.length} vs ${symbols.length}`);

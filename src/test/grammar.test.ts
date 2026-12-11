@@ -15,61 +15,12 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscodeTextmate from 'vscode-textmate';
 import * as oniguruma from 'vscode-oniguruma';
+import { SAMPLE_GRAMMAR_TEST } from './samples';
 import { check, start, finish } from './support';
 
 const SUITE = 'grammar.test';
 
 const repo = path.join(__dirname, '..', '..');
-
-// Sample covering every injection rule and the base YAML constructs. Note
-// the escaped \${HOME} so the template literal keeps the literal ${...} text.
-const sample = `# docker-compose syntax test
-name: my-stack
-version: "3.9"
-x-common: &default
-  restart: unless-stopped
-  environment:
-    - HOME=\${HOME}
-services:
-  web:
-    image: nginx:1.27
-    build:
-      context: ./web
-      dockerfile: Dockerfile
-      target: dev
-    ports:
-      - "8080:80"
-    environment:
-      DEBUG: true
-    depends_on:
-      db:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost"]
-      interval: 30s
-    volumes:
-      - ./site:/usr/share/nginx/html:ro
-    networks:
-      - frontend
-    deploy:
-      replicas: 3
-      resources:
-        limits:
-          memory: 512M
-  db:
-    image: postgres:16
-    restart: always
-    networks:
-      frontend:
-        aliases:
-          - database
-networks:
-  frontend:
-    driver: bridge
-volumes:
-  data:
-    external: true
-`;
 
 /**
  * Load both grammars into a Registry (getInjections — not `injections` — is
@@ -129,7 +80,7 @@ function suiteTest(): void {
   (async () => {
 
     start(SUITE);
-    const found = await tokenize(sample);
+    const found = await tokenize(SAMPLE_GRAMMAR_TEST);
 
     // Every listed token must appear under its injection scope.
     const checks: Array<[string, string[]]> = [
