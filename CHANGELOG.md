@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Outline, breadcrumbs and "Go to Symbol"**: every mapping key becomes a document symbol (`services` -> each service name -> each service attribute), powering the Outline view, the breadcrumb bar and `Ctrl+Shift+O` in compose files. The outline is built from the YAML AST alone, so it works even when no schema could be loaded, and reuses the shared AST cache. Sequence items (e.g. every `- "8080:80"` port entry) are deliberately not listed. Like hover and completion, the provider re-checks `isComposeDocument()` on every request, so the opt-in `.yml` support applies to the outline too.
+
 ## [5.2]
 
 ### Added

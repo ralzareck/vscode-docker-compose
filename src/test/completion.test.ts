@@ -108,131 +108,140 @@ function labels(items: any[] | null): string[] {
   return items ? items.map((item: any) => item.label) : [];
 }
 
-start(SUITE);
+/**
+ * Run the suite: validate a variety of documents and check the diagnostics.
+ * Each check() prints a PASS/FAIL line and counts failures for the final exit.
+ */
+function suiteTest(): void {
+  start(SUITE);
 
-check('real bundled schema loaded for the suite', (() => {
-  // loadValidator() above must have produced a working schema: every other
-  // check in this suite depends on it.
-  return getSchema() !== null && typeof getSchema().$id === 'string';
-})());
+  check('real bundled schema loaded for the suite', (() => {
+    // loadValidator() above must have produced a working schema: every other
+    // check in this suite depends on it.
+    return getSchema() !== null && typeof getSchema().$id === 'string';
+  })());
 
-const rootDoc = 'serv';
-check('partial root key => top-level keys suggested', (() => {
-  const items = atEnd(rootDoc);
-  const l = labels(items);
-  return l.includes('services') && l.includes('networks') && l.includes('volumes');
-})());
+  const rootDoc = 'serv';
+  check('partial root key => top-level keys suggested', (() => {
+    const items = atEnd(rootDoc);
+    const l = labels(items);
+    return l.includes('services') && l.includes('networks') && l.includes('volumes');
+  })());
 
-check('root key suggestions include the x- pattern key', (() => {
-  const l = labels(atEnd(rootDoc));
-  return l.includes('x-');
-})());
+  check('root key suggestions include the x- pattern key', (() => {
+    const l = labels(atEnd(rootDoc));
+    return l.includes('x-');
+  })());
 
-check('root key suggestions carry descriptions', (() => {
-  const items = atEnd(rootDoc) ?? [];
-  const services = items.find((item: any) => item.label === 'services');
-  return Boolean(services && typeof services.documentation === 'string' && services.documentation.length > 0);
-})());
+  check('root key suggestions carry descriptions', (() => {
+    const items = atEnd(rootDoc) ?? [];
+    const services = items.find((item: any) => item.label === 'services');
+    return Boolean(services && typeof services.documentation === 'string' && services.documentation.length > 0);
+  })());
 
-check('accepting a key suggestion inserts the colon', (() => {
-  const items = atEnd(rootDoc) ?? [];
-  const services = items.find((item: any) => item.label === 'services');
-  return Boolean(services && services.insertText === 'services: ');
-})());
+  check('accepting a key suggestion inserts the colon', (() => {
+    const items = atEnd(rootDoc) ?? [];
+    const services = items.find((item: any) => item.label === 'services');
+    return Boolean(services && services.insertText === 'services: ');
+  })());
 
-const nestedDoc = 'services:\n  web:\n    im';
-check('partial nested key => service attributes suggested', (() => {
-  const l = labels(atEnd(nestedDoc));
-  return l.includes('image') && l.includes('build') && l.includes('restart');
-})());
+  const nestedDoc = 'services:\n  web:\n    im';
+  check('partial nested key => service attributes suggested', (() => {
+    const l = labels(atEnd(nestedDoc));
+    return l.includes('image') && l.includes('build') && l.includes('restart');
+  })());
 
-check('service attribute suggestions include x- pattern key', (() => {
-  const l = labels(atEnd(nestedDoc));
-  return l.includes('x-');
-})());
+  check('service attribute suggestions include x- pattern key', (() => {
+    const l = labels(atEnd(nestedDoc));
+    return l.includes('x-');
+  })());
 
-check('service attribute detail shows types', (() => {
-  const items = atEnd(nestedDoc) ?? [];
-  const image = items.find((item: any) => item.label === 'image');
-  return Boolean(image && typeof image.detail === 'string' && image.detail.length > 0);
-})());
+  check('service attribute detail shows types', (() => {
+    const items = atEnd(nestedDoc) ?? [];
+    const image = items.find((item: any) => item.label === 'image');
+    return Boolean(image && typeof image.detail === 'string' && image.detail.length > 0);
+  })());
 
-// Empty line inside a service block: pathAtOffset finds no node (the offset
-// is outside every parsed node), so the provider falls back to root keys.
-const blankInsideDoc = 'services:\n  web:\n    image: nginx\n\n    ';
-check('cursor on blank line does not crash and suggests something', (() => {
-  const items = atEnd(blankInsideDoc);
-  return Array.isArray(items) && items.length > 0;
-})());
+  // Empty line inside a service block: pathAtOffset finds no node (the offset
+  // is outside every parsed node), so the provider falls back to root keys.
+  const blankInsideDoc = 'services:\n  web:\n    image: nginx\n\n    ';
+  check('cursor on blank line does not crash and suggests something', (() => {
+    const items = atEnd(blankInsideDoc);
+    return Array.isArray(items) && items.length > 0;
+  })());
 
-// Inserting a key BETWEEN other keys: the partial word merges with the
-// following lines into one bogus AST key ("re ports"), which previously
-// broke the schema lookup and suppressed all suggestions. Cursor on the
-// partial-key line (line 3, after "re").
-const betweenDoc = 'services:\n  web:\n    image: nginx\n    re\n    ports:\n      - "8080:80"';
-check('partial key typed between other keys => service attributes suggested', (() => {
-  const l = labels(at(betweenDoc, 3, 6));
-  return l.includes('image') && l.includes('restart') && l.includes('depends_on');
-})());
+  // Inserting a key BETWEEN other keys: the partial word merges with the
+  // following lines into one bogus AST key ("re ports"), which previously
+  // broke the schema lookup and suppressed all suggestions. Cursor on the
+  // partial-key line (line 3, after "re").
+  const betweenDoc = 'services:\n  web:\n    image: nginx\n    re\n    ports:\n      - "8080:80"';
+  check('partial key typed between other keys => service attributes suggested', (() => {
+    const l = labels(at(betweenDoc, 3, 6));
+    return l.includes('image') && l.includes('restart') && l.includes('depends_on');
+  })());
 
-const blankBetweenDoc = 'services:\n  web:\n    image: nginx\n\n    ports:\n      - "8080:80"';
-check('blank line between other keys => service attributes suggested', (() => {
-  const l = labels(at(blankBetweenDoc, 3, 0));
-  return l.includes('image') && l.includes('restart') && l.includes('depends_on');
-})());
+  const blankBetweenDoc = 'services:\n  web:\n    image: nginx\n\n    ports:\n      - "8080:80"';
+  check('blank line between other keys => service attributes suggested', (() => {
+    const l = labels(at(blankBetweenDoc, 3, 0));
+    return l.includes('image') && l.includes('restart') && l.includes('depends_on');
+  })());
 
-const valuePartialDoc = 'services:\n  web:\n    restart: al';
-check('restart value => enum-style values suggested', (() => {
-  const l = labels(atEnd(valuePartialDoc));
-  return l.includes('always') && l.includes('no') && l.includes('on-failure') && l.includes('unless-stopped');
-})());
+  const valuePartialDoc = 'services:\n  web:\n    restart: al';
+  check('restart value => enum-style values suggested', (() => {
+    const l = labels(atEnd(valuePartialDoc));
+    return l.includes('always') && l.includes('no') && l.includes('on-failure') && l.includes('unless-stopped');
+  })());
 
-const conditionDoc = 'services:\n  web:\n    depends_on:\n      db:\n        condition: ';
-check('condition value => service states suggested', (() => {
-  const l = labels(atEnd(conditionDoc));
-  return l.includes('service_started') && l.includes('service_healthy') && l.includes('service_completed_successfully');
-})());
+  const conditionDoc = 'services:\n  web:\n    depends_on:\n      db:\n        condition: ';
+  check('condition value => service states suggested', (() => {
+    const l = labels(atEnd(conditionDoc));
+    return l.includes('service_started') && l.includes('service_healthy') && l.includes('service_completed_successfully');
+  })());
 
-const booleanDoc = 'services:\n  web:\n    tty: ';
-check('boolean value => true/false suggested', (() => {
-  const l = labels(atEnd(booleanDoc));
-  return l.includes('true') && l.includes('false');
-})());
+  const booleanDoc = 'services:\n  web:\n    tty: ';
+  check('boolean value => true/false suggested', (() => {
+    const l = labels(atEnd(booleanDoc));
+    return l.includes('true') && l.includes('false');
+  })());
 
-const stdinOpenDoc = 'services:\n  web:\n    stdin_open: ';
-check('boolean|string key suggests literals AND true/false', (() => {
-  const l = labels(atEnd(stdinOpenDoc));
-  return l.includes('true') && l.includes('false');
-})());
+  const stdinOpenDoc = 'services:\n  web:\n    stdin_open: ';
+  check('boolean|string key suggests literals AND true/false', (() => {
+    const l = labels(atEnd(stdinOpenDoc));
+    return l.includes('true') && l.includes('false');
+  })());
 
-check('cursor at column 0 of a complete key line still resolves', (() => {
-  const text = 'services:\n  web:\n    image: x';
-  const items = at(text, 0, 0);
-  return Array.isArray(items) && items.length > 0;
-})());
+  check('cursor at column 0 of a complete key line still resolves', (() => {
+    const text = 'services:\n  web:\n    image: x';
+    const items = at(text, 0, 0);
+    return Array.isArray(items) && items.length > 0;
+  })());
 
-check('comment line => no completions', (() => {
-  return atEnd('# note: this is a comment') === null;
-})());
+  check('comment line => no completions', (() => {
+    return atEnd('# note: this is a comment') === null;
+  })());
 
-check('no schema fallback: value position on unknown key => null', (() => {
-  return atEnd('services:\n  web:\n    totally_unknown_key: ') === null;
-})());
+  check('no schema fallback: value position on unknown key => null', (() => {
+    return atEnd('services:\n  web:\n    totally_unknown_key: ') === null;
+  })());
 
-// The YAML AST cache is keyed by URI only (with the version stored alongside
-// the doc): the SAME document with a bumped version must be re-parsed, not
-// served from a stale cache entry.
-check('same URI with bumped version => cache re-parses new content', (() => {
-  const v1Text = 'services:\n  web:\n    restart: al';
-  const doc = new FakeDocument(v1Text);
-  const lines1 = v1Text.split('\n');
-  const before = labels(provideCompletionItems(doc, { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as any));
-  const v2Text = 'services:\n  web:\n    tty: ';
-  doc._text = v2Text;
-  doc.version = 2;
-  const lines2 = v2Text.split('\n');
-  const after = labels(provideCompletionItems(doc, { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as any));
-  return before.includes('always') && after.includes('true') && after.includes('false');
-})());
+  // The YAML AST cache is keyed by URI only (with the version stored alongside
+  // the doc): the SAME document with a bumped version must be re-parsed, not
+  // served from a stale cache entry.
+  check('same URI with bumped version => cache re-parses new content', (() => {
+    const v1Text = 'services:\n  web:\n    restart: al';
+    const doc = new FakeDocument(v1Text);
+    const lines1 = v1Text.split('\n');
+    const before = labels(provideCompletionItems(doc, { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as any));
+    const v2Text = 'services:\n  web:\n    tty: ';
+    doc._text = v2Text;
+    doc.version = 2;
+    const lines2 = v2Text.split('\n');
+    const after = labels(provideCompletionItems(doc, { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as any));
+    return before.includes('always') && after.includes('true') && after.includes('false');
+  })());
 
-finish(SUITE);
+  finish(SUITE);
+
+}
+
+suiteTest();
