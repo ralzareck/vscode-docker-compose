@@ -3,15 +3,18 @@ tag-template: 'v$RESOLVED_VERSION'
 
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
 category-template: '### $TITLE'
+commit-template: '- $TITLE @$AUTHOR ([`$COMMIT_SHA_SHORT`]($COMMIT_URL))'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 
 include-commits: true
 change-authors-exclude-bots: true
 
-categories:
-  - type: pre-exclude
+categories:  
+  - title: '🧰 CI'
     when:
       - label: 'ci'
+      - conventional:
+          type: 'ci'
   - title: '🚀 Features'
     when:
       - labels:
