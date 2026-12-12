@@ -10,11 +10,12 @@ include-commits: true
 change-authors-exclude-bots: true
 
 categories:  
-  - title: '🧰 CI'
+  - type: 'pre-exclude'
     when:
       - label: 'ci'
       - conventional:
           type: 'ci'
+
   - title: '🚀 Features'
     when:
       - labels:
