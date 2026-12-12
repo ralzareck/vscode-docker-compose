@@ -20,6 +20,7 @@ categories:
       - conventional:
           types: 
             - 'feat'
+            - 'ci'
   - title: '⚙️ Changes'
     when:
       - labels:
