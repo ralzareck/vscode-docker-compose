@@ -11,19 +11,13 @@ import * as fs from 'fs';
 import * as YAML from 'yaml';
 import { SAMPLE_HOVER } from './samples';
 import { check, start, finish } from './support';
+import { installVscodeStub } from './stub';
 
 const SUITE = 'hover.test';
 
 // src/hover.ts pulls in ./logging, which reads the vscode configuration: a
 // minimal vscode stub must be installed BEFORE the hover module is loaded.
-const Module: any = require('module');
-const origLoad = Module._load;
-Module._load = function (request: string, ...rest: any[]) {
-  if (request === 'vscode') {
-    return { workspace: { getConfiguration: () => ({ get: () => 'INFO' }) } };
-  }
-  return origLoad.apply(this, [request, ...rest]);
-};
+installVscodeStub({ workspace: { getConfiguration: () => ({ get: () => 'INFO' }) } });
 const { pathAtOffset } = require('../tools/yamlPath');
 const { lookupSchemaPath, getNodeTypes } = require('../tools/schemaLookup');
 const { buildHoverText, getNodeAllowedValues } = require('../tools/hover');

@@ -9,31 +9,25 @@
  */
 import * as path from 'path';
 import { check, start, finish } from './support';
+import { installVscodeStub } from './stub';
 
 const SUITE = 'completion.test';
 
 // src/completionProvider pulls in ./logging and ./hover, which read the
 // vscode configuration: a vscode stub must be installed BEFORE loading.
-const Module: any = require('module');
-const origLoad = Module._load;
-Module._load = function (request: string, ...rest: any[]) {
-  if (request === 'vscode') {
-    return {
-      CompletionItem: function (this: any, label: string, kind?: number) {
-        this.label = label;
-        this.kind = kind;
-      },
-      CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
-      MarkdownString: function (this: any, value: string) { this.value = value; },
-      Position: function (this: any, line: number, character: number) {
-        this.line = line;
-        this.character = character;
-      },
-      workspace: { getConfiguration: () => ({ get: () => 'INFO' }) }
-    };
-  }
-  return origLoad.apply(this, [request, ...rest]);
-};
+installVscodeStub({
+  CompletionItem: function (this: any, label: string, kind?: number) {
+    this.label = label;
+    this.kind = kind;
+  },
+  CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
+  MarkdownString: function (this: any, value: string) { this.value = value; },
+  Position: function (this: any, line: number, character: number) {
+    this.line = line;
+    this.character = character;
+  },
+  workspace: { getConfiguration: () => ({ get: () => 'INFO' }) }
+});
 
 const { loadValidator, getSchema } = require('../schema');
 const { provideCompletionItems } = require('../completionProvider');
