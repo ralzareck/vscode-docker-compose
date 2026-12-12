@@ -440,7 +440,7 @@ services:
   // vscode API cannot reach: success, redirects, definitive HTTP errors,
   // unparseable responses (the "Parse Error" class seen behind proxies/VPN)
   // and non-JSON bodies.
-  const fetchJson = schemaModule.fetchJson as (url: string, token?: unknown) => Promise<Record<string, unknown>>;
+  const fetchJson = require(path.join(repo, 'dist', 'tools', 'download.js')).fetchJson as (url: string, token?: unknown) => Promise<Record<string, unknown>>;
   const http = require('http');
   const requests: string[] = [];
   const server = http.createServer((req: any, res: any) => {
@@ -512,7 +512,7 @@ services:
   // --- Download URL policy: the schema is compiled as trusted code, so it
   // must not travel in clear (except from the local machine) and a redirect
   // may never leave https.
-  const urlPolicyError = schemaModule.urlPolicyError as (target: URL, from?: URL) => string | null;
+  const urlPolicyError = require(path.join(repo, 'dist', 'tools', 'download.js')).urlPolicyError as (target: URL, from?: URL) => string | null;
   check('urlPolicy: https allowed', urlPolicyError(new URL('https://raw.githubusercontent.com/x.json')) === null);
   check('urlPolicy: http to localhost / 127.0.0.1 / [::1] allowed',
     ['http://localhost:8080/x.json', 'http://127.0.0.1/x.json', 'http://[::1]:9000/x.json'].every(u => urlPolicyError(new URL(u)) === null));
