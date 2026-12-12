@@ -59,14 +59,14 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- Simplified the review fixes: the schema is compiled once by `Update Compose Schema` (shared `compileSchema` helper) and the bundled schema is only read when needed; `buildHoverText` takes the schema root and source URL as parameters, so `tools/hover.ts` no longer reads the VS Code configuration; `describeAjvError` and `rangeForError` share an `extraPropertyOf` helper.
+- Simplified the review fixes: the schema is compiled once by `Update Compose Schema` (shared `compileSchema` helper) and the bundled schema is only read when needed; `buildHoverText` takes the schema root and source URL as parameters, so `lib/hover.ts` no longer reads the VS Code configuration; `describeAjvError` and `rangeForError` share an `extraPropertyOf` helper.
 - Per-hover log line demoted from INFO to DEBUG, and DEBUG payloads (large `JSON.stringify` of schema nodes) are only built when DEBUG logging is actually enabled.
 - `language-configuration.json` defines a `wordPattern` that includes `-`, so `x-` extension keys complete while typing them.
 - `.vscodeignore` also excludes `.github/**`; the Release workflow's `contents: write` permission is scoped to the release job only (the marketplace-publish job gets read access).
 - The large-file skip guard now measures real UTF-8 bytes (`Buffer.byteLength`) instead of UTF-16 code units, so the 2 MB limit is content-independent.
 - Schema downloads are capped at 10 MB: the "Update Compose Schema" command aborts and reports an error instead of buffering an unbounded response.
-- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `tools/hover.ts`, and `getYamlDoc` (the URI-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
-- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
+- Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `lib/hover.ts`, and `getYamlDoc` (the URI-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
+- Shared helpers moved to `src/lib/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
 - Simplified the TypeScript sources without changing behavior: shared ajv options and JSON-schema parsing, extracted node-range / property-matching / allowed-values helpers, removed dead code from the completion provider, and a shared PASS/FAIL helper for the test suites (`src/test/support.ts`).
 
 ## [0.5.0]
@@ -86,7 +86,7 @@ All notable changes to this project will be documented in this file.
 - Schema downloads are capped at 10 MB: the "Update Compose Schema" command aborts and reports an error instead of buffering an unbounded response.
 
 - Hover/schema helpers reused by the completion provider are now exported: `resolveRef`, `branchesOf`, `getNodeDescription`, `getNodeTypes`, `getNodeAllowedValues` from `hover.ts`, and `getYamlDoc` (the version-keyed YAML AST cache) from `hoverProvider.ts`. Their logic is unchanged.
-- Shared helpers moved to `src/tools/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
+- Shared helpers moved to `src/lib/` (`constants.ts`, `hover.ts`, `logging.ts`); imports updated accordingly.
 - Removed dead code from the completion provider: an unused completion selector function, an unused function parameter, an unreachable guard and a duplicated object check.
 
 ## [0.4.0]

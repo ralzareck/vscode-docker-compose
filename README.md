@@ -82,17 +82,21 @@ The extension validates compose files against the official [compose-spec JSON sc
   npm install
   npm test
   ```
-  - `src/test/extension.test.ts` runs the compiled extension against a stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
+The `vscode` API is stubbed for the suites by `src/test/stub.ts`; `src/test/samples.ts` holds the shared sample documents.
+
+  - `src/test/extension.test.ts` runs the compiled extension against the stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
+  - `src/test/download.test.ts` exercises the schema download against local HTTP servers (redirects, HTTP errors, unparseable responses, cancellation) and the download URL policy.
   - `src/test/grammar.test.ts` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
   - `src/test/hover.test.ts` checks hover path resolution against the real bundled schema (`$ref`/`oneOf` composition, list indices, allowed values) and the rendered Markdown.
   - `src/test/completion.test.ts` checks schema-driven completions: key suggestions (including between existing keys), value suggestions (enums, booleans) and the inserted `key: ` text.
+  - `src/test/symbol.test.ts` checks the document symbol provider: outline shape, symbol kinds and selection ranges.
 - Open a `compose.yaml` sample and check the scopes with the built-in inspector: `Developer: Inspect Editor Tokens and Scopes`.
 - Package a `.vsix` with:
   ```sh
   npm install
   npm run package
   ```
-  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/bundle/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `esbuild` is fetched with `npx` at a pinned version, so bundling needs network access; to use a local copy instead, add `esbuild` as a dev dependency (`npm install --save-dev --save-exact esbuild`) and replace `npx --yes esbuild@<version>` by `esbuild` in the `bundle` script. CI checks the package content (bundle present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
+  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/bundle/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `npm run bundle` fetches esbuild with `npx` at a pinned version, so bundling needs network access; `npm run local:bundle` uses the local `esbuild` dev dependency instead. CI checks the package content (bundle present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
@@ -156,11 +160,19 @@ git push --follow-tags
 │   ├── validation.ts                  # compose-file recognition and schema diagnostics
 │   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
 │   ├── completionProvider.ts          # editor completion provider (schema-driven IntelliSense)
-│   ├── tools/
+│   ├── symbolProvider.ts              # document symbol provider (Outline, breadcrumbs, Go to Symbol)
+│   ├── lib/                           # shared logic and infrastructure
 │   │   ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
-│   │   ├── hover.ts                   # pure schema-hover logic (path resolution, $ref, Markdown)
-│   │   └── logging.ts                 # output-channel logging
-│   └── test/                          # test suite, compiled and run by `npm test`
+│   │   ├── config.ts                  # `dockerComposeSyntax.*` settings access
+│   │   ├── logging.ts                 # output-channel logging
+│   │   ├── download.ts                # schema download over HTTP(S): URL policy, retry, cancellation
+│   │   ├── yamlAst.ts                 # YAML AST helpers (JSON Pointer paths, node lookup and ranges)
+│   │   ├── yamlPath.ts                # YAML AST walking (key path under the cursor)
+│   │   ├── schemaLookup.ts            # resolves a document path inside the schema ($ref, allOf/oneOf)
+│   │   ├── nodeLookup.ts              # extracts description / type / allowed values from a schema node
+│   │   ├── hover.ts                   # renders the hover Markdown
+│   │   └── ajvErrors.ts               # filters and describes ajv validation errors
+│   └── test/                          # test suite (one file per area), compiled and run by `npm test`
 ├── dist/                              # compiled JavaScript (tsc output, generated)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language
 ├── schemas/

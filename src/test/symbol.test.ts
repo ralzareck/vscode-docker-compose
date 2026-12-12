@@ -10,12 +10,12 @@
  */
 import { SAMPLE_SYMBOL } from './samples';
 import { check, start, finish } from './support';
+import { fakeDoc, fileUri, installVscodeStub } from './stub';
 
 const SUITE = 'symbol.test';
 
 // The provider (via hoverProvider -> schema -> logging) reads the vscode API:
 // a minimal vscode stub must be installed BEFORE the modules are loaded.
-const Module: any = require('module');
 const stubVscode: any = {
   SymbolKind: { Object: 18, Property: 6 },
   DocumentSymbol: class {
@@ -31,29 +31,9 @@ const stubVscode: any = {
   },
   workspace: { getConfiguration: () => ({ get: () => undefined }) }
 };
-const origLoad = Module._load;
-Module._load = function (request: string, ...rest: any[]) {
-  if (request === 'vscode') return stubVscode;
-  return origLoad.apply(this, [request, ...rest]);
-};
+installVscodeStub(stubVscode);
 
 const { provideDocumentSymbols } = require('../symbolProvider');
-
-/** Fake document: positionAt converts UTF-16 offsets into line/character. */
-function fakeDoc(text: string, uri: string, languageId = 'docker-compose', fileName = uri): any {
-  return {
-    uri: { toString: () => uri, fsPath: uri, scheme: 'file' },
-    version: 1,
-    languageId,
-    fileName,
-    getText: () => text,
-    positionAt: (offset: number) => {
-      const before = text.slice(0, offset).split('\n');
-      return { line: before.length - 1, character: before[before.length - 1].length };
-    },
-    offsetAt: () => 0
-  };
-}
 
 /**
  * Run the suite: validate a variety of documents and check the diagnostics.
@@ -62,7 +42,7 @@ function fakeDoc(text: string, uri: string, languageId = 'docker-compose', fileN
 function suiteTest(): void {
   start(SUITE);
 
-  const symbols = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, '/sample.yaml'));
+  const symbols = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, { uri: fileUri('/sample.yaml'), fileName: '/sample.yaml' }));
   const names = symbols.map((s: any) => s.name);
 
   check('top-level keys become symbols, in document order',
@@ -105,19 +85,19 @@ function suiteTest(): void {
   // The provider re-checks isComposeDocument() on every request (the document
   // selector is fixed at activation, but the opt-in .yml support is not): an
   // unrelated document gets no symbols even with a parseable YAML body.
-  const unrelated = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, '/data.json', 'json', '/data.json'));
+  const unrelated = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, { uri: fileUri('/data.json'), languageId: 'json', fileName: '/data.json' }));
   check('a non-compose document -> no symbols', Array.isArray(unrelated) && unrelated.length === 0,
     JSON.stringify(unrelated));
 
   // parseDocument is error-tolerant: a broken document still yields a partial
   // AST, and outlining the recoverable part is fine (no crash, no throw).
-  const broken = provideDocumentSymbols(fakeDoc('::: not yaml [', '/broken.yaml'));
+  const broken = provideDocumentSymbols(fakeDoc('::: not yaml [', { uri: fileUri('/broken.yaml'), fileName: '/broken.yaml' }));
   check('parse-error document -> no crash, returns an array', Array.isArray(broken), JSON.stringify(broken));
-  const blank = provideDocumentSymbols(fakeDoc('', '/empty.yaml'));
+  const blank = provideDocumentSymbols(fakeDoc('', { uri: fileUri('/empty.yaml'), fileName: '/empty.yaml' }));
   check('empty document -> no symbols (no AST contents)', Array.isArray(blank) && blank.length === 0,
     JSON.stringify(blank));
 
-  const again = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, '/sample.yaml'));
+  const again = provideDocumentSymbols(fakeDoc(SAMPLE_SYMBOL, { uri: fileUri('/sample.yaml'), fileName: '/sample.yaml' }));
   check('second call served from the shared AST cache (same result)',
     again.length === symbols.length && again[0].name === symbols[0].name,
     `${again.length} vs ${symbols.length}`);

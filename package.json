@@ -169,7 +169,7 @@
     "compile": "tsc -p ./",
     "watch:compile": "tsc -watch -p ./",
     "bundle": "npx --yes esbuild@0.28.2 src/extension.ts --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
-    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js && node dist/test/symbol.test.js",
+    "test": "npm run compile && node dist/test/extension.test.js && node dist/test/download.test.js && node dist/test/grammar.test.js && node dist/test/hover.test.js && node dist/test/completion.test.js && node dist/test/symbol.test.js",
     "analyse:table": "npx fta-cli --format table ./src",
     "analyse:json": "npx fta-cli --format json ./src",
     "local:bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",

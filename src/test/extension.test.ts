@@ -2,20 +2,17 @@
  * Tests for src/extension.ts (schema validation + document recognition).
  *
  * extension.ts requires the `vscode` API, which only exists inside a VS Code
- * host. Instead of launching one, this suite hooks Module._load and serves a
- * minimal stub for any `require('vscode')`, letting the real extension code
- * run under plain Node (against the compiled dist/extension.js). Run with
- * `npm test`.
+ * host. Instead of launching one, the shared ./stub installs a Module._load
+ * hook serving a minimal stub for any `require('vscode')`, letting the real
+ * extension code run under plain Node (against the compiled
+ * dist/extension.js). Run with `npm test`.
  */
 import * as path from 'path';
 import { SAMPLE_EXTENSION } from './samples';
 import { check, start, finish } from './support';
+import { fakeDoc, fileUri, installVscodeStub } from './stub';
 
 const SUITE = 'extension.test';
-
-// Required with require() (not import) so that Module._load stays writable:
-// an `import * as` namespace copy would be read-only under esModuleInterop.
-const Module: any = require('module');
 
 const repo = path.join(__dirname, '..', '..');
 
@@ -84,11 +81,7 @@ const stubVscode: any = {
 };
 
 // Redirect every `require('vscode')` (including transitive ones) to the stub.
-const origLoad = (Module as any)._load;
-(Module as any)._load = function (request: string, ...rest: any[]) {
-  if (request === 'vscode') return stubVscode;
-  return origLoad.apply(this, [request, ...rest]);
-};
+installVscodeStub(stubVscode);
 
 // Loaded with require() (not import) so the Module._load hook above is in
 // place before vscode is first requested.
@@ -109,45 +102,6 @@ const badType = SAMPLE_EXTENSION.replace('      replicas: 3', '      replicas: t
 const badTopKey = 'servicesz:\n  web:\n    image: nginx\n';
 const badUnknownProp = 'services:\n  web:\n    image: nginx\n    imag: bad\n';
 const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
-
-/**
- * Fake Uri with the two fields the extension reads.
- * @param fsPath The file system path.
- * @param scheme The URI scheme (default `file`).
- * @returns A fake Uri.
- */
-function fileUri(fsPath: string, scheme = 'file'): any {
-  return { fsPath, scheme };
-}
-
-/**
- * Build a fake TextDocument exposing just what the extension uses, including
- * a real offset -> line/character conversion (positionAt) so diagnostics can
- * be checked against exact lines.
- * @param text The document text.
- * @param overrides Optional properties to override the defaults.
- * @returns A fake TextDocument.
- */
-function fakeDoc(text: string, overrides: any = {}): any {
-  const lines = text.split('\n');
-  const lineStarts: number[] = [];
-  let pos = 0;
-  for (const line of lines) { lineStarts.push(pos); pos += line.length + 1; }
-  return Object.assign({
-    languageId: 'docker-compose',
-    fileName: '/proj/compose.yaml',
-    uri: fileUri('/proj/compose.yaml'),
-    getText: () => text,
-    positionAt(offset: number) {
-      let lo = 0, hi = lineStarts.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (lineStarts[mid] <= offset) lo = mid; else hi = mid - 1;
-      }
-      return new Position(lo, offset - lineStarts[lo]);
-    }
-  }, overrides);
-}
 
 /**
  * Run the suite: validate a variety of documents and check the diagnostics.
@@ -420,7 +374,7 @@ services:
   // must stay in sync with COMPOSE_FILE_GLOBS, and every glob must describe
   // names that COMPOSE_FILENAME_PATTERN accepts.
   const manifest = require(path.join(repo, 'package.json'));
-  const { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } = require(path.join(repo, 'dist', 'tools', 'constants.js'));
+  const { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } = require(path.join(repo, 'dist', 'lib', 'constants.js'));
   const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
   check('package.json filenamePatterns == COMPOSE_FILE_GLOBS',
     JSON.stringify([...filenamePatterns].sort()) === JSON.stringify([...COMPOSE_FILE_GLOBS].sort()), filenamePatterns.join(', '));
@@ -434,138 +388,6 @@ services:
     ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
   check('isComposeDocument: unrelated language and file name rejected',
     ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
-
-  // --- Schema download (fetchJson) against a local HTTP server. -------------
-  // Covers the paths of the "Update Compose Schema" command that the stubbed
-  // vscode API cannot reach: success, redirects, definitive HTTP errors,
-  // unparseable responses (the "Parse Error" class seen behind proxies/VPN)
-  // and non-JSON bodies.
-  const fetchJson = schemaModule.fetchJson as (url: string, token?: unknown) => Promise<Record<string, unknown>>;
-  const http = require('http');
-  const requests: string[] = [];
-  const server = http.createServer((req: any, res: any) => {
-    requests.push(req.url);
-    if (req.url === '/redirect') {
-      res.writeHead(302, { location: '/schema.json' });
-      res.end();
-    } else if (req.url === '/missing') {
-      res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end('nope');
-    } else if (req.url === '/garbage') {
-      // Raw invalid HTTP on the socket: not even a status line.
-      res.socket.write('this is not HTTP\r\n\r\n');
-      res.socket.end();
-    } else if (req.url === '/notjson') {
-      res.writeHead(200, { 'content-type': 'text/html' });
-      res.end('<html>not json</html>');
-    } else if (req.url === '/bad-redirect') {
-      res.writeHead(302, { location: 'http://[::1:broken' });
-      res.end();
-    } else if (req.url === '/remote-redirect') {
-      // End-to-end policy check: an https origin is not needed to exercise the
-      // redirect branch — a plain-HTTP (loopback, therefore allowed) origin
-      // redirecting to a REMOTE http URL must be refused with the same
-      // "use https" policy error. The https -> http downgrade case itself
-      // needs a TLS test server, so it stays covered at the urlPolicyError()
-      // unit level below.
-      res.writeHead(302, { location: 'http://example.com/schema.json' });
-      res.end();
-    } else {
-      res.writeHead(200, { 'content-type': 'application/json' });
-      res.end('{"$id":"https://example.test/schema.json"}');
-    }
-  });
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
-
-  const okFetched = await fetchJson(`${base}/schema.json`);
-  check('fetchJson: parses a JSON body', okFetched.$id === 'https://example.test/schema.json', JSON.stringify(okFetched));
-
-  const redirected = await fetchJson(`${base}/redirect`);
-  check('fetchJson: follows redirects', redirected.$id === 'https://example.test/schema.json');
-
-  const notFound: any = await fetchJson(`${base}/missing`).then(() => null, (e: any) => e);
-  check('fetchJson: HTTP 404 -> definitive error, no retry',
-    notFound?.message === 'HTTP 404' && requests.filter((u: string) => u === '/missing').length === 1, notFound?.message);
-
-  const garbage: any = await fetchJson(`${base}/garbage`).then(() => null, (e: any) => e);
-  const garbageAttempts = requests.filter((u: string) => u === '/garbage').length;
-  check('fetchJson: unparseable response -> Parse Error, retried once then fails',
-    /^Parse Error/.test(String(garbage?.message)) && garbageAttempts === 2, `${garbage?.message} after ${garbageAttempts} attempt(s)`);
-
-  const notJson: any = await fetchJson(`${base}/notjson`).then(() => null, (e: any) => e);
-  check('fetchJson: non-JSON body -> SyntaxError (definitive, no retry)',
-    notJson instanceof SyntaxError && requests.filter((u: string) => u === '/notjson').length === 1, String(notJson?.message));
-
-  const badRedirect: any = await fetchJson(`${base}/bad-redirect`).then(() => null, (e: any) => e);
-  check('fetchJson: malformed redirect Location -> explicit error (not a Parse Error)',
-    /invalid URL/.test(String(badRedirect?.message)), String(badRedirect?.message));
-
-  const remoteRedirect: any = await fetchJson(`${base}/remote-redirect`).then(() => null, (e: any) => e);
-  const remoteRedirectAttempts = requests.filter((u: string) => u === '/remote-redirect').length;
-  check('fetchJson: redirect to a remote http URL refused (no retry, target never contacted)',
-    /use https/.test(String(remoteRedirect?.message)) && remoteRedirectAttempts === 1,
-    `${remoteRedirect?.message} after ${remoteRedirectAttempts} request(s)`);
-
-  await new Promise<void>(resolve => server.close(() => resolve()));
-
-  // --- Download URL policy: the schema is compiled as trusted code, so it
-  // must not travel in clear (except from the local machine) and a redirect
-  // may never leave https.
-  const urlPolicyError = schemaModule.urlPolicyError as (target: URL, from?: URL) => string | null;
-  check('urlPolicy: https allowed', urlPolicyError(new URL('https://raw.githubusercontent.com/x.json')) === null);
-  check('urlPolicy: http to localhost / 127.0.0.1 / [::1] allowed',
-    ['http://localhost:8080/x.json', 'http://127.0.0.1/x.json', 'http://[::1]:9000/x.json'].every(u => urlPolicyError(new URL(u)) === null));
-  check('urlPolicy: http to a remote host refused', /use https/.test(String(urlPolicyError(new URL('http://example.com/x.json')))));
-  check('urlPolicy: other protocols refused', urlPolicyError(new URL('ftp://example.com/x.json')) !== null);
-  check('urlPolicy: https -> http redirect refused, even to localhost',
-    /refusing redirect from https/.test(String(urlPolicyError(new URL('http://localhost/x.json'), new URL('https://example.com/x.json')))));
-  check('urlPolicy: http (local) -> https redirect allowed',
-    urlPolicyError(new URL('https://example.com/x.json'), new URL('http://localhost/x.json')) === null);
-
-  const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
-  check('fetchJson: remote http URL refused before any request (no retry)', /use https/.test(String(remoteHttp?.message)), String(remoteHttp?.message));
-
-  // --- Download cancellation: updateSchema() hands fetchJson the progress
-  // notification's token; the in-flight request must abort and never retry.
-  const fakeToken = (cancelAfterMs?: number): any => {
-    const token: any = {
-      isCancellationRequested: false,
-      onCancellationRequested: (fn: () => void) => {
-        if (cancelAfterMs !== undefined) {
-          setTimeout(() => { token.isCancellationRequested = true; fn(); }, cancelAfterMs);
-        }
-        return { dispose(): void { /* not observed by the stand-in */ } };
-      }
-    };
-    return token;
-  };
-  const cancelRequests: string[] = [];
-  const cancelServer = http.createServer((req: any, res: any) => {
-    cancelRequests.push(req.url);
-    // Trickle the body: headers immediately, end only after a cancellation
-    // (50 ms) could plausibly have fired.
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.write('{"partial":');
-    setTimeout(() => res.end('"done"}'), 300);
-  });
-  await new Promise<void>(resolve => cancelServer.listen(0, '127.0.0.1', resolve));
-  const cancelBase = `http://127.0.0.1:${cancelServer.address().port}`;
-
-  const preCancelled = fakeToken();
-  preCancelled.isCancellationRequested = true;
-  const preErr: any = await fetchJson(`${cancelBase}/x`, preCancelled).then(() => null, (e: any) => e);
-  check('fetchJson: pre-cancelled token -> rejected before any request',
-    /cancelled/i.test(String(preErr?.message)) && cancelRequests.length === 0, `${preErr?.message} (requests: ${cancelRequests.length})`);
-
-  const midErr: any = await fetchJson(`${cancelBase}/x`, fakeToken(50)).then(() => null, (e: any) => e);
-  check('fetchJson: mid-flight cancellation -> request aborted, no retry',
-    /cancelled/i.test(String(midErr?.message)) && cancelRequests.length === 1, `${midErr?.message} (requests: ${cancelRequests.length})`);
-
-  const live = await fetchJson(`${cancelBase}/x`, fakeToken());
-  check('fetchJson: non-cancelled token -> normal fetch', live.partial === 'done', JSON.stringify(live));
-
-  await new Promise<void>(resolve => cancelServer.close(() => resolve()));
 
   finish(SUITE);
 }

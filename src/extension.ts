@@ -2,17 +2,16 @@
  * Docker Compose Syntax — extension entry point.
  *
  * This file only wires the sub-modules together; the features live in:
- * - ./tools/constants     shared configuration values
- * - ./tools/logging       output-channel logging
  * - ./schema              ajv validator lifecycle + "Update Compose Schema" command
  * - ./validation          compose-file recognition and schema diagnostics
- * - ./hoverProvider       editor hover provider (uses the pure ./tools/hover helpers)
+ * - ./hoverProvider       editor hover provider (pure logic in ./lib: path
+ *                         walking, schema lookup, Markdown rendering)
  * - ./completionProvider  editor completion provider (IntelliSense from the schema)
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from 'vscode';
-import { initOutputChannel, log } from './tools/logging';
-import { COMPOSE_FILE_GLOBS } from './tools/constants';
+import { initOutputChannel, log } from './lib/logging';
+import { COMPOSE_FILE_GLOBS } from './lib/constants';
 import { getValidator, loadValidator, updateSchema } from './schema';
 import { initDiagnostics, isComposeDocument, validateDocument, validateText } from './validation';
 import { composeSelector, invalidateYamlDoc, provideHover } from './hoverProvider';

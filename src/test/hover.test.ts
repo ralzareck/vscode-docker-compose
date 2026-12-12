@@ -1,6 +1,8 @@
 /**
- * Tests for the hover logic in src/hover.ts (pure functions, with a minimal
- * vscode stub for the logging configuration).
+ * Tests for the hover pipeline in src/lib (pure functions, with a minimal
+ * vscode stub for the logging configuration): cursor path resolution
+ * (yamlPath), schema lookup (schemaLookup), per-node documentation
+ * (nodeLookup) and the rendered Markdown (hover).
  *
  * Parses a sample compose file into a YAML AST, "hovers" at the offsets of
  * specific keys and values, and checks the resolved schema path and the
@@ -11,20 +13,17 @@ import * as fs from 'fs';
 import * as YAML from 'yaml';
 import { SAMPLE_HOVER } from './samples';
 import { check, start, finish } from './support';
+import { installVscodeStub } from './stub';
 
 const SUITE = 'hover.test';
 
-// src/hover.ts pulls in ./logging, which reads the vscode configuration: a
-// minimal vscode stub must be installed BEFORE the hover module is loaded.
-const Module: any = require('module');
-const origLoad = Module._load;
-Module._load = function (request: string, ...rest: any[]) {
-  if (request === 'vscode') {
-    return { workspace: { getConfiguration: () => ({ get: () => 'INFO' }) } };
-  }
-  return origLoad.apply(this, [request, ...rest]);
-};
-const { pathAtOffset, lookupSchemaPath, buildHoverText, getNodeTypes, getNodeAllowedValues } = require('../tools/hover');
+// The hover modules pull in ./logging, which reads the vscode configuration:
+// a minimal vscode stub must be installed BEFORE the modules are loaded.
+installVscodeStub({ workspace: { getConfiguration: () => ({ get: () => 'INFO' }) } });
+const { pathAtOffset } = require('../lib/yamlPath');
+const { lookupSchemaPath } = require('../lib/schemaLookup');
+const { getNodeTypes, getNodeAllowedValues } = require('../lib/nodeLookup');
+const { buildHoverText } = require('../lib/hover');
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
