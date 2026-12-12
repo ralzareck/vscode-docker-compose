@@ -21,7 +21,7 @@ jobs:
         run: npm ci
 
       - name: Run tests
-        run: npm test
+        run: npm test:all
 
       - name: Package (smoke)
         run: npx --yes @vscode/vsce@3 package --no-dependencies -o docker-compose-syntax.vsix
