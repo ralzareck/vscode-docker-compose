@@ -7,7 +7,9 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { pathAtOffset, lookupSchemaPath, buildHoverText } from './tools/hover';
+import { pathAtOffset } from './tools/yamlPath';
+import { lookupSchemaPath } from './tools/schemaLookup';
+import { buildHoverText } from './tools/hover';
 import { getSchema } from './schema';
 import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './tools/constants';
 import { isComposeDocument } from './validation';

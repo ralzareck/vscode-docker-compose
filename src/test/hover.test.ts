@@ -24,7 +24,9 @@ Module._load = function (request: string, ...rest: any[]) {
   }
   return origLoad.apply(this, [request, ...rest]);
 };
-const { pathAtOffset, lookupSchemaPath, buildHoverText, getNodeTypes, getNodeAllowedValues } = require('../tools/hover');
+const { pathAtOffset } = require('../tools/yamlPath');
+const { lookupSchemaPath, getNodeTypes } = require('../tools/schemaLookup');
+const { buildHoverText, getNodeAllowedValues } = require('../tools/hover');
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.

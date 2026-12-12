@@ -1,0 +1,94 @@
+/**
+ * YAML AST path walking: find the key path under a cursor offset in a
+ * document parsed by the `yaml` package. Pure logic, no vscode dependency.
+ */
+import { YAMLMap, YAMLSeq } from 'yaml';
+
+/** Path segments identifying a node: map keys as strings, sequence items as indices. */
+export type PathSegments = Array<string | number>;
+
+/**
+ * True when the node's [start, end] source range contains the offset.
+ * @param node The node to check.
+ * @param offset The offset to check.
+ * @returns True if the offset is within the node's range.
+ */
+function inRange(node: any, offset: number): boolean {
+  return Array.isArray(node?.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
+}
+
+/**
+ * String value of a YAML key node (falls back to its raw source).
+ * @param key The YAML key node.
+ * @returns The string value or null.
+ */
+export function keyValue(key: any): string | null {
+  if (!key) {
+    return null;
+  }
+  return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
+}
+
+/**
+ * Walk the YAML AST from the root down to the node containing `offset` and
+ * return its path as an array of segments: map keys as strings, sequence
+ * items as numeric indices (e.g. ['services', 'web', 'ports', 0]). Hovering
+ * a key returns the path INCLUDING that key, so `image` under services.web
+ * resolves to services.web.image.
+ * @param yamlDoc The parsed YAML document.
+ * @param offset The offset to find the path for.
+ * @returns The path segments or null if the offset is outside the document.
+ */
+export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null {
+  const path: PathSegments = [];
+  let node = yamlDoc.contents;
+  if (!node || !inRange(node, offset)) {
+    return null;
+  }
+  let guard = 0;
+  while (node && guard++ < 200) {
+    if (node instanceof YAMLMap) {
+      let descended = false;
+      for (const pair of node.items) {
+        // Offset sits on the key itself: the key is the last path segment.
+        if (pair.key && inRange(pair.key, offset)) {
+          const key = keyValue(pair.key);
+          if (key !== null) {
+            path.push(key);
+          }
+          return path;
+        }
+        if (pair.value && inRange(pair.value, offset)) {
+          const key = keyValue(pair.key);
+          if (key !== null) {
+            path.push(key);
+          }
+          node = pair.value;
+          descended = true;
+          break;
+        }
+      }
+      if (!descended) {
+        return path;
+      }
+    } else if (node instanceof YAMLSeq) {
+      let descended = false;
+      for (let i = 0; i < node.items.length; i++) {
+        const item = node.items[i];
+        if (item && inRange(item, offset)) {
+          path.push(i);
+          node = item;
+          descended = true;
+          break;
+        }
+      }
+      if (!descended) {
+        return path;
+      }
+    } else {
+      // Scalar: nothing left to descend into.
+      return path;
+    }
+  }
+  return path;
+}
