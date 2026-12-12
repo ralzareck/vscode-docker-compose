@@ -16,8 +16,8 @@
 import * as vscode from 'vscode';
 
 import { PathSegments, pathAtOffset } from './tools/yamlPath';
-import { branchesOf, getNodeTypes, lookupSchemaPath, resolveRef } from './tools/schemaLookup';
-import { getNodeAllowedValues, getNodeDescription } from './tools/hover';
+import { branchesOf, lookupSchemaPath, resolveRef } from './tools/schemaLookup';
+import { getNodeTypes, getNodeAllowedValues, getNodeDescription } from './tools/nodeLookup';
 import { getYamlDoc } from './hoverProvider';
 import { getSchema } from './schema';
 import { isComposeDocument } from './validation';

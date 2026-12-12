@@ -6,7 +6,6 @@
 
 /** Guard against infinite $ref / composition loops in (faulty) schemas. */
 const MAX_SCHEMA_DEPTH = 25;
-
 /** A JSON-schema (sub)tree; intentionally loose since the spec schema is arbitrary. */
 export type SchemaNode = Record<string, any> | null | undefined;
 
@@ -122,35 +121,4 @@ export function lookupSchemaPath(schema: Record<string, any>, segments: Array<st
     node = next;
   }
   return resolveRef(node, schema);
-}
-
-/**
- * This function extracts the types from a schema node, if available.
- * It uses the `type` property of the schema node, which can be a string or an array of strings.
- * If the `type` property is not defined, it checks for `oneOf` and collects the types from each branch,
- * resolving `$ref` branches against the schema root. The result is always a flat array of
- * unique type names.
- * @param schemaNode Complete schema of the object visualized.
- * @param root Root of the schema document, used to resolve `$ref` branches.
- * @returns An array of types for the schema node, or an empty array if no type is defined.
- */
-export function getNodeTypes(schemaNode: Record<string, any>, root: Record<string, any>): Array<string> {
-  const types: Array<string> = [];
-  const push = (value: unknown): void => {
-    if (Array.isArray(value)) {
-      value.forEach(push);
-    } else if (typeof value === 'string' && !types.includes(value)) {
-      types.push(value);
-    }
-  };
-
-  if (schemaNode.type) {
-    push(schemaNode.type);
-  } else if (schemaNode.oneOf) {
-    for (const branch of schemaNode.oneOf) {
-      push(resolveRef(branch, root)?.type);
-    }
-  }
-
-  return types;
 }
