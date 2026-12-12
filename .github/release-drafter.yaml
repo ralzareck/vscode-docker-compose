@@ -17,9 +17,7 @@ categories:
           - 'enhancement'
       - conventional:
           types: 
-            - '[Feat]'
-            - '[Feature]'
-            - '[Enhancement]'
+            - 'Feat'
   - title: '⚙️ Changes'
     when:
       - labels:
@@ -27,8 +25,8 @@ categories:
           - 'revert'
       - conventional:
           types: 
-            - '[Refactor]'
-            - '[Revert]'
+            - 'Refactor'
+            - 'Revert'
   - title: '🐛 Bug Fixes'
     when:
       - labels:
@@ -37,16 +35,16 @@ categories:
           - 'bug'
       - conventional:
           types: 
-            - '[Fix]'
-            - '[Bugfix]'
-            - '[Bug]'
+            - 'Fix'
+            - 'Bugfix'
+            - 'Bug'
   - title: '📖 Documentation'
     when:
       - labels:
           - 'docs'
       - conventional:
           types: 
-            - '[Docs]'
+            - 'Docs'
   - title: '🛠️ Maintenance'
     when:
       - labels:
@@ -54,8 +52,8 @@ categories:
         - 'style'
       - conventional:
           types: 
-            - '[Chore]'
-            - '[Style]'
+            - 'Chore'
+            - 'Style'
 
   - type: 'version-resolver'
     semver-increment: 'major'
