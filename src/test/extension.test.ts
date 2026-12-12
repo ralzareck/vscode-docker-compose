@@ -374,7 +374,7 @@ services:
   // must stay in sync with COMPOSE_FILE_GLOBS, and every glob must describe
   // names that COMPOSE_FILENAME_PATTERN accepts.
   const manifest = require(path.join(repo, 'package.json'));
-  const { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } = require(path.join(repo, 'dist', 'tools', 'constants.js'));
+  const { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } = require(path.join(repo, 'dist', 'lib', 'constants.js'));
   const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
   check('package.json filenamePatterns == COMPOSE_FILE_GLOBS',
     JSON.stringify([...filenamePatterns].sort()) === JSON.stringify([...COMPOSE_FILE_GLOBS].sort()), filenamePatterns.join(', '));

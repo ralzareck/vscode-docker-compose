@@ -25,7 +25,7 @@ installVscodeStub({ workspace: { getConfiguration: () => ({ get: () => 'INFO' })
 async function suiteTest(): Promise<void> {
   start(SUITE);
 
-  const { fetchJson, urlPolicyError } = require(path.join(repo, 'dist', 'tools', 'download.js')) as {
+  const { fetchJson, urlPolicyError } = require(path.join(repo, 'dist', 'lib', 'download.js')) as {
     fetchJson: (url: string, token?: unknown) => Promise<Record<string, unknown>>;
     urlPolicyError: (target: URL, from?: URL) => string | null;
   };
