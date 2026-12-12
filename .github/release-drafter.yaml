@@ -53,20 +53,19 @@ categories:
             - '[Chore]'
             - '[Style]'
 
-exclude-labels:
-  - 'ci'
+  - type: 'version-resolver'
+    semver-increment: 'major'
+    when:
+      label: 'major'
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      label: 'minor'
+  - type: 'version-resolver'
+    semver-increment: 'patch'
 
-version-resolver:
-  major:
-    labels:
-      - 'major'
-  minor:
-    labels:
-      - 'minor'
-  patch:
-    labels:
-      - 'patch'
-  default: 'patch'
+pre-exclude:
+  - 'ci'
 
 template: |
   ## What's Changed
@@ -74,4 +73,5 @@ template: |
   $CHANGES
 
 footer: |
+  ---
   [**Full Changelog**](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG)
