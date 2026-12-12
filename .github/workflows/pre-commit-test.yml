@@ -1,4 +1,5 @@
-name: CI
+---
+name: Pre-Commit Tests
 
 on:
   push:
