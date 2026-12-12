@@ -1,5 +1,11 @@
-
-import { resolveRef } from './schemaLookup'
+/**
+ * Extracting documentation from a single schema node: its official
+ * description (trimmed of the "Options include:" suffix), its types
+ * (`$ref` branches resolved against the schema root) and its allowed values
+ * (the `enum`, or the list parsed out of an "Options include:" description).
+ * Pure logic, no vscode dependency; the Markdown assembly lives in ./hover.
+ */
+import { resolveRef } from './schemaLookup';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;

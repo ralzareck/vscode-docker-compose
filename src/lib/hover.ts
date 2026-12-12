@@ -1,8 +1,8 @@
 /**
- * Rendering the hover text for a resolved schema node: extracts the
- * description, type and allowed values and renders them as Markdown. Pure
- * logic; debug logging goes through ./logging (the only vscode dependency,
- * via the output channel).
+ * Rendering the hover Markdown for a resolved schema node: title, description,
+ * type, allowed values and source link. The description / type / allowed
+ * values themselves are extracted in ./nodeLookup. Pure logic; debug logging
+ * goes through ./logging (the only vscode dependency, via the output channel).
  */
 import { DEFAULT_SCHEMA_URL } from './constants';
 import { log, shouldLog } from './logging';

@@ -2,10 +2,10 @@
  * Tests for src/extension.ts (schema validation + document recognition).
  *
  * extension.ts requires the `vscode` API, which only exists inside a VS Code
- * host. Instead of launching one, this suite hooks Module._load and serves a
- * minimal stub for any `require('vscode')`, letting the real extension code
- * run under plain Node (against the compiled dist/extension.js). Run with
- * `npm test`.
+ * host. Instead of launching one, the shared ./stub installs a Module._load
+ * hook serving a minimal stub for any `require('vscode')`, letting the real
+ * extension code run under plain Node (against the compiled
+ * dist/extension.js). Run with `npm test`.
  */
 import * as path from 'path';
 import { SAMPLE_EXTENSION } from './samples';

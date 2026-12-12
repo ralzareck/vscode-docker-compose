@@ -1,8 +1,8 @@
 /**
  * Tests for the completion provider in src/completionProvider.ts.
  *
- * Like the other suites, the `vscode` API is stubbed via a Module._load hook
- * installed BEFORE the extension modules are loaded. The real bundled schema
+ * Like the other suites, the `vscode` API is stubbed (shared hook in
+ * ./stub.ts) BEFORE the extension modules are loaded. The real bundled schema
  * is loaded through schema.loadValidator() so that $ref resolution, enum
  * values and "Options include:" descriptions are exercised end to end.
  * Run with `npm test`.

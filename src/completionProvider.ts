@@ -2,15 +2,16 @@
  * VS Code completion provider: schema-driven IntelliSense for Compose files.
  *
  * Reuses the hover infrastructure: the same document selector and the same
- * cached YAML ASTs (./hoverProvider), and the same schema-walking helpers
- * (./lib/hover). Two completion contexts are handled:
+ * cached YAML ASTs (./hoverProvider), and the same schema helpers
+ * (./lib/yamlPath, ./lib/schemaLookup, ./lib/nodeLookup). Two completion
+ * contexts are handled:
  *
  * - Key position (no `:` before the cursor): the schema node at the current
  *   path is resolved and its `properties` are suggested (plus simple
  *   `patternProperties` such as `x-` extension keys).
  * - Value position (a `key:` prefix on the line): the schema of that key is
  *   resolved and its allowed values are suggested (`enum`, the
- *   "Options include:" lists parsed by the hover logic, and true/false for
+ *   "Options include:" lists parsed by ./lib/nodeLookup, and true/false for
  *   boolean keys).
  */
 import * as vscode from 'vscode';

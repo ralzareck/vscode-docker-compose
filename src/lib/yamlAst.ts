@@ -1,6 +1,7 @@
 /**
- * YAML AST helpers shared by validation (error ranges) and the hover /
- * completion providers: JSON Pointer key paths, node lookup and node ranges.
+ * YAML AST helpers used to place ajv errors on the right node: JSON Pointer
+ * key paths (with the ~1/~0 unescaping), node lookup and node/source ranges.
+ * Used by ./validation.
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';

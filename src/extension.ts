@@ -4,7 +4,8 @@
  * This file only wires the sub-modules together; the features live in:
  * - ./schema              ajv validator lifecycle + "Update Compose Schema" command
  * - ./validation          compose-file recognition and schema diagnostics
- * - ./hoverProvider       editor hover provider (uses the pure ./lib/hover helpers)
+ * - ./hoverProvider       editor hover provider (pure logic in ./lib: path
+ *                         walking, schema lookup, Markdown rendering)
  * - ./completionProvider  editor completion provider (IntelliSense from the schema)
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
