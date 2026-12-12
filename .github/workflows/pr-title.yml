@@ -28,6 +28,7 @@ jobs:
             bug
             ci
             chore
+            misc
             docs
             style
             refactor

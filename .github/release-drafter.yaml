@@ -47,10 +47,12 @@ categories:
     when:
       - labels:
         - 'chore'
+        - 'misc'
         - 'style'
       - conventional:
           types: 
             - 'chore'
+            - 'misc'
             - 'style'
   - title: '🧰 CI'
     when:
