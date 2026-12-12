@@ -6,16 +6,10 @@ category-template: '### $TITLE'
 commit-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 
-include-commits: true
+include-commits: false
 change-authors-exclude-bots: true
 
-categories:  
-  - type: 'pre-exclude'
-    when:
-      - label: 'ci'
-      - conventional:
-          type: 'ci'
-
+categories: 
   - title: '🚀 Features'
     when:
       - labels:
@@ -58,6 +52,11 @@ categories:
           types: 
             - 'chore'
             - 'style'
+  - title: '🧰 CI'
+    when:
+      - label: 'ci'
+      - conventional:
+          type: 'ci'
 
   - type: 'version-resolver'
     semver-increment: 'major'

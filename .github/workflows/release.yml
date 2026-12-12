@@ -44,7 +44,7 @@ jobs:
         uses: mukunku/release-exists-action@v1.1.0
         id: check-release
         with: 
-          tag: '${GITHUB_REF_NAME}'
+          tag: ${{ github.ref_name }}
           repo: 'actions/checkout'
 
       - name: Create GitHub release
