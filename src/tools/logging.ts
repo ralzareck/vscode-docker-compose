@@ -9,6 +9,7 @@
  * configured minimum are dropped.
  */
 import * as vscode from 'vscode';
+import { getConfig } from './config';
 
 /** Supported levels, ordered from most to least verbose. */
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'CRITICAL'] as const;
@@ -25,9 +26,7 @@ type LogLevel = (typeof LOG_LEVELS)[number];
  */
 function minimumLogLevel(): LogLevel {
   try {
-    const configured = vscode.workspace
-      .getConfiguration('dockerComposeSyntax')
-      .get<string>('logLevel', DEFAULT_LOG_LEVEL);
+    const configured = getConfig('logLevel', DEFAULT_LOG_LEVEL);
     return (LOG_LEVELS as readonly string[]).includes(configured) ? (configured as LogLevel) : DEFAULT_LOG_LEVEL;
   } catch {
     return DEFAULT_LOG_LEVEL;

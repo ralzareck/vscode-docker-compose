@@ -14,6 +14,7 @@ import { Ajv2020 } from 'ajv/dist/2020';
 import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from './tools/constants';
 import { log } from './tools/logging';
 import { CANCELLED_CODE, fetchJson, isTransportError } from './tools/download';
+import { getConfig } from './tools/config';
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {
@@ -147,9 +148,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
  * @returns The version of the newly loaded schema, or null on failure.
  */
 export async function updateSchema(context: vscode.ExtensionContext): Promise<string | null> {
-  const url: string = vscode.workspace
-    .getConfiguration('dockerComposeSyntax')
-    .get('schemaUrl', DEFAULT_SCHEMA_URL);
+  const url: string = getConfig('schemaUrl', DEFAULT_SCHEMA_URL);
 
   let downloaded: Record<string, any>;
   try {

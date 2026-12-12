@@ -10,6 +10,7 @@ import { getValidator } from './schema';
 import { log } from './tools/logging';
 import { describeAjvError, extraPropertyOf, filterAjvErrors } from './tools/ajvErrors';
 import { getNode, keyRangeAt, nodeRange, pointerKeys, rangeFromOffsets } from './tools/yamlAst';
+import { getConfig } from './tools/config';
 
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;
@@ -43,7 +44,7 @@ export function isComposeDocument(document: vscode.TextDocument): string | null 
     return 'language mode docker-compose selected';
   }
   const fileName = String(document.fileName || '').split(/[\\/]/).pop();
-  const includeYml = vscode.workspace.getConfiguration('dockerComposeSyntax').get<boolean>('includeYml', false) === true;
+  const includeYml = getConfig<boolean>('includeYml', false) === true;
   if (fileName && isComposeFileName(fileName, includeYml)) {
     return `file name match (${fileName})`;
   }
@@ -166,7 +167,7 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
  * @returns A warning on the `version` key, or null.
  */
 function obsoleteVersionDiagnostic(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed): vscode.Diagnostic | null {
-  const enabled = vscode.workspace.getConfiguration('dockerComposeSyntax').get<boolean>('warnObsoleteVersion', true);
+  const enabled = getConfig<boolean>('warnObsoleteVersion', true);
   if (enabled === false || !YAML.isMap(yamlDoc.contents) || !yamlDoc.has('version')) {
     return null;
   }
