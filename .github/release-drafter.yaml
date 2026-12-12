@@ -9,7 +9,7 @@ include-commits: true
 categories:
   - type: pre-exclude
     when:
-      label: 'ci'
+      - label: 'ci'
   - title: '🚀 Features'
     when:
       - labels:
@@ -40,11 +40,9 @@ categories:
             - 'Bug'
   - title: '📖 Documentation'
     when:
-      - labels:
-          - 'docs'
+      - label: 'docs'
       - conventional:
-          types: 
-            - 'Docs'
+          type: 'Docs'
   - title: '🛠️ Maintenance'
     when:
       - labels:
