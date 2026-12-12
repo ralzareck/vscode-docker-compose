@@ -3,28 +3,54 @@ tag-template: 'v$RESOLVED_VERSION'
 
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
+include-commits: true
 
 categories:
   - title: '🚀 Features'
-    labels:
-      - 'feature'
-      - 'enhancement'
+    when:
+      - labels:
+          - 'feature'
+          - 'enhancement'
+      - conventional:
+          types: 
+            - '[Feat]'
+            - '[Feature]'
+            - '[Enhancement]'
   - title: '⚙️ Changes'
-    labels:
-      - 'refactor'
-      - 'revert'
+    when:
+      - labels:
+          - 'refactor'
+          - 'revert'
+      - conventional:
+          types: 
+            - '[Refactor]'
+            - '[Revert]'
   - title: '🐛 Bug Fixes'
-    labels:
-      - 'fix'
-      - 'bugfix'
-      - 'bug'
+    when:
+      - labels:
+          - 'fix'
+          - 'bugfix'
+          - 'bug'
+      - conventional:
+          types: 
+            - '[Fix]'
+            - '[Bugfix]'
+            - '[Bug]'
   - title: '📖 Documentation'
-    labels:
-      - 'documentation'
+    when:
+      - labels:
+          - 'docs'
+      - conventional:
+          types: '[Docs]'
   - title: '🛠️ Maintenance'
-    labels:
-      - 'chore'
-      - 'style'
+    when:
+      - labels:
+        - 'chore'
+        - 'style'
+      - conventional:
+          types: 
+            - '[Chore]'
+            - '[Style]'
 
 exclude-labels:
   - 'ci'
@@ -42,6 +68,9 @@ version-resolver:
   default: 'patch'
 
 template: |
-  ## Changes
+  ## What's Changed
 
   $CHANGES
+
+footer: |
+  [**Full Changelog**](https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG)
