@@ -3,7 +3,7 @@ tag-template: 'v$RESOLVED_VERSION'
 
 change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)'
 category-template: '### $TITLE'
-commit-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ([`$CHANGE_REFERENCE`]($CHANGE_URL))'
+commit-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 
 include-commits: true
