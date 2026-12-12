@@ -2,10 +2,14 @@ name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+category-template: '### $TITLE'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 include-commits: true
 
 categories:
+  - type: pre-exclude
+    when:
+      label: 'ci'
   - title: '🚀 Features'
     when:
       - labels:
@@ -63,9 +67,6 @@ categories:
       label: 'minor'
   - type: 'version-resolver'
     semver-increment: 'patch'
-
-pre-exclude:
-  - 'ci'
 
 template: |
   ## What's Changed
