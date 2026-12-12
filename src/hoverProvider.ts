@@ -3,16 +3,16 @@
  *
  * Owns the per-document YAML AST cache (hovers fire on every cursor move,
  * so parsed documents are reused) and delegates the pure schema-walking to
- * ./tools/hover. The active schema comes from ./schema.
+ * ./lib/hover. The active schema comes from ./schema.
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { pathAtOffset } from './tools/yamlPath';
-import { lookupSchemaPath } from './tools/schemaLookup';
-import { buildHoverText } from './tools/hover';
+import { pathAtOffset } from './lib/yamlPath';
+import { lookupSchemaPath } from './lib/schemaLookup';
+import { buildHoverText } from './lib/hover';
 import { getSchema } from './schema';
-import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './tools/constants';
-import { getConfig } from './tools/config';
+import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './lib/constants';
+import { getConfig } from './lib/config';
 import { isComposeDocument } from './validation';
 
 /** A cached YAML AST together with the document version it was parsed from. */

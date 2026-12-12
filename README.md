@@ -156,7 +156,7 @@ git push --follow-tags
 │   ├── validation.ts                  # compose-file recognition and schema diagnostics
 │   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
 │   ├── completionProvider.ts          # editor completion provider (schema-driven IntelliSense)
-│   ├── tools/
+│   ├── lib/
 │   │   ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
 │   │   ├── hover.ts                   # pure schema-hover logic (path resolution, $ref, Markdown)
 │   │   └── logging.ts                 # output-channel logging

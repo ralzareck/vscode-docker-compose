@@ -18,10 +18,10 @@ const SUITE = 'hover.test';
 // src/hover.ts pulls in ./logging, which reads the vscode configuration: a
 // minimal vscode stub must be installed BEFORE the hover module is loaded.
 installVscodeStub({ workspace: { getConfiguration: () => ({ get: () => 'INFO' }) } });
-const { pathAtOffset } = require('../tools/yamlPath');
-const { lookupSchemaPath } = require('../tools/schemaLookup');
-const { getNodeTypes, getNodeAllowedValues } = require('../tools/nodeLookup');
-const { buildHoverText } = require('../tools/hover');
+const { pathAtOffset } = require('../lib/yamlPath');
+const { lookupSchemaPath } = require('../lib/schemaLookup');
+const { getNodeTypes, getNodeAllowedValues } = require('../lib/nodeLookup');
+const { buildHoverText } = require('../lib/hover');
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.

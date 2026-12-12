@@ -5,12 +5,12 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isComposeFileName, isTooLarge } from './tools/constants';
+import { DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isComposeFileName, isTooLarge } from './lib/constants';
 import { getValidator } from './schema';
-import { log } from './tools/logging';
-import { describeAjvError, extraPropertyOf, filterAjvErrors } from './tools/ajvErrors';
-import { getNode, keyRangeAt, nodeRange, pointerKeys, rangeFromOffsets } from './tools/yamlAst';
-import { getConfig } from './tools/config';
+import { log } from './lib/logging';
+import { describeAjvError, extraPropertyOf, filterAjvErrors } from './lib/ajvErrors';
+import { getNode, keyRangeAt, nodeRange, pointerKeys, rangeFromOffsets } from './lib/yamlAst';
+import { getConfig } from './lib/config';
 
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;

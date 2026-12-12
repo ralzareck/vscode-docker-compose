@@ -1,5 +1,5 @@
 /**
- * Tests for the schema download (src/tools/download.ts): fetchJson against
+ * Tests for the schema download (src/lib/download.ts): fetchJson against
  * local HTTP servers — success, redirects, definitive HTTP errors,
  * unparseable responses (the "Parse Error" class seen behind proxies/VPN),
  * non-JSON bodies, URL-policy refusals and cancellation — plus the

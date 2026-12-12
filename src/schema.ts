@@ -6,15 +6,15 @@
  * and getSchema(). updateSchema() deliberately does not trigger
  * re-validation or show the success message itself — the command wiring in
  * extension.ts does that — so this module has no dependency on the
- * validation module. The network download itself lives in ./tools/download.
+ * validation module. The network download itself lives in ./lib/download.
  */
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
-import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from './tools/constants';
-import { log } from './tools/logging';
-import { CANCELLED_CODE, fetchJson, isTransportError } from './tools/download';
-import { getConfig } from './tools/config';
+import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from './lib/constants';
+import { log } from './lib/logging';
+import { CANCELLED_CODE, fetchJson, isTransportError } from './lib/download';
+import { getConfig } from './lib/config';
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {
