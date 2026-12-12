@@ -4,7 +4,9 @@ tag-template: 'v$RESOLVED_VERSION'
 change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
 category-template: '### $TITLE'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
+
 include-commits: true
+change-authors-exclude-bots: true
 
 categories:
   - type: pre-exclude
@@ -17,7 +19,7 @@ categories:
           - 'enhancement'
       - conventional:
           types: 
-            - 'Feat'
+            - 'feat'
   - title: '⚙️ Changes'
     when:
       - labels:
@@ -25,8 +27,8 @@ categories:
           - 'revert'
       - conventional:
           types: 
-            - 'Refactor'
-            - 'Revert'
+            - 'refactor'
+            - 'revert'
   - title: '🐛 Bug Fixes'
     when:
       - labels:
@@ -35,14 +37,14 @@ categories:
           - 'bug'
       - conventional:
           types: 
-            - 'Fix'
-            - 'Bugfix'
-            - 'Bug'
+            - 'fix'
+            - 'bugfix'
+            - 'bug'
   - title: '📖 Documentation'
     when:
       - label: 'docs'
       - conventional:
-          type: 'Docs'
+          type: 'docs'
   - title: '🛠️ Maintenance'
     when:
       - labels:
@@ -50,8 +52,8 @@ categories:
         - 'style'
       - conventional:
           types: 
-            - 'Chore'
-            - 'Style'
+            - 'chore'
+            - 'style'
 
   - type: 'version-resolver'
     semver-increment: 'major'
