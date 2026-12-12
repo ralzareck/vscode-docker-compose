@@ -1,9 +1,9 @@
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'
 
-change-template: '- $TITLE @$AUTHOR (#$NUMBER)'
+change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)'
 category-template: '### $TITLE'
-commit-template: '- $TITLE @$AUTHOR ([`$COMMIT_SHA_SHORT`]($COMMIT_URL))'
+commit-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR ([`$CHANGE_REFERENCE`]($CHANGE_URL))'
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 
 include-commits: true
