@@ -41,7 +41,8 @@ categories:
       - labels:
           - 'docs'
       - conventional:
-          types: '[Docs]'
+          types: 
+            - '[Docs]'
   - title: '🛠️ Maintenance'
     when:
       - labels:
