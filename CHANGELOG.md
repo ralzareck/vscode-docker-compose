@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.1]
+
+### Changed
+- **Refactor code for more readability**: extract ajv error helpers and YAML AST helpers from `validation.ts`, split tools/hover into YAML path walking, schema lookup and rendering, extract the schema download from `schema.ts`, deduplicate the test harness and split the download tests and add a config accessor.
+
 ## [0.6.0]
 
 ### Added
