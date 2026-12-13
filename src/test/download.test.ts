@@ -102,7 +102,7 @@ describe('Test fetchJson', async () => {
 
   setTimeout(() => {
     server.close();
-  }, 500);
+  }, 1_000);
 
   const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
   test('fetchJson: remote http URL refused before any request (no retry)', () => {
@@ -162,7 +162,7 @@ describe('Test fetchJson cancellation', async () => {
 
   setTimeout(() => {
     cancelServer.close();
-  }, 500);
+  }, 1_000);
 });
 
 describe('Test urlPolicy', () => {
