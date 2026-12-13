@@ -11,14 +11,14 @@
  *
  * Run with `npm test`.
  */
+import { describe, test, expect, vi } from 'vitest';
+
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscodeTextmate from 'vscode-textmate';
 import * as oniguruma from 'vscode-oniguruma';
-import { SAMPLE_GRAMMAR_TEST } from './samples';
-import { check, start, finish } from './support';
 
-const SUITE = 'grammar.test';
+import { SAMPLE_GRAMMAR_TEST } from './samples';
 
 const repo = path.join(__dirname, '..', '..');
 
@@ -72,61 +72,78 @@ async function tokenize(sampleText: string): Promise<Record<string, Set<string>>
   return found;
 }
 
-/**
- * Run the suite: validate a variety of documents and check the diagnostics.
- * Each check() prints a PASS/FAIL line and counts failures for the final exit.
- */
-function suiteTest(): void {
-  (async () => {
+describe('Test Compose grammar tokenization', async () => {
+  const found = await tokenize(SAMPLE_GRAMMAR_TEST);
+  const checks: Array<[string, string[]]> = [
+    ['keyword.control.docker-compose', ['version', 'services', 'networks', 'volumes', 'name', 'x-common']],
+    ['entity.name.type.docker-compose', ['web', 'db', 'frontend', 'data']],
+    ['entity.name.function.docker-compose', ['restart', 'environment', 'image', 'build', 'ports', 'depends_on', 'healthcheck', 'volumes', 'networks', 'deploy', 'driver', 'external']],
+    ['constant.character.docker-compose', ['context', 'dockerfile', 'target', 'condition', 'test', 'interval', 'replicas', 'resources', 'limits', 'memory', 'aliases']],
+    ['constant.character.set.regexp.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
+    ['variable.other.docker-compose', ['${HOME}']]
+  ];
 
-    start(SUITE);
-    const found = await tokenize(SAMPLE_GRAMMAR_TEST);
+  for (const [scope, needles] of checks) {
+    const got = found[scope] || new Set<string>();
+    const missing = needles.filter(n => !got.has(n));
 
-    // Every listed token must appear under its injection scope.
-    const checks: Array<[string, string[]]> = [
-      ['keyword.control.docker-compose', ['services', 'networks', 'volumes', 'name', 'x-common']],
-      ['entity.name.type.docker-compose', ['web', 'db', 'frontend', 'data']],
-      ['entity.name.function.docker-compose', ['image', 'build', 'depends_on', 'healthcheck', 'external', 'driver', 'restart', 'environment', 'volumes']],
-      ['constant.character.docker-compose', ['condition', 'aliases', 'test', 'interval', 'replicas', 'resources', 'limits']],
-      ['constant.character.set.regexp.docker-compose', ['always', 'unless-stopped', 'service_healthy']],
-      ['variable.other.docker-compose', ['${HOME}']]
-    ];
-    for (const [scope, needles] of checks) {
-      const got = found[scope] || new Set<string>();
-      const missing = needles.filter(n => !got.has(n));
-      check(`injection scope ${scope}`, missing.length === 0, missing.length ? `missing: ${missing.join(', ')}` : got.size + ' distinct tokens');
-    }
+    test(`Compose injection scope -> ${scope}: Got ${got.size}/${needles.length} distinct tokens`, () => {
+      expect(missing, `Missing: ${missing.join(', ')}`).toHaveLength(0);
+    });
+  }
+});
 
-    // Second-layer element scope: service/network/volume names get it, known
-    // attribute keys (image, context, deploy) do not.
-    const elementKeys = found['entity.name.type.docker-compose'] || new Set<string>();
-    check('element keys: second-layer service/network names scoped, attribute keys not',
-      ['web', 'db', 'frontend', 'data'].every(k => elementKeys.has(k)) &&
-      !elementKeys.has('image') && !elementKeys.has('context') && !elementKeys.has('deploy'),
-      [...elementKeys].join(', '));
+describe('Test YAML grammar tokenization', async () => {
+  const found = await tokenize(SAMPLE_GRAMMAR_TEST);
 
-    // Include-order precedence: at exactly 2 spaces, an attribute key matches
-    // both element and attribute patterns, and attribute-keys (listed first)
-    // must win.
-    const attributeKeys = found['entity.name.function.docker-compose'] || new Set<string>();
-    check('attribute keys: 2-space attribute keys resolve to attribute scope (include-order precedence)',
-      attributeKeys.has('restart') && attributeKeys.has('environment') && !elementKeys.has('restart'));
-
-    // The bundled YAML fork must keep doing its job underneath the injections.
+  test('YAML scope -> comments still highlighted', () => {
     const commentTokens = [...(found['comment.line.number-sign.docker-compose'] || new Set<string>())];
-    check('base YAML: comments still highlighted', commentTokens.some(t => t.includes('syntax test')), commentTokens.join(' | '));
-    check('base YAML: double-quoted strings still highlighted',
-      (found['string.quoted.double.docker-compose'] || new Set<string>()).has('8080:80') &&
-      (found['string.quoted.double.docker-compose'] || new Set<string>()).has('3.9'));
-    check('base YAML: numbers still highlighted', (found['constant.numeric.integer.docker-compose'] || new Set<string>()).has('3'));
-    check('base YAML: booleans still highlighted', (found['constant.language.boolean.docker-compose'] || new Set<string>()).has('true'));
-    check('base YAML: mapping keys still highlighted', (found['entity.name.tag.docker-compose'] || new Set<string>()).has('db'));
-
-    finish(SUITE);
-  })().catch((error: Error) => {
-    console.error('ERROR:', error.message);
-    process.exit(2);
+    expect(commentTokens).toContain(' docker-compose syntax test');
   });
-}
 
-suiteTest();
+  test('YAML scope -> double-quoted strings still highlighted', () => {
+    const stringDoubleQuotedTokens = [...(found['string.quoted.double.docker-compose'] || new Set<string>())];
+    expect(stringDoubleQuotedTokens).toContain('8080:80');
+    expect(stringDoubleQuotedTokens).toContain('CMD');
+  });
+
+  test('YAML scope -> single-quoted strings still highlighted', () => {
+    const stringSingleQuotedTokens = [...(found['string.quoted.single.docker-compose'] || new Set<string>())];
+    expect(stringSingleQuotedTokens).toContain('3.9');
+  });
+
+  test('YAML scope -> numbers still highlighted', () => {
+    const numberTokens = [...(found['constant.numeric.integer.docker-compose'] || new Set<string>())];
+    expect(numberTokens).toContain('3');
+  });
+
+  test('YAML scope -> booleans still highlighted', () => {
+    const booleanTokens = [...(found['constant.language.boolean.docker-compose'] || new Set<string>())];
+    expect(booleanTokens).toContain('true');
+  });
+
+  test('YAML scope -> mapping keys still highlighted', () => {
+    const booleanTokens = [...(found['entity.name.tag.docker-compose'] || new Set<string>())];
+    expect(booleanTokens).toContain('db');
+  });
+});
+
+describe('Test entity.name.type.docker-compose scope', async () => {
+  const found = await tokenize(SAMPLE_GRAMMAR_TEST);
+
+  test('element keys: second-layer service/network resolve to element scoped', () => {
+    const elementKeys = [...(found['entity.name.type.docker-compose'] || new Set<string>())];
+    expect(elementKeys).toEqual(['web', 'db', 'frontend', 'data']);
+    expect(elementKeys).not.toContain('image');
+    expect(elementKeys).not.toContain('context');
+    expect(elementKeys).not.toContain('deploy');
+  });
+
+  test('attribute keys: second-layer attribute keys resolve to attribute scope (include-order precedence)', () => {
+    const elementKeys = [...(found['entity.name.type.docker-compose'] || new Set<string>())];
+    const attributeKeys = [...(found['entity.name.function.docker-compose'] || new Set<string>())];
+    expect(attributeKeys).toContain('restart');
+    expect(attributeKeys).toContain('environment');
+    expect(elementKeys).not.toContain('restart');
+  });
+});
