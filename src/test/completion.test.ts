@@ -9,7 +9,6 @@
  */
 import { describe, test, expect, vi, it } from 'vitest';
 import * as path from 'path';
-import { check, start, finish } from './support';
 
 import { loadValidator, getSchema } from '../schema';
 import { provideCompletionItems } from '../completionProvider';
@@ -104,7 +103,7 @@ function labels(items: any[] | null): string[] {
 
 
 describe('Test completion', () => {
-  const rootDoc = 'serv'
+  const rootDoc = 'serv';
   test('real bundled schema loaded for the test', () => {
     const schema = getSchema();
     expect(schema).not.toBeNull();

@@ -1,18 +1,4 @@
 /**
- * Shared test harness for the test suites: the Module._load hook that
- * serves a `vscode` stub to the extension modules (which only exist inside a
- * VS Code host), plus fake document/URI helpers used by more than one suite.
- */
-import { createRequire } from 'module';
-
-/**
- * Real Node require(), usable from both the plain-Node (CJS) suites and the
- * vitest (ESM) suite: needed to load the compiled dist/ modules through
- * Module._load so that the vscode stub hook applies to them.
- */
-export const nodeRequire = createRequire(process.cwd() + '/');
-
-/**
  * Fake Uri with the fields the extension reads (fsPath, scheme) plus a
  * toString() for the URI-keyed caches.
  * @param fsPath The file system path.
