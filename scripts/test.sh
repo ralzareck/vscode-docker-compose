@@ -16,10 +16,10 @@ set -eu
 
 case "${1:-}" in
     extension|download|grammar|hover|completion|symbol)
-        npx vitest run src/test/${1:-}.test.ts
+        npx vitest run ${1:-}
     ;;
     all)
-        npx vitest run src/
+        npx vitest run
     ;;
     *)
         echo "usage: $0 extension|download|grammar|hover|completion|symbol|all" >&2
