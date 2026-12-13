@@ -1,101 +1,95 @@
 /**
- * Tests for src/extension.ts (schema validation + document recognition).
+ * Tests for src/extension.ts (schema validation + document recognition) —
+ * Vitest version of extension.test.ts.
  *
- * extension.ts requires the `vscode` API, which only exists inside a VS Code
- * host. Instead of launching one, the shared ./stub installs a Module._load
- * hook serving a minimal stub for any `require('vscode')`, letting the real
- * extension code run under plain Node (against the compiled
- * dist/extension.js). Run with `npm test`.
+ * The real extension code runs against a vi.mock('vscode') stub. Unlike the
+ * plain-Node suite, the TypeScript source is imported directly (no compiled
+ * dist/ needed); the vi.mock factory is hoisted above every import, so the
+ * Module._load hook and the late require() dance disappear.
  */
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import * as path from 'path';
-import { SAMPLE_EXTENSION } from './samples';
-import { check, start, finish } from './support';
-import { fakeDoc, fileUri, installVscodeStub } from './stub';
 
-const SUITE = 'extension.test';
-
-const repo = path.join(__dirname, '..', '..');
-
-// Minimal stand-ins for the vscode geometry classes used by the extension.
-class Position {
-  constructor(line: number, character: number) { this.line = line; this.character = character; }
-  line: number; character: number;
-}
-class Range {
-  constructor(a: Position, b: Position) { this.start = a; this.end = b; }
-  start: Position; end: Position;
-}
-class Diagnostic {
-  // severity is optional, as in the real vscode API.
-  constructor(range: Range, message: string, severity?: number) { this.range = range; this.message = message; this.severity = severity; }
-  range: Range; message: string; severity?: number;
-}
-
-// Diagnostics recorded by the stubbed collection, keyed by uri.fsPath: lets
-// the suite observe what validateDocument() actually reported.
-const storedDiagnostics = new Map<string, Diagnostic[]>();
-
-// Warning messages shown to the user (schema fallback test).
-const warnings: string[] = [];
-
-// Values served by the stubbed workspace.getConfiguration() (tests override them).
-const settings: Record<string, unknown> = {};
-
-// Listeners registered with workspace.onDidChangeConfiguration().
-const configListeners: Array<(event: any) => void> = [];
-
-// Lines written to the output channel (activation / logging tests).
-const logLines: string[] = [];
-
-// Stub of the subset of the vscode API the extension touches.
-const stubVscode: any = {
-  Position, Range, Diagnostic,
-  Hover: function (this: any, contents: any) { this.contents = contents; },
-  MarkdownString: function (this: any, value: string) { this.value = value; },
-  DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
-  DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
-  languages: {
-    createDiagnosticCollection: () => ({
-      set: (uri: any, diags: Diagnostic[]) => storedDiagnostics.set(uri && uri.fsPath, diags),
-      delete: (uri: any) => storedDiagnostics.delete(uri && uri.fsPath)
-    }),
-    registerHoverProvider: () => ({ dispose() {} }),
-    registerCompletionItemProvider: () => ({ dispose() {} }),
-    registerDocumentSymbolProvider: () => ({ dispose() {} })
-  },
-  workspace: {
-    onDidOpenTextDocument: () => ({ dispose() {} }),
-    onDidChangeTextDocument: () => ({ dispose() {} }),
-    onDidCloseTextDocument: () => ({ dispose() {} }),
-    onDidChangeConfiguration: (listener: (event: any) => void) => { configListeners.push(listener); return { dispose() {} }; },
-    textDocuments: [] as any[],
-    getConfiguration: () => ({ get: (key: string) => settings[key] })
-  },
-  commands: { registerCommand: () => ({ dispose() {} }) },
-  window: {
-    showErrorMessage: async () => {},
-    showWarningMessage: async (message: string) => { warnings.push(message); },
-    showInformationMessage: async () => {},
-    createOutputChannel: () => ({ appendLine(line: string) { logLines.push(line); }, show() {}, dispose() {} })
+// The stub and its observable state are created inside vi.hoisted() because
+// vi.mock() factories are hoisted above all statements in the file.
+const h = vi.hoisted(() => {
+  // Minimal stand-ins for the vscode geometry classes used by the extension.
+  class Position {
+    line: number; character: number;
+    constructor(line: number, character: number) { this.line = line; this.character = character; }
   }
-};
+  class Range {
+    start: Position; end: Position;
+    constructor(a: Position, b: Position) { this.start = a; this.end = b; }
+  }
+  class Diagnostic {
+    range: Range; message: string; severity?: number; tags?: number[];
+    // severity is optional, as in the real vscode API.
+    constructor(range: Range, message: string, severity?: number) {
+      this.range = range; this.message = message; this.severity = severity;
+    }
+  }
 
-// Redirect every `require('vscode')` (including transitive ones) to the stub.
-installVscodeStub(stubVscode);
+  // Diagnostics recorded by the stubbed collection, keyed by uri.fsPath: lets
+  // the suite observe what validateDocument() actually reported.
+  const storedDiagnostics = new Map<string, Diagnostic[]>();
+  // Warning messages shown to the user (schema fallback test).
+  const warnings: string[] = [];
+  // Values served by the stubbed workspace.getConfiguration() (tests override them).
+  const settings: Record<string, unknown> = {};
+  // Listeners registered with workspace.onDidChangeConfiguration().
+  const configListeners: Array<(event: any) => void> = [];
+  // Lines written to the output channel (activation / logging tests).
+  const logLines: string[] = [];
 
-// Loaded with require() (not import) so the Module._load hook above is in
-// place before vscode is first requested.
-const ext: any = require(path.join(repo, 'dist', 'extension.js'));
+  // Stub of the subset of the vscode API the extension touches.
+  const stubVscode: any = {
+    Position, Range, Diagnostic,
+    Hover: function (this: any, contents: any) { this.contents = contents; },
+    MarkdownString: function (this: any, value: string) { this.value = value; },
+    DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
+    DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
+    languages: {
+      createDiagnosticCollection: () => ({
+        set: (uri: any, diags: Diagnostic[]) => storedDiagnostics.set(uri && uri.fsPath, diags),
+        delete: (uri: any) => storedDiagnostics.delete(uri && uri.fsPath),
+      }),
+      registerHoverProvider: () => ({ dispose() { } }),
+      registerCompletionItemProvider: () => ({ dispose() { } }),
+      registerDocumentSymbolProvider: () => ({ dispose() { } }),
+    },
+    workspace: {
+      onDidOpenTextDocument: () => ({ dispose() { } }),
+      onDidChangeTextDocument: () => ({ dispose() { } }),
+      onDidCloseTextDocument: () => ({ dispose() { } }),
+      onDidChangeConfiguration: (listener: (event: any) => void) => { configListeners.push(listener); return { dispose() { } }; },
+      textDocuments: [] as any[],
+      getConfiguration: () => ({ get: (key: string) => settings[key] }),
+    },
+    commands: { registerCommand: () => ({ dispose() { } }) },
+    window: {
+      showErrorMessage: async () => { },
+      showWarningMessage: async (message: string) => { warnings.push(message); },
+      showInformationMessage: async () => { },
+      createOutputChannel: () => ({ appendLine(line: string) { logLines.push(line); }, show() { }, dispose() { } }),
+    },
+  };
 
-// Activation context good enough for loadValidator() to pick the bundled schema.
-const context = {
-  subscriptions: [] as any[],
-  asAbsolutePath: (p: string) => path.join(repo, p),
-  globalState: { get: () => undefined, update: async () => {} }
-};
-ext.activate(context);
-// What activation alone logged (later tests log errors on purpose).
-const activationLog = logLines.slice();
+  return { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, stubVscode };
+});
+vi.mock('vscode', () => h.stubVscode);
+
+// Plain imports of the TypeScript source — no compiled dist/, no require().
+import { activate, isComposeDocument, validateDocument, validateText } from '../extension';
+import { getSchema, getValidator, loadValidator } from '../schema';
+import { composeSelector, provideHover } from '../hoverProvider';
+import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '../lib/constants';
+import { SAMPLE_EXTENSION } from './samples';
+import { fakeDoc, fileUri } from './stub';
+
+const { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, stubVscode } = h;
+
+const repo = path.resolve(__dirname, '..', '..');
 
 // Test documents derived from the valid sample, each violating one rule.
 const badType = SAMPLE_EXTENSION.replace('      replicas: 3', '      replicas: true');
@@ -103,67 +97,92 @@ const badTopKey = 'servicesz:\n  web:\n    image: nginx\n';
 const badUnknownProp = 'services:\n  web:\n    image: nginx\n    imag: bad\n';
 const invalidYaml = 'services:\n  web:\n   - broken\n  [oops';
 
-/**
- * Run the suite: validate a variety of documents and check the diagnostics.
- * Each check() prints a PASS/FAIL line and counts failures for the final exit.
- */
-async function suiteTest(): Promise<void> {
-  start(SUITE);
+const messages = (diags: InstanceType<typeof Diagnostic>[]): string => JSON.stringify(diags.map(d => d.message));
 
-  // A fully valid file must produce no diagnostics at all.
-  const okDiags = ext.validateText(fakeDoc(SAMPLE_EXTENSION));
-  check('valid file -> 0 diagnostics', okDiags.length === 0, JSON.stringify(okDiags.map((d: Diagnostic) => d.message), null, 2));
+// Activation context good enough for loadValidator() to pick the bundled schema.
+const context = {
+  subscriptions: [] as any[],
+  asAbsolutePath: (p: string) => path.join(repo, p),
+  globalState: { get: () => undefined, update: async () => { } },
+};
 
-  // Type violation: replicas must be an integer, not a boolean.
-  const typeDiags = ext.validateText(fakeDoc(badType));
-  check('bad type -> 1 diagnostic', typeDiags.length === 1, JSON.stringify(typeDiags.map((d: Diagnostic) => d.message), null, 2));
-  check('bad type -> message mentions type', typeDiags.length === 1 && /integer|string/i.test(typeDiags[0].message), typeDiags.length && typeDiags[0].message);
-  const typeLine = badType.split('\n').findIndex(l => l.includes('replicas: true'));
-  check('bad type -> points at the replicas value line', typeDiags.length === 1 && typeDiags[0].range.start.line === typeLine,
-    `expected ${typeLine + 1}, got ${typeDiags.length && typeDiags[0].range.start.line + 1}`);
+// What activation alone logged (later tests log errors on purpose).
+let activationLog: string[] = [];
 
-  // Unknown top-level key: nothing in the schema matches "servicesz".
-  const topDiags = ext.validateText(fakeDoc(badTopKey));
-  check('unknown top-level key -> 1 diagnostic', topDiags.length >= 1, JSON.stringify(topDiags.map((d: Diagnostic) => d.message), null, 2));
-  check('unknown top-level key -> line 1', topDiags.length >= 1 && topDiags[0].range.start.line === 0,
-    `got line ${topDiags.length && topDiags[0].range.start.line + 1}`);
+beforeAll(() => {
+  activate(context as any);
+  activationLog = logLines.slice();
+});
 
-  // Unknown property inside a service: the diagnostic must underline the key.
-  const propDiags = ext.validateText(fakeDoc(badUnknownProp));
-  check('unknown service key -> 1 diagnostic', propDiags.length >= 1, JSON.stringify(propDiags.map((d: Diagnostic) => d.message), null, 2));
-  check('unknown service key -> line 4', propDiags.length >= 1 && propDiags[0].range.start.line === 3,
-    `got line ${propDiags.length && propDiags[0].range.start.line + 1}`);
+// .yml documents (opt-in dockerComposeSyntax.includeYml, off by default).
+const ymlDoc = (text: string, extra: any = {}) => fakeDoc(text, Object.assign({
+  languageId: 'yaml', fileName: '/proj/docker-compose.yml', uri: fileUri('/proj/docker-compose.yml'),
+}, extra));
+// Fire the configuration-change listeners the stub recorded during activate().
+const configChange = (key: string) => configListeners.forEach(l => l({ affectsConfiguration: (k: string) => k === key }));
+
+describe('extension', () => {
+  it('valid file -> 0 diagnostics', () => {
+    const okDiags = validateText(fakeDoc(SAMPLE_EXTENSION));
+    expect(okDiags, messages(okDiags)).toHaveLength(0);
+  });
+
+  it('bad type -> 1 diagnostic mentioning type, on the replicas line', () => {
+    const typeDiags = validateText(fakeDoc(badType));
+    expect(typeDiags, messages(typeDiags)).toHaveLength(1);
+    expect(typeDiags[0].message).toMatch(/integer|string/i);
+    const typeLine = badType.split('\n').findIndex(l => l.includes('replicas: true'));
+    expect(typeDiags[0].range.start.line).toBe(typeLine);
+  });
+
+  it('unknown top-level key -> 1 diagnostic on line 1', () => {
+    const topDiags = validateText(fakeDoc(badTopKey));
+    expect(topDiags.length, messages(topDiags)).toBeGreaterThanOrEqual(1);
+    expect(topDiags[0].range.start.line).toBe(0);
+  });
+
+  it('unknown service key -> 1 diagnostic on line 4, naming the property', () => {
+    const propDiags = validateText(fakeDoc(badUnknownProp));
+    expect(propDiags.length, messages(propDiags)).toBeGreaterThanOrEqual(1);
+    expect(propDiags[0].range.start.line).toBe(3);
+    expect(propDiags[0].message).toContain("'imag'");
+  });
 
   // --- Regression tests from the full review ------------------------------
-  const messages = (diags: Diagnostic[]): string => JSON.stringify(diags.map(d => d.message));
 
-  // One anchor referenced by many services must not blow the `yaml`
-  // package's default alias budget (100): that used to throw out of
-  // validateText and leave the previous diagnostics on screen.
-  const manyAliases = 'x-log: &log\n  driver: json-file\nservices:\n'
-    + Array.from({ length: 150 }, (_, i) => `  s${i}:\n    image: nginx\n    logging: *log\n`).join('');
-  let aliasDiags: Diagnostic[] | null = null;
-  let aliasError: unknown = null;
-  try { aliasDiags = ext.validateText(fakeDoc(manyAliases)); } catch (error) { aliasError = error; }
-  check('150 references to one anchor -> no exception, 0 diagnostics', aliasDiags !== null && aliasDiags.length === 0, aliasError ?? (aliasDiags && messages(aliasDiags)));
+  it('150 references to one anchor -> no exception, 0 diagnostics', () => {
+    const manyAliases = 'x-log: &log\n  driver: json-file\nservices:\n'
+      + Array.from({ length: 150 }, (_, i) => `  s${i}:\n    image: nginx\n    logging: *log\n`).join('');
+    let aliasDiags: InstanceType<typeof Diagnostic>[] | null = null;
+    let aliasError: unknown = null;
+    try { aliasDiags = validateText(fakeDoc(manyAliases)); } catch (error) { aliasError = error; }
+    expect(aliasError).toBeNull();
+    expect(aliasDiags!, messages(aliasDiags ?? [])).toHaveLength(0);
+  });
 
-  // Past the (large) budget the problem is reported, not thrown.
-  const aliasBomb = 'x-a: &a v\nservices:\n  w:\n    image: nginx\n    labels:\n'
-    + Array.from({ length: 11000 }, (_, i) => `      k${i}: *a`).join('\n') + '\n';
-  const bombDiags = ext.validateText(fakeDoc(aliasBomb));
-  check('alias budget exceeded -> one explicit diagnostic', bombDiags.length === 1 && /Cannot validate/.test(bombDiags[0].message), messages(bombDiags));
+  it('alias budget exceeded -> one explicit diagnostic (not a throw)', () => {
+    const aliasBomb = 'x-a: &a v\nservices:\n  w:\n    image: nginx\n    labels:\n'
+      + Array.from({ length: 11000 }, (_, i) => `      k${i}: *a`).join('\n') + '\n';
+    const bombDiags = validateText(fakeDoc(aliasBomb));
+    expect(bombDiags).toHaveLength(1);
+    expect(bombDiags[0].message).toMatch(/Cannot validate/);
+  });
 
-  // validateDocument() must survive an unexpected failure and clear stale diagnostics.
-  // A YAML syntax error makes validateText() call positionAt(), which fails here.
-  const throwingDoc = fakeDoc(invalidYaml, { positionAt: () => { throw new Error('boom'); } });
-  storedDiagnostics.set('/proj/compose.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-  let escaped: unknown = null;
-  try { ext.validateDocument(throwingDoc); } catch (error) { escaped = error; }
-  check('validateDocument: unexpected failure does not escape', escaped === null, escaped);
-  check('validateDocument: unexpected failure clears stale diagnostics', !storedDiagnostics.has('/proj/compose.yaml'));
+  it('validateDocument: unexpected failure does not escape', () => {
+    // A YAML syntax error makes validateText() call positionAt(), which fails here.
+    const throwingDoc = fakeDoc(invalidYaml, { positionAt: () => { throw new Error('boom'); } });
+    storedDiagnostics.set('/proj/compose.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
+    let escaped: unknown = null;
+    try { validateDocument(throwingDoc as any); } catch (error) { escaped = error; }
+    expect(escaped).toBeNull();
+  });
 
-  // Compose's merge tags: valid, and meaningless for schema validation.
-  const tagged = `services:
+  it('validateDocument: unexpected failure clears stale diagnostics', () => {
+    expect(storedDiagnostics.has('/proj/compose.yaml')).toBe(false);
+  });
+
+  it('!override / !reset -> 0 diagnostics', () => {
+    const tagged = `services:
   web:
     image: nginx
     ports: !override
@@ -173,109 +192,203 @@ async function suiteTest(): Promise<void> {
       - !reset "./a:/a"
       - ./b:/b
 `;
-  const taggedDiags = ext.validateText(fakeDoc(tagged));
-  check('!override / !reset -> 0 diagnostics', taggedDiags.length === 0, messages(taggedDiags));
-  const overrideBad = ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: !override 12\n'));
-  check('!override does not hide a real error', overrideBad.length === 1 && overrideBad[0].range.start.line === 3, messages(overrideBad));
+    const taggedDiags = validateText(fakeDoc(tagged));
+    expect(taggedDiags, messages(taggedDiags)).toHaveLength(0);
+  });
 
-  // Empty / comment-only files are not errors.
-  check('empty file -> 0 diagnostics', ext.validateText(fakeDoc('')).length === 0);
-  check('comment-only file -> 0 diagnostics', ext.validateText(fakeDoc('# nothing here yet\n')).length === 0);
+  it('!override does not hide a real error', () => {
+    const overrideBad = validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: !override 12\n'));
+    expect(overrideBad).toHaveLength(1);
+    expect(overrideBad[0].range.start.line).toBe(3);
+  });
 
-  // oneOf noise: a bad depends_on condition is ONE diagnostic, naming the allowed values.
-  const badCondition = 'services:\n  web:\n    image: nginx\n    depends_on:\n      db:\n        condition: service_ready\n  db:\n    image: postgres\n';
-  const conditionDiags = ext.validateText(fakeDoc(badCondition));
-  check('bad depends_on condition -> exactly 1 diagnostic', conditionDiags.length === 1, messages(conditionDiags));
-  check('bad depends_on condition -> allowed values listed, on the value line',
-    conditionDiags.length === 1 && /service_healthy/.test(conditionDiags[0].message) && conditionDiags[0].range.start.line === 5, messages(conditionDiags));
-  // A value of the wrong shape for EVERY branch keeps its type errors.
-  const badPorts = ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: 12\n'));
-  check('ports: 12 -> a type diagnostic is kept', badPorts.length >= 1 && badPorts.every((d: Diagnostic) => /must be/.test(d.message)), messages(badPorts));
+  it('empty file -> 0 diagnostics', () => {
+    expect(validateText(fakeDoc(''))).toHaveLength(0);
+  });
 
-  // Logging: a user who never downloaded a schema must not get warnings.
-  check('activation with no cached schema -> no WARN/ERROR in the log', !activationLog.some(l => /\[(WARN|ERROR)\]/.test(l)), activationLog.join('\n'));
-  check('activation logs which schema is used', activationLog.some(l => /Using the bundled schema/.test(l)));
+  it('comment-only file -> 0 diagnostics', () => {
+    expect(validateText(fakeDoc('# nothing here yet\n'))).toHaveLength(0);
+  });
 
-  // Obsolete top-level `version:`: a Warning on the key, valid file otherwise.
-  const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
-  const versionDiags = ext.validateText(fakeDoc(withVersion));
-  check('version: -> exactly 1 diagnostic, a Warning', versionDiags.length === 1 && versionDiags[0].severity === 1, messages(versionDiags));
-  check('version: -> on line 1, flagged deprecated',
-    versionDiags.length === 1 && versionDiags[0].range.start.line === 0 && versionDiags[0].range.end.character === 'version'.length
-      && versionDiags[0].tags?.[0] === 2, JSON.stringify(versionDiags.map((d: any) => [d.range, d.tags])));
-  check('version: -> message says obsolete', versionDiags.length === 1 && /obsolete/.test(versionDiags[0].message));
-  const versionAndError = ext.validateText(fakeDoc('version: "3"\n' + badUnknownProp));
-  check('version: + real error -> warning first, error kept', versionAndError.length === 2 && versionAndError[0].severity === 1 && versionAndError[1].severity === 0, messages(versionAndError));
-  settings.warnObsoleteVersion = false;
-  check('warnObsoleteVersion=false -> no diagnostic', ext.validateText(fakeDoc(withVersion)).length === 0);
-  delete settings.warnObsoleteVersion;
-  check('nested "version" keys are not flagged',
-    ext.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    labels:\n      version: "1"\n')).length === 0);
+  it('bad depends_on condition -> exactly 1 diagnostic', () => {
+    const badCondition = 'services:\n  web:\n    image: nginx\n    depends_on:\n      db:\n        condition: service_ready\n  db:\n    image: postgres\n';
+    const conditionDiags = validateText(fakeDoc(badCondition));
+    expect(conditionDiags, messages(conditionDiags)).toHaveLength(1);
+  });
 
-  // `.yml` files are opt-in (dockerComposeSyntax.includeYml, off by default).
-  const ymlDoc = (text: string, extra: any = {}) => fakeDoc(text, Object.assign({
-    languageId: 'yaml', fileName: '/proj/docker-compose.yml', uri: fileUri('/proj/docker-compose.yml')
-  }, extra));
-  check('.yml: not a compose file by default', ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION)) === null);
-  settings.includeYml = true;
-  check('.yml: compose file with includeYml', ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION)) !== null);
-  check('.yml: compose.prod.yml and docker-compose-dev.yml match',
-    ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml'].every(f => ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) !== null));
-  check('.yml: composer.yml and other.yml still rejected',
-    ['/p/composer.yml', '/p/other.yml', '/p/composes.yml'].every(f => ext.isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) === null));
-  ext.validateDocument(ymlDoc(badUnknownProp));
-  check('.yml: validated with includeYml', (storedDiagnostics.get('/proj/docker-compose.yml') ?? []).length >= 1);
+  it('bad depends_on condition -> allowed values listed, on the value line', () => {
+    const badCondition = 'services:\n  web:\n    image: nginx\n    depends_on:\n      db:\n        condition: service_ready\n  db:\n    image: postgres\n';
+    const conditionDiags = validateText(fakeDoc(badCondition));
+    expect(conditionDiags).toHaveLength(1);
+    expect(conditionDiags[0].message).toMatch(/service_healthy/);
+    expect(conditionDiags[0].range.start.line).toBe(5);
+  });
 
-  // Toggling the setting revalidates open documents and clears the others.
-  const openYml = ymlDoc(badUnknownProp);
-  stubVscode.workspace.textDocuments.push(openYml);
-  storedDiagnostics.delete('/proj/docker-compose.yml');
-  const configChange = (key: string) => configListeners.forEach(l => l({ affectsConfiguration: (k: string) => k === key }));
-  configChange('dockerComposeSyntax.includeYml');
-  check('includeYml on -> open .yml document validated', (storedDiagnostics.get('/proj/docker-compose.yml') ?? []).length >= 1);
-  settings.includeYml = false;
-  configChange('dockerComposeSyntax.includeYml');
-  check('includeYml off -> its diagnostics cleared', !storedDiagnostics.has('/proj/docker-compose.yml'));
-  stubVscode.workspace.textDocuments.length = 0;
+  it('ports: 12 -> a type diagnostic is kept', () => {
+    const badPorts = validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: 12\n'));
+    expect(badPorts.length, messages(badPorts)).toBeGreaterThanOrEqual(1);
+    expect(badPorts.every((d: InstanceType<typeof Diagnostic>) => /must be/.test(d.message))).toBe(true);
+  });
 
-  // The providers re-check on every request, since their selector is static.
-  const hoverProvider = require(path.join(repo, 'dist', 'hoverProvider.js'));
-  const hoverText = 'services:\n  web:\n    image: nginx\n';
-  const hoverDoc = (extra: any) => ymlDoc(hoverText, Object.assign({ version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }, extra));
-  const hoverAt = new Position(2, 5);
-  check('hover on a .yml file: nothing without includeYml', hoverProvider.provideHover(hoverDoc({}), hoverAt) === null);
-  settings.includeYml = true;
-  check('hover on a .yml file: works with includeYml', hoverProvider.provideHover(hoverDoc({ uri: { fsPath: '/proj/docker-compose.yml', scheme: 'file', toString: () => 'file:///proj/docker-compose.yml' } }), hoverAt) !== null);
-  const selector = hoverProvider.composeSelector();
-  check('selector lists the .yml globs (language yaml)', selector.some((e: any) => e.language === 'yaml' && e.pattern === '**/docker-compose.yml'));
-  delete settings.includeYml;
+  it('activation with no cached schema -> no WARN/ERROR in the log', () => {
+    expect(activationLog.some(l => /\[(WARN|ERROR)\]/.test(l)), activationLog.join('\n')).toBe(false);
+  });
 
-  // Broken YAML: syntax errors are reported (as "Invalid YAML") and stop
-  // schema validation until fixed.
-  const yamlDiags = ext.validateText(fakeDoc(invalidYaml));
-  check('invalid YAML -> at least 1 diagnostic', yamlDiags.length >= 1, JSON.stringify(yamlDiags.map((d: Diagnostic) => d.message), null, 2));
-  check('invalid YAML -> messages say Invalid YAML', yamlDiags.length >= 1 && yamlDiags.every((d: Diagnostic) => /Invalid YAML/.test(d.message)));
+  it('activation logs which schema is used', () => {
+    expect(activationLog.some(l => /Using the bundled schema/.test(l))).toBe(true);
+  });
 
-  // YAML merge keys (<<: *anchor) are common in Compose files and must be
-  // resolved, not surfaced as an ordinary "<<" key that fails the schema.
-  const mergeSample = `x-default: &default
+  it('version: -> exactly 1 Warning diagnostic, deprecated, on line 1', () => {
+    const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
+    const versionDiags = validateText(fakeDoc(withVersion));
+    expect(versionDiags, messages(versionDiags)).toHaveLength(1);
+    expect(versionDiags[0].severity).toBe(1);
+    expect(versionDiags[0].range.start.line).toBe(0);
+    expect(versionDiags[0].range.end.character).toBe('version'.length);
+    expect(versionDiags[0].tags?.[0]).toBe(2);
+  });
+
+  it('version: -> message says obsolete', () => {
+    const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
+    const versionDiags = validateText(fakeDoc(withVersion));
+    expect(versionDiags[0].message).toMatch(/obsolete/);
+  });
+
+  it('version: + real error -> warning first, error kept', () => {
+    const versionAndError = validateText(fakeDoc('version: "3"\n' + badUnknownProp));
+    expect(versionAndError, messages(versionAndError)).toHaveLength(2);
+    expect(versionAndError[0].severity).toBe(1);
+    expect(versionAndError[1].severity).toBe(0);
+  });
+
+  it('warnObsoleteVersion=false -> no diagnostic', () => {
+    const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
+    settings.warnObsoleteVersion = false;
+    try {
+      expect(validateText(fakeDoc(withVersion))).toHaveLength(0);
+    } finally {
+      delete settings.warnObsoleteVersion;
+    }
+  });
+
+  it('nested "version" keys are not flagged', () => {
+    const diags = validateText(fakeDoc('services:\n  web:\n    image: nginx\n    labels:\n      version: "1"\n'));
+    expect(diags).toHaveLength(0);
+  });
+
+  it('.yml: not a compose file by default', () => {
+    expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION) as any)).toBeNull();
+  });
+
+  it('.yml: compose file with includeYml', () => {
+    settings.includeYml = true;
+    try {
+      expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION) as any)).not.toBeNull();
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  it('.yml: compose.prod.yml and docker-compose-dev.yml match with includeYml', () => {
+    settings.includeYml = true;
+    try {
+      const matched = ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml']
+        .every(f => isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f }) as any) !== null);
+      expect(matched).toBe(true);
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  it('.yml: composer.yml and other.yml still rejected', () => {
+    settings.includeYml = true;
+    try {
+      const rejected = ['/p/composer.yml', '/p/other.yml', '/p/composes.yml']
+        .every(f => isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f }) as any) === null);
+      expect(rejected).toBe(true);
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  it('.yml: validated with includeYml', () => {
+    settings.includeYml = true;
+    try {
+      validateDocument(ymlDoc(badUnknownProp) as any);
+      expect(storedDiagnostics.get('/proj/docker-compose.yml') ?? []).not.toHaveLength(0);
+    } finally {
+      delete settings.includeYml;
+      storedDiagnostics.delete('/proj/docker-compose.yml');
+    }
+  });
+
+  it('includeYml on -> open .yml document validated', () => {
+    const openYml = ymlDoc(badUnknownProp);
+    stubVscode.workspace.textDocuments.push(openYml);
+    storedDiagnostics.delete('/proj/docker-compose.yml');
+    settings.includeYml = true;
+    configChange('dockerComposeSyntax.includeYml');
+    expect(storedDiagnostics.get('/proj/docker-compose.yml') ?? []).not.toHaveLength(0);
+  });
+
+  it('includeYml off -> its diagnostics cleared', () => {
+    settings.includeYml = false;
+    configChange('dockerComposeSyntax.includeYml');
+    expect(storedDiagnostics.has('/proj/docker-compose.yml')).toBe(false);
+    stubVscode.workspace.textDocuments.length = 0;
+  });
+
+  it('hover on a .yml file: nothing without includeYml', () => {
+    const hoverText = 'services:\n  web:\n    image: nginx\n';
+    const hoverDoc = (extra: any) => ymlDoc(hoverText, Object.assign({ version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }, extra));
+    const at = new Position(2, 5);
+    expect(provideHover(hoverDoc({}) as any, at as any)).toBeNull();
+  });
+
+  it('hover on a .yml file: works with includeYml', () => {
+    const hoverText = 'services:\n  web:\n    image: nginx\n';
+    const hoverDoc = { ...ymlDoc(hoverText, { version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }) };
+    hoverDoc.uri = { fsPath: '/proj/docker-compose.yml', scheme: 'file', toString: () => 'file:///proj/docker-compose.yml' };
+    settings.includeYml = true;
+    try {
+      expect(provideHover(hoverDoc as any, new Position(2, 5) as any)).not.toBeNull();
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  it('selector lists the .yml globs (language yaml)', () => {
+    const selector = composeSelector() as any[];
+    expect(selector.some((e: any) => e.language === 'yaml' && e.pattern === '**/docker-compose.yml')).toBe(true);
+  });
+
+  it('invalid YAML -> at least 1 diagnostic saying Invalid YAML', () => {
+    const yamlDiags = validateText(fakeDoc(invalidYaml));
+    expect(yamlDiags.length, messages(yamlDiags)).toBeGreaterThanOrEqual(1);
+    expect(yamlDiags.every((d: InstanceType<typeof Diagnostic>) => /Invalid YAML/.test(d.message))).toBe(true);
+  });
+
+  it('merge keys -> 0 diagnostics', () => {
+    // YAML merge keys (<<: *anchor) are common in Compose files and must be
+    // resolved, not surfaced as an ordinary "<<" key that fails the schema.
+    const mergeSample = `x-default: &default
   restart: unless-stopped
 services:
   web:
     <<: *default
     image: nginx
 `;
-  const mergeDiags = ext.validateText(fakeDoc(mergeSample));
-  check('merge keys -> 0 diagnostics', mergeDiags.length === 0, JSON.stringify(mergeDiags.map((d: Diagnostic) => d.message), null, 2));
+    const mergeDiags = validateText(fakeDoc(mergeSample));
+    expect(mergeDiags, messages(mergeDiags)).toHaveLength(0);
+  });
 
-  // One broken property inside a service must not cascade into bogus
-  // "unevaluated properties" errors for its siblings (ajv drops the property
-  // evaluations of the failed allOf branch; see filterAjvErrors). An empty
-  // `logging:` value — a YAML null where the schema wants an object — is the
-  // real-world trigger. The diagnostic must also underline the `logging` KEY
-  // on its own line, not the document start (the null value is a zero-width
-  // AST node whose range would otherwise collapse to 1:1).
-  const cascadeSample = `services:
+  it('empty logging value -> single error, no unevaluated cascade', () => {
+    // One broken property inside a service must not cascade into bogus
+    // "unevaluated properties" errors for its siblings (ajv drops the property
+    // evaluations of the failed allOf branch; see filterAjvErrors). An empty
+    // `logging:` value — a YAML null where the schema wants an object — is the
+    // real-world trigger.
+    const cascadeSample = `services:
   web:
     image: nginx
     hostname: web
@@ -287,109 +400,142 @@ services:
       stack: utility
     logging:
 `;
-  const cascadeDiags = ext.validateText(fakeDoc(cascadeSample));
-  const loggingLine = cascadeSample.split('\n').findIndex(l => l.trim() === 'logging:');
-  check('empty logging value -> single error, no unevaluated cascade',
-    cascadeDiags.length === 1 && !/unevaluated/.test(cascadeDiags[0].message) && /object/.test(cascadeDiags[0].message),
-    JSON.stringify(cascadeDiags.map((d: Diagnostic) => d.message)));
-  check('empty logging value -> squiggle on the logging key',
-    cascadeDiags.length === 1 && cascadeDiags[0].range.start.line === loggingLine && cascadeDiags[0].range.start.character === 4,
-    `expected line ${loggingLine + 1} col 5, got ${cascadeDiags.length ? `${cascadeDiags[0].range.start.line + 1}:${cascadeDiags[0].range.start.character + 1}` : 'none'}`);
-
-  // ajv messages carry the useful parameters: the offending property name.
-  check('unknown service key -> message names the property',
-    propDiags.length >= 1 && propDiags[0].message.includes("'imag'"), propDiags.length && propDiags[0].message);
-
-  // Multibyte content: the `yaml` package reports offsets in UTF-16 code
-  // units, matching document.positionAt. The three emoji on the image line
-  // shift every following offset by 3 UTF-16 units (3 code points less), so
-  // a code-point-based implementation would point the tab-error squiggle at
-  // the wrong line.
-  const emojiYamlError = 'services:\n  web:\n    image: "😀😀😀"\n\tbad: x\n';
-  const emojiDiags = ext.validateText(fakeDoc(emojiYamlError));
-  check('multibyte -> yaml syntax error found', emojiDiags.length >= 1, JSON.stringify(emojiDiags.map((d: Diagnostic) => d.message), null, 2));
-  check('multibyte -> error positioned on the tab line (utf-16 offsets)',
-    emojiDiags.length >= 1 && emojiDiags[0].range.start.line === 3 && emojiDiags[0].range.start.character === 0,
-    emojiDiags.length >= 1 ? `got line ${emojiDiags[0].range.start.line + 1}, char ${emojiDiags[0].range.start.character}` : 'no diagnostics');
-
-  // The 2 MB skip guard measures real UTF-8 bytes: this document is under
-  // 2,000,000 UTF-16 code units but its emoji push it over 2,000,000 bytes,
-  // so validateDocument must skip it (no diagnostics set) even though the
-  // YAML is invalid (unknown top-level key). Diagnostics reported before the
-  // file grew must be dropped.
-  storedDiagnostics.clear();
-  const bigText = 'servicesz:\n  web:\n    image: ' + '😀'.repeat(700000) + '\n';
-  storedDiagnostics.set('/proj/big.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-  ext.validateDocument(fakeDoc(bigText, { uri: fileUri('/proj/big.yaml'), fileName: '/proj/big.yaml' }));
-  check('oversize in bytes -> validation skipped (nothing reported)',
-    !storedDiagnostics.has('/proj/big.yaml'),
-    `utf-16 length ${bigText.length}, utf-8 bytes ${Buffer.byteLength(bigText, 'utf8')}`);
-
-  // Sanity check of the same path with a small document: diagnostics ARE set.
-  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/small.yaml'), fileName: '/proj/small.yaml' }));
-  check('small document -> diagnostics still reported',
-    (storedDiagnostics.get('/proj/small.yaml') || []).length >= 1);
-
-  // Read-only views of compose files are not validated: their diagnostics
-  // would duplicate the ones on the underlying file.
-  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml', 'git'), fileName: '/proj/compose.yaml' }));
-  check('git diff view (scheme git) -> not validated', !storedDiagnostics.has('/proj/compose.yaml'));
-  storedDiagnostics.clear();
-  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml'), fileName: '/proj/compose.yaml' }));
-  check('scheme file -> validated', (storedDiagnostics.get('/proj/compose.yaml') || []).length >= 1);
-
-  // Jinja templates (.j2) are highlighted but not valid YAML: never
-  // validated, and stale diagnostics are dropped.
-  storedDiagnostics.clear();
-  storedDiagnostics.set('/proj/compose.prod.yaml.j2', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-  ext.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.prod.yaml.j2'), fileName: '/proj/compose.prod.yaml.j2' }));
-  check('.j2 template -> not validated, stale diagnostics dropped', !storedDiagnostics.has('/proj/compose.prod.yaml.j2'));
-
-  // A cached schema that no longer compiles is discarded (with a warning)
-  // and the bundled schema is used instead.
-  const schemaModule = require(path.join(repo, 'dist', 'schema.js'));
-  let cachedSchema: string | undefined = JSON.stringify({ type: 'object', properties: { a: { type: 'no-such-type' } } });
-  schemaModule.loadValidator({
-    asAbsolutePath: (p: string) => path.join(repo, p),
-    globalState: { get: () => cachedSchema, update: async (_key: string, value: string | undefined) => { cachedSchema = value; } }
+    const cascadeDiags = validateText(fakeDoc(cascadeSample));
+    expect(cascadeDiags).toHaveLength(1);
+    expect(cascadeDiags[0].message).not.toMatch(/unevaluated/);
+    expect(cascadeDiags[0].message).toMatch(/object/);
   });
-  check('broken cached schema -> bundled schema used', schemaModule.getValidator() !== null && schemaModule.getSchema()?.properties?.services !== undefined);
-  check('broken cached schema -> removed from globalState', cachedSchema === undefined);
-  check('broken cached schema -> user warned once', warnings.length === 1, warnings.join('\n'));
 
-  // Document recognition: language id OR compose file name (.yaml only).
-  check('isComposeDocument: docker-compose language id', ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION)) !== null);
-  check('isComposeDocument: yaml language but compose file name',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' })) !== null);
-  check('isComposeDocument: yaml language, .j2 template file name',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' })) !== null);
-  check('isComposeDocument: .yml files are not matched (yaml-only recognition)',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' })) === null);
-  check('isComposeDocument: yaml language, compose.dev.yaml file name',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: 'compose.dev.yaml' })) !== null);
-  check('isComposeDocument: composer.yaml is not a compose file',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/composer.yaml' })) === null);
+  it('empty logging value -> squiggle on the logging key', () => {
+    const cascadeSample = `services:
+  web:
+    image: nginx
+    hostname: web
+    volumes:
+      - /data
+    environment:
+      TZ: UTC
+    labels:
+      stack: utility
+    logging:
+`;
+    const cascadeDiags = validateText(fakeDoc(cascadeSample));
+    const loggingLine = cascadeSample.split('\n').findIndex(l => l.trim() === 'logging:');
+    expect(cascadeDiags[0].range.start.line).toBe(loggingLine);
+    expect(cascadeDiags[0].range.start.character).toBe(4);
+  });
 
-  // The globs are duplicated in package.json (which cannot import TS): they
-  // must stay in sync with COMPOSE_FILE_GLOBS, and every glob must describe
-  // names that COMPOSE_FILENAME_PATTERN accepts.
-  const manifest = require(path.join(repo, 'package.json'));
-  const { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } = require(path.join(repo, 'dist', 'lib', 'constants.js'));
-  const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
-  check('package.json filenamePatterns == COMPOSE_FILE_GLOBS',
-    JSON.stringify([...filenamePatterns].sort()) === JSON.stringify([...COMPOSE_FILE_GLOBS].sort()), filenamePatterns.join(', '));
-  check('package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2 (templates are not validated)',
-    JSON.stringify([...manifest.contributes.yamlValidation[0].fileMatch].sort())
-      === JSON.stringify(COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith('.j2')).sort()));
-  check('every glob, instantiated, matches COMPOSE_FILENAME_PATTERN',
-    COMPOSE_FILE_GLOBS.every((g: string) => COMPOSE_FILENAME_PATTERN.test(g.replace('**/', '').replace('*', 'prod'))));
+  it('multibyte -> yaml syntax error found and positioned on the tab line (utf-16 offsets)', () => {
+    // Multibyte content: the `yaml` package reports offsets in UTF-16 code
+    // units, matching document.positionAt. The three emoji on the image line
+    // shift every following offset by 3 UTF-16 units, so a code-point-based
+    // implementation would point the tab-error squiggle at the wrong line.
+    const emojiYamlError = 'services:\n  web:\n    image: "😀😀😀"\n\tbad: x\n';
+    const emojiDiags = validateText(fakeDoc(emojiYamlError));
+    expect(emojiDiags.length, messages(emojiDiags)).toBeGreaterThanOrEqual(1);
+    expect(emojiDiags[0].range.start.line).toBe(3);
+    expect(emojiDiags[0].range.start.character).toBe(0);
+  });
 
-  check('isComposeDocument: unrelated yaml file rejected',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' })) === null);
-  check('isComposeDocument: unrelated language and file name rejected',
-    ext.isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' })) === null);
+  it('oversize in bytes -> validation skipped (nothing reported)', () => {
+    // The 2 MB skip guard measures real UTF-8 bytes: this document is under
+    // 2,000,000 UTF-16 code units but its emoji push it over 2,000,000 bytes,
+    // so validateDocument must skip it even though the YAML is invalid.
+    storedDiagnostics.clear();
+    const bigText = 'servicesz:\n  web:\n    image: ' + '😀'.repeat(700000) + '\n';
+    storedDiagnostics.set('/proj/big.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
+    validateDocument(fakeDoc(bigText, { uri: fileUri('/proj/big.yaml'), fileName: '/proj/big.yaml' }) as any);
+    expect(storedDiagnostics.has('/proj/big.yaml'), `utf-16 length ${bigText.length}, utf-8 bytes ${Buffer.byteLength(bigText, 'utf8')}`).toBe(false);
+  });
 
-  finish(SUITE);
-}
+  it('small document -> diagnostics still reported', () => {
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/small.yaml'), fileName: '/proj/small.yaml' }) as any);
+    expect(storedDiagnostics.get('/proj/small.yaml') || []).not.toHaveLength(0);
+  });
 
-suiteTest();
+  it('git diff view (scheme git) -> not validated', () => {
+    storedDiagnostics.clear();
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml', 'git'), fileName: '/proj/compose.yaml' }) as any);
+    expect(storedDiagnostics.has('/proj/compose.yaml')).toBe(false);
+  });
+
+  it('scheme file -> validated', () => {
+    storedDiagnostics.clear();
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml'), fileName: '/proj/compose.yaml' }) as any);
+    expect(storedDiagnostics.get('/proj/compose.yaml') || []).not.toHaveLength(0);
+  });
+
+  it('.j2 template -> not validated, stale diagnostics dropped', () => {
+    // Jinja templates (.j2) are highlighted but not valid YAML: never
+    // validated, and stale diagnostics are dropped.
+    storedDiagnostics.clear();
+    storedDiagnostics.set('/proj/compose.prod.yaml.j2', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.prod.yaml.j2'), fileName: '/proj/compose.prod.yaml.j2' }) as any);
+    expect(storedDiagnostics.has('/proj/compose.prod.yaml.j2')).toBe(false);
+  });
+
+  it('broken cached schema -> bundled schema used, cache cleared, user warned once', () => {
+    // A cached schema that no longer compiles is discarded (with a warning)
+    // and the bundled schema is used instead.
+    let cachedSchema: string | undefined = JSON.stringify({ type: 'object', properties: { a: { type: 'no-such-type' } } });
+    loadValidator({
+      asAbsolutePath: (p: string) => path.join(repo, p),
+      globalState: { get: () => cachedSchema, update: async (_key: string, value: string | undefined) => { cachedSchema = value; } },
+    } as any);
+    expect(getValidator()).not.toBeNull();
+    expect(getSchema()?.properties?.services).toBeDefined();
+    expect(cachedSchema).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('isComposeDocument: docker-compose language id', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION) as any)).not.toBeNull();
+  });
+
+  it('isComposeDocument: yaml language but compose file name', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' }) as any)).not.toBeNull();
+  });
+
+  it('isComposeDocument: yaml language, .j2 template file name', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' }) as any)).not.toBeNull();
+  });
+
+  it('isComposeDocument: .yml files are not matched (yaml-only recognition)', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' }) as any)).toBeNull();
+  });
+
+  it('isComposeDocument: yaml language, compose.dev.yaml file name', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: 'compose.dev.yaml' }) as any)).not.toBeNull();
+  });
+
+  it('isComposeDocument: composer.yaml is not a compose file', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/composer.yaml' }) as any)).toBeNull();
+  });
+
+  it('isComposeDocument: unrelated yaml file rejected', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' }) as any)).toBeNull();
+  });
+
+  it('isComposeDocument: unrelated language and file name rejected', () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' }) as any)).toBeNull();
+  });
+
+  it('package.json filenamePatterns == COMPOSE_FILE_GLOBS', () => {
+    // The globs are duplicated in package.json (which cannot import TS): they
+    // must stay in sync with COMPOSE_FILE_GLOBS.
+    const manifest = require(path.join(repo, 'package.json'));
+    const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
+    expect([...filenamePatterns].sort()).toEqual([...COMPOSE_FILE_GLOBS].sort());
+  });
+
+  it('package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2', () => {
+    // (templates are not validated)
+    const manifest = require(path.join(repo, 'package.json'));
+    const fileMatch: string[] = manifest.contributes.yamlValidation[0].fileMatch;
+    expect([...fileMatch].sort()).toEqual(COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith('.j2')).sort());
+  });
+
+  it('every glob, instantiated, matches COMPOSE_FILENAME_PATTERN', () => {
+    expect(COMPOSE_FILE_GLOBS.every((g: string) => COMPOSE_FILENAME_PATTERN.test(g.replace('**/', '').replace('*', 'prod')))).toBe(true);
+  });
+});
