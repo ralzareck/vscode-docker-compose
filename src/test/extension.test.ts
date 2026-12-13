@@ -86,6 +86,7 @@ import { composeSelector, provideHover } from '../hoverProvider';
 import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '../lib/constants';
 import { SAMPLE_EXTENSION } from './samples';
 import { fakeDoc, fileUri } from './stub';
+import manifest from '../../package.json';
 
 const { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, stubVscode } = h;
 
@@ -523,14 +524,12 @@ services:
   it('package.json filenamePatterns == COMPOSE_FILE_GLOBS', () => {
     // The globs are duplicated in package.json (which cannot import TS): they
     // must stay in sync with COMPOSE_FILE_GLOBS.
-    const manifest = require(path.join(repo, 'package.json'));
     const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
     expect([...filenamePatterns].sort()).toEqual([...COMPOSE_FILE_GLOBS].sort());
   });
 
   it('package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2', () => {
     // (templates are not validated)
-    const manifest = require(path.join(repo, 'package.json'));
     const fileMatch: string[] = manifest.contributes.yamlValidation[0].fileMatch;
     expect([...fileMatch].sort()).toEqual(COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith('.j2')).sort());
   });
