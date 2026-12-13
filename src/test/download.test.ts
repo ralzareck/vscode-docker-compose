@@ -6,7 +6,7 @@
  * urlPolicyError() unit checks. Split out of extension.test, which keeps the
  * validation/document-recognition coverage. Run with `npm test`.
  */
-import { describe, test, expect, vi } from 'vitest';
+import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
 import * as path from 'path';
 
 import { fetchJson, urlPolicyError } from '../lib/download';
@@ -20,10 +20,11 @@ vi.mock('vscode', () => ({
   workspace: { getConfiguration: () => ({ get: () => 'INFO' }) },
 }));
 
-describe('Test fetchJson', async () => {
+describe('Test fetchJson', () => {
   const http = require('http');
 
   const requests: string[] = [];
+
   const server = http.createServer((req: any, res: any) => {
     requests.push(req.url);
     if (req.url === '/redirect') {
@@ -56,8 +57,12 @@ describe('Test fetchJson', async () => {
       res.end('{"$id":"https://example.test/schema.json"}');
     }
   });
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+
+  let base: string = '';
+  beforeAll(async () => {
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
 
   test('fetchJson: parses a JSON body', async () => {
     const okFetched = await fetchJson(`${base}/schema.json`);
@@ -100,17 +105,17 @@ describe('Test fetchJson', async () => {
     expect(remoteRedirectAttempts).toBe(1);
   });
 
-  setTimeout(() => {
+  afterAll(() => {
     server.close();
-  }, 1_000);
+  });
 
-  const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
-  test('fetchJson: remote http URL refused before any request (no retry)', () => {
+  test('fetchJson: remote http URL refused before any request (no retry)', async () => {
+    const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
     expect(String(remoteHttp?.message)).toMatch(/use https/);
   });
 })
 
-describe('Test fetchJson cancellation', async () => {
+describe('Test fetchJson cancellation', () => {
   const http = require('http');
 
   // --- Download cancellation: updateSchema() hands fetchJson the progress
@@ -137,8 +142,12 @@ describe('Test fetchJson cancellation', async () => {
     res.write('{"partial":');
     setTimeout(() => res.end('"done"}'), 100);
   });
-  await new Promise<void>(resolve => cancelServer.listen(0, '127.0.0.1', resolve));
-  const cancelBase = `http://127.0.0.1:${cancelServer.address().port}`;
+
+  let cancelBase: string = '';
+  beforeAll(async () => {
+    await new Promise<void>(resolve => cancelServer.listen(0, '127.0.0.1', resolve));
+    cancelBase = `http://127.0.0.1:${cancelServer.address().port}`;
+  });
 
   const preCancelled = fakeToken();
   preCancelled.isCancellationRequested = true;
@@ -160,9 +169,9 @@ describe('Test fetchJson cancellation', async () => {
     expect(live.partial).toBe('done')
   });
 
-  setTimeout(() => {
+  afterAll(() => {
     cancelServer.close();
-  }, 1_000);
+  });
 });
 
 describe('Test urlPolicy', () => {
