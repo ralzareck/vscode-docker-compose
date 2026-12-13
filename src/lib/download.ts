@@ -96,7 +96,7 @@ export async function fetchJson(url: string, token?: vscode.CancellationToken): 
       throw error;
     }
     log(`Schema download failed (${error.message}), retrying once`, 'WARN');
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise(resolve => setTimeout(resolve, 250));
     return fetchJsonOnce(url, 3, token);
   }
 }
