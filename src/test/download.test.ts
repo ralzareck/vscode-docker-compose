@@ -183,11 +183,11 @@ describe('Test urlPolicy', () => {
     expect(urlPolicyError(new URL('http://localhost:8080/x.json'))).toBeNull();
   });
 
-  test('urlPolicy: http to localhost allowed', () => {
+  test('urlPolicy: http to 127.0.0.1 allowed', () => {
     expect(urlPolicyError(new URL('http://127.0.0.1/x.json'))).toBeNull();
   });
 
-  test('urlPolicy: http to localhost allowed', () => {
+  test('urlPolicy: http to [::1] allowed', () => {
     expect(urlPolicyError(new URL('http://[::1]:9000/x.json'))).toBeNull();
   });
 
