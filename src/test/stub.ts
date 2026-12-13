@@ -1,27 +1,4 @@
 /**
- * Shared test harness for the plain-Node suites: the Module._load hook that
- * serves a `vscode` stub to the extension modules (which only exist inside a
- * VS Code host), plus fake document/URI helpers used by more than one suite.
- */
-
-/**
- * Install a Module._load hook serving `stubVscode` for every
- * `require('vscode')`, including transitive ones. Must be called BEFORE the
- * modules under test are loaded (require() them afterwards, not with import).
- * @param stubVscode The object served as the vscode API.
- */
-export function installVscodeStub(stubVscode: any): void {
-  // Required with require() (not import) so that Module._load stays writable:
-  // an `import * as` namespace copy would be read-only under esModuleInterop.
-  const Module: any = require('module');
-  const origLoad = Module._load;
-  Module._load = function (request: string, ...rest: any[]) {
-    if (request === 'vscode') return stubVscode;
-    return origLoad.apply(this, [request, ...rest]);
-  };
-}
-
-/**
  * Fake Uri with the fields the extension reads (fsPath, scheme) plus a
  * toString() for the URI-keyed caches.
  * @param fsPath The file system path.

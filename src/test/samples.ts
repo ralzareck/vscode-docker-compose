@@ -53,7 +53,7 @@ volumes:
  */
 export const SAMPLE_GRAMMAR_TEST = `# docker-compose syntax test
 name: my-stack
-version: "3.9"
+version: '3.9'
 x-common: &default
   restart: unless-stopped
   environment:
