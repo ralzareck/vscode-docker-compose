@@ -8,26 +8,27 @@
  * specific keys and values, and checks the resolved schema path and the
  * rendered Markdown (description, type, allowed values). Run with `npm test`.
  */
+import { describe, test, expect, vi } from 'vitest';
+
 import * as path from 'path';
 import * as fs from 'fs';
 import * as YAML from 'yaml';
+
+import { pathAtOffset } from '../lib/yamlPath';
+import { lookupSchemaPath } from '../lib/schemaLookup';
+import { getNodeTypes, getNodeAllowedValues } from '../lib/nodeLookup';
+import { buildHoverText } from '../lib/hover';
 import { SAMPLE_HOVER } from './samples';
-import { check, start, finish } from './support';
-import { installVscodeStub } from './stub';
-
-const SUITE = 'hover.test';
-
-// The hover modules pull in ./logging, which reads the vscode configuration:
-// a minimal vscode stub must be installed BEFORE the modules are loaded.
-installVscodeStub({ workspace: { getConfiguration: () => ({ get: () => 'INFO' }) } });
-const { pathAtOffset } = require('../lib/yamlPath');
-const { lookupSchemaPath } = require('../lib/schemaLookup');
-const { getNodeTypes, getNodeAllowedValues } = require('../lib/nodeLookup');
-const { buildHoverText } = require('../lib/hover');
 
 const repo = path.join(__dirname, '..', '..');
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
 const schema = JSON.parse(fs.readFileSync(path.join(repo, 'schemas/compose-spec.json'), 'utf8'));
+
+// The hover modules pull in ./logging, which reads the vscode configuration:
+// a minimal vscode stub must be installed BEFORE the modules are loaded.
+vi.mock('vscode', () => ({
+  workspace: { getConfiguration: () => ({ get: () => 'INFO' }) },
+}));
 
 /** 
  * Offset of the nth (1-based) occurrence of `needle` in `text`. 
@@ -60,78 +61,165 @@ function hoverAt(text: string, needle: string, occurrence = 1): { segments: Arra
   return { segments, text: buildHoverText(node, segments || [], schema) };
 }
 
-/**
- * Run the suite: validate a variety of documents and check the diagnostics.
- * Each check() prints a PASS/FAIL line and counts failures for the final exit.
- */
-function suiteTest(): void {
-  start(SUITE);
+describe('Test hover provider', () => {
 
   // Top-level key resolves to the schema's root `services` property.
-  const top = hoverAt(SAMPLE_HOVER, 'services:');
-  check('hover on services -> path', top.segments!.join('.') === 'services', top.segments && top.segments.join('.'));
-  check('hover on services -> description', !!top.text && /services/i.test(top.text), top.text);
+  test('hover on services -> path', () => {
+    const top = hoverAt(SAMPLE_HOVER, 'services:');
+    expect(top.segments).toBeInstanceOf(Array);
+    expect(top.segments!.join('.')).toBe('services');
+  });
+
+  test('hover on services -> description', () => {
+    const top = hoverAt(SAMPLE_HOVER, 'services:');
+    expect(top.text).toBeDefined();
+    expect(top.text).toMatch(/^\*\*`services`\*\*/i);
+    expect(top.text).toMatch(/\*Type\*: `object`/i);
+  });
 
   // Nested key resolves through the full document path.
-  const image = hoverAt(SAMPLE_HOVER, 'image:');
-  check('hover on image -> path', image.segments!.join('.') === 'services.web.image', image.segments && image.segments.join('.'));
-  check('hover on image -> description', !!image.text && image.text.length > 10, image.text);
+  test('hover on image -> path', () => {
+    const image = hoverAt(SAMPLE_HOVER, 'image:');
+    expect(image.segments).toBeInstanceOf(Array);
+    expect(image.segments!.join('.')).toBe('services.web.image');
+  });
+
+  test('hover on image -> description', () => {
+    const image = hoverAt(SAMPLE_HOVER, 'image:');
+    expect(image.text).toBeDefined();
+    expect(image.text).toMatch(/^\*\*`image`\*\*/i);
+    expect(image.text).toMatch(/\*Type\*: `string`/i);
+  });
 
   // Deeper nesting (services.web.build.context).
-  const context = hoverAt(SAMPLE_HOVER, 'context:');
-  check('hover on build.context -> path', context.segments!.join('.') === 'services.web.build.context', context.segments && context.segments.join('.'));
-  check('hover on build.context -> description', !!context.text && context.text.length > 10);
+  test('hover on build.context -> path', () => {
+    const context = hoverAt(SAMPLE_HOVER, 'context:');
+    expect(context.segments).toBeInstanceOf(Array);
+    expect(context.segments!.join('.')).toBe('services.web.build.context');
+  });
+
+  test('hover on build.context -> description', () => {
+    const context = hoverAt(SAMPLE_HOVER, 'context:');
+    expect(context.text).toBeDefined();
+    expect(context.text).toMatch(/^\*\*`context`\*\*/i);
+    expect(context.text).toMatch(/\*Type\*: `string`/i);
+  });
 
   // Enum value: path resolves to the condition property and the hover lists
   // the allowed values (oneOf/const in the schema).
-  const condition = hoverAt(SAMPLE_HOVER, 'service_healthy');
-  check('hover on enum value -> path includes condition', condition.segments!.join('.') === 'services.web.depends_on.db.condition', condition.segments && condition.segments.join('.'));
-  check('hover on enum value -> shows allowed values', !!condition.text && /Allowed values/.test(condition.text) && condition.text.includes('service_healthy'));
+  test('hover on enum value -> path includes condition', () => {
+    const condition = hoverAt(SAMPLE_HOVER, 'service_healthy');
+    expect(condition.segments).toBeInstanceOf(Array);
+    expect(condition.segments!.join('.')).toBe('services.web.depends_on.db.condition');
+  });
+
+  test('hover on enum value -> shows allowed values', () => {
+    const condition = hoverAt(SAMPLE_HOVER, 'service_healthy');
+    expect(condition.text).toBeDefined();
+    expect(condition.text).toMatch(/^\*\*`condition`\*\*/i);
+    expect(condition.text).toMatch(/\*Type\*: `string`/i);
+    expect(condition.text).toMatch(/\*Allowed values\*: `service_started`, `service_healthy`, `service_completed_successfully`/);
+  });
 
   // List items contribute a numeric segment to the path.
-  const seqItem = hoverAt(SAMPLE_HOVER, '"8080:80"');
-  check('hover on ports list item -> path includes index', Array.isArray(seqItem.segments) && seqItem.segments.includes(0), seqItem.segments && seqItem.segments.join('.'));
-  check('hover on ports list item -> text', !!seqItem.text);
+  test('hover on ports list item -> path includes index', () => {
+    const seqItem = hoverAt(SAMPLE_HOVER, '"8080:80"');
+    expect(seqItem.segments).toBeInstanceOf(Array);
+    expect(seqItem.segments).toContain(0);
+    expect(seqItem.segments!.join('.')).toBe('services.web.ports.0');
+  });
 
-  // x- extension keys resolve via the additionalProperties fallback.
-  const xKey = hoverAt(SAMPLE_HOVER, 'x-custom');
-  check('hover on x- extension key -> resolves', !!xKey.text, xKey.text && xKey.text.slice(0, 60));
+  test('hover on ports list item -> text', () => {
+    const seqItem = hoverAt(SAMPLE_HOVER, '"8080:80"');
+    expect(seqItem.text).toBeDefined();
+    expect(seqItem.text).toMatch(/^\*\*`ports`\*\*/i);
+    expect(seqItem.text).toMatch(/\*Type\*: `number` \| `string` \| `object`/i);
+  });
 
-  const driver = hoverAt(SAMPLE_HOVER, 'bridge');
-  check('hover on driver value -> description or enum', !!driver.text);
+  // x-extension keys resolve via the additionalProperties fallback.
+  test('hover on x- extension key -> resolves', () => {
+    const xKey = hoverAt(SAMPLE_HOVER, 'x-custom');
+    expect(xKey.segments).toBeInstanceOf(Array);
+    expect(xKey.segments!.join('.')).toBe('x-custom');
+    expect(xKey.text).toBeDefined();
+    expect(xKey.text).toMatch(/^\*\*`x-custom`\*\*/i);
+    expect(xKey.text).not.toMatch(/^\*Type\*/i);
+    expect(xKey.text).not.toMatch(/^\*Allowed values\*/i);
+  });
 
-  const bogus = hoverAt(SAMPLE_HOVER, 'name: my-stack');
-  check('hover on top-level scalar -> text', !!bogus.text);
+  test('hover on driver value -> description or enum', () => {
+    const driver = hoverAt(SAMPLE_HOVER, 'bridge');
+    expect(driver.segments).toBeInstanceOf(Array);
+    expect(driver.segments!.join('.')).toBe('networks.frontend.driver');
+    expect(driver.text).toBeDefined();
+    expect(driver.text).toMatch(/^\*\*`driver`\*\*/i);
+    expect(driver.text).toMatch(/\*Type\*: `string`/i);
+  });
 
-  // Offset 0 (before any content) still yields a usable (empty) path.
-  const outside = (() => {
-    const doc = YAML.parseDocument(SAMPLE_HOVER, { keepSourceTokens: true });
-    return pathAtOffset(doc, 0);
-  })();
-  check('path at doc start -> non-null', Array.isArray(outside));
+  test('hover on top-level scalar -> text', () => {
+    const bogus = hoverAt(SAMPLE_HOVER, 'name: my-stack');
+    expect(bogus.segments).toBeInstanceOf(Array);
+    expect(bogus.segments!.join('.')).toBe('name');
+    expect(bogus.text).toBeDefined();
+    expect(bogus.text).toMatch(/^\*\*`name`\*\*/i);
+    expect(bogus.text).toMatch(/\*Type\*: `string`/i);
+  });
 
+  test('path at doc start -> non-null', () => {
+    const outside = (() => {
+      const doc = YAML.parseDocument(SAMPLE_HOVER, { keepSourceTokens: true });
+      return pathAtOffset(doc, 0);
+    })();
+    expect(outside).toBeInstanceOf(Array);
+  });
+});
+
+describe('Test lib/hover/buildHoverText', () => {
   // Regression: an all-numeric path (hovering a sequence item itself) used to
   // render the title as the literal string "undefined" because the `if
   // (displayPath)` guard was always true for arrays.
-  const listItemHover = buildHoverText({ type: 'string' }, [0], schema);
-  check('all-numeric path -> no `undefined` title', !!listItemHover && !listItemHover.includes('undefined'), listItemHover);
-  check('all-numeric path -> still shows the type', !!listItemHover && /\*Type\*.*`string`/.test(listItemHover), listItemHover);
+  test('all-numeric path -> no `undefined` title', () => {
+    const listItemHover = buildHoverText({ type: 'string' }, [0], schema);
+    expect(listItemHover).toBeDefined();
+    expect(listItemHover).not.toMatch(/undefined/);
+  });
 
-  // getNodeTypes must return a FLAT array: nested `type: [a, b]` branches used
-  // to produce [[...]], breaking the callers' .includes() checks.
-  check('getNodeTypes flattens nested type arrays', JSON.stringify(getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }, schema)) === '["boolean","string"]', getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }, schema));
+  test('all-numeric path -> still shows the type', () => {
+    const listItemHover = buildHoverText({ type: 'string' }, [0], schema);
+    expect(listItemHover).toBeDefined();
+    expect(listItemHover).toMatch(/\*Type\*.*`string`/);
+  })
+});
+
+describe('Test lib/nodeLookup/getNodeTypes', () => {
+  test('getNodeTypes -> flattens nested type arrays', () => {
+    const nodeTypes = getNodeTypes({ oneOf: [{ type: ['boolean', 'string'] }] }, schema);
+    expect(nodeTypes).toEqual(["boolean", "string"]);
+  });
 
   // oneOf branches that are $refs must be resolved through the schema root.
-  const refRoot = { $defs: { b: { type: 'boolean' }, s: { type: 'string' } } };
-  check('getNodeTypes resolves oneOf $ref branches via root', JSON.stringify(getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot)) === '["boolean","string"]', getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot));
-  check('getNodeTypes ignores unresolvable $ref branches', getNodeTypes({ oneOf: [{ $ref: '#/$defs/missing' }] }, refRoot).length === 0);
+  test('getNodeTypes -> resolves oneOf $ref branches via root', () => {
+    const refRoot = { $defs: { b: { type: 'boolean' }, s: { type: 'string' } } };
+    const nodeTypes = getNodeTypes({ oneOf: [{ $ref: '#/$defs/b' }, { $ref: '#/$defs/s' }] }, refRoot);
+    expect(nodeTypes).toEqual(["boolean", "string"]);
+  });
 
+  // oneOf branches that contain unknown $refs must be ignored.
+  test('getNodeTypes -> ignores unresolvable $ref branches', () => {
+    const refRoot = { $defs: { b: { type: 'boolean' }, s: { type: 'string' } } };
+    const nodeTypes = getNodeTypes({ oneOf: [{ $ref: '#/$defs/missing' }] }, refRoot);
+    expect(nodeTypes).toBeInstanceOf(Array);
+    expect(nodeTypes).toHaveLength(0);
+  });
+});
+
+describe('Test lib/nodeLookup/getNodeAllowedValues', () => {
   // Multi-line "Options include" descriptions: the `s` flag lets the pattern
   // span line breaks (single-line descriptions were matched before).
-  const multilineValues = getNodeAllowedValues({ description: 'The restart policy.\n Options include: \'no\', \'always\', \'on-failure\'.' });
-  check('multi-line Options-include description -> allowed values', multilineValues.includes('no') && multilineValues.includes('always') && multilineValues.includes('on-failure'), JSON.stringify(multilineValues));
-
-  finish(SUITE);
-}
-
-suiteTest();
+  test('getNodeAllowedValues -> transform Options include description into allowed values', () => {
+    const multilineValues = getNodeAllowedValues({ description: 'The restart policy.\n Options include: \'no\', \'always\', \'on-failure\'.' });
+    expect(multilineValues).toContain('no');
+    expect(multilineValues).toContain('always');
+    expect(multilineValues).toContain('on-failure');
+  });
+});
