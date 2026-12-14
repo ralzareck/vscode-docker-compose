@@ -95,7 +95,7 @@ export function getYamlDoc(document: vscode.TextDocument): any {
     yamlDocCache.delete(key);
     return null;
   }
-  let yamlDoc: any = null;
+  let yamlDoc: any;
   try {
     // merge: true keeps the AST consistent with validation (see validation.ts).
     yamlDoc = YAML.parseDocument(text, { keepSourceTokens: true, merge: true });
