@@ -12,9 +12,9 @@
  */
 import * as vscode from 'vscode';
 import { YAMLMap } from 'yaml';
-import { getYamlDoc } from './hoverProvider';
-import { isComposeDocument } from './validation';
-import { keyValue } from './lib/yamlPath';
+import { getYamlDoc } from '@src/hoverProvider';
+import { isComposeDocument } from '@src/validation';
+import { keyValue } from '@src/lib/yamlPath';
 
 /** Stack guard for pathological nesting (the AST itself is acyclic). */
 const MAX_SYMBOL_DEPTH = 64;

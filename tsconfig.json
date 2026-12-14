@@ -6,6 +6,7 @@
     "outDir": "dist",
     "rootDir": "src",
     "types": ["node"],
+    "paths": { "@src/*": ["./src/*"] },
     "sourceMap": true,
     "strict": true,
     "esModuleInterop": true,

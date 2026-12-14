@@ -8,13 +8,13 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { pathAtOffset } from './lib/yamlPath';
-import { lookupSchemaPath } from './lib/schemaLookup';
-import { buildHoverText } from './lib/hover';
-import { getSchema } from './schema';
+import { pathAtOffset } from '@src/lib/yamlPath';
+import { lookupSchemaPath } from '@src/lib/schemaLookup';
+import { buildHoverText } from '@src/lib/hover';
+import { getSchema } from '@src/schema';
 import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from './lib/constants';
-import { getConfig } from './lib/config';
-import { isComposeDocument } from './validation';
+import { getConfig } from '@src/lib/config';
+import { isComposeDocument } from '@src/validation';
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {

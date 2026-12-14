@@ -11,10 +11,10 @@
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
-import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from './lib/constants';
-import { log } from './lib/logging';
-import { CANCELLED_CODE, fetchJson, isTransportError } from './lib/download';
-import { getConfig } from './lib/config';
+import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from '@src/lib/constants';
+import { log } from '@src/lib/logging';
+import { CANCELLED_CODE, fetchJson, isTransportError } from '@src/lib/download';
+import { getConfig } from '@src/lib/config';
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {

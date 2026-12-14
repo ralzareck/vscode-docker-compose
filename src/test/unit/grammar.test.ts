@@ -12,15 +12,14 @@
  * Run with `npm test`.
  */
 import { describe, test, expect, vi } from 'vitest';
-
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscodeTextmate from 'vscode-textmate';
 import * as oniguruma from 'vscode-oniguruma';
 
-import { SAMPLE_GRAMMAR_TEST } from './samples';
+import { SAMPLE_GRAMMAR_TEST } from '@src/test/samples';
 
-const repo = path.join(__dirname, '..', '..');
+const repo = path.join(__dirname, '..', '..', '..');
 
 /**
  * Load both grammars into a Registry (getInjections — not `injections` — is

@@ -5,7 +5,7 @@
  * (the `enum`, or the list parsed out of an "Options include:" description).
  * Pure logic, no vscode dependency; the Markdown assembly lives in ./hover.
  */
-import { resolveRef } from './schemaLookup';
+import { resolveRef } from '@src/lib/schemaLookup';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;

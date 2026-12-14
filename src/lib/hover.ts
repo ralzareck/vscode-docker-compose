@@ -4,11 +4,11 @@
  * values themselves are extracted in ./nodeLookup. Pure logic; debug logging
  * goes through ./logging (the only vscode dependency, via the output channel).
  */
-import { DEFAULT_SCHEMA_URL } from './constants';
-import { log, shouldLog } from './logging';
-import { PathSegments } from './yamlPath';
-import { SchemaNode, } from './schemaLookup';
-import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from './nodeLookup';
+import { DEFAULT_SCHEMA_URL } from '@src/lib/constants';
+import { log, shouldLog } from '@src/lib/logging';
+import { PathSegments } from '@src/lib/yamlPath';
+import { SchemaNode, } from '@src/lib/schemaLookup';
+import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
 
 /**
  * Render a resolved schema node as hover Markdown: the key name, the official

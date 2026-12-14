@@ -7,9 +7,9 @@
  */
 import { describe, test, expect, vi } from 'vitest';
 
-import { provideDocumentSymbols } from '../symbolProvider';
-import { SAMPLE_SYMBOL } from './samples';
-import { fakeDoc, fileUri } from './stub';
+import { provideDocumentSymbols } from '@src/symbolProvider';
+import { SAMPLE_SYMBOL } from '@src/test/samples';
+import { fakeDoc, fileUri } from '@src/test/stub';
 
 // A fake vscode API exposing just what symbolProvider (and its transitive
 // imports: hoverProvider -> schema -> logging) touch.

@@ -9,18 +9,18 @@
  * rendered Markdown (description, type, allowed values). Run with `npm test`.
  */
 import { describe, test, expect, vi } from 'vitest';
-
 import * as path from 'path';
 import * as fs from 'fs';
 import * as YAML from 'yaml';
 
-import { pathAtOffset } from '../lib/yamlPath';
-import { lookupSchemaPath } from '../lib/schemaLookup';
-import { getNodeTypes, getNodeAllowedValues } from '../lib/nodeLookup';
-import { buildHoverText } from '../lib/hover';
-import { SAMPLE_HOVER } from './samples';
+import { pathAtOffset } from '@src/lib/yamlPath';
+import { lookupSchemaPath } from '@src/lib/schemaLookup';
+import { getNodeTypes, getNodeAllowedValues } from '@src/lib/nodeLookup';
+import { buildHoverText } from '@src/lib/hover';
+import { SAMPLE_HOVER } from '@src/test/samples';
 
-const repo = path.join(__dirname, '..', '..');
+const repo = path.join(__dirname, '..', '..', '..');
+
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
 const schema = JSON.parse(fs.readFileSync(path.join(repo, 'schemas/compose-spec.json'), 'utf8'));
 

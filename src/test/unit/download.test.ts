@@ -9,9 +9,9 @@
 import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
 import * as path from 'path';
 
-import { fetchJson, urlPolicyError } from '../lib/download';
+import { fetchJson, urlPolicyError } from '@src/lib/download';
 
-const repo = path.join(__dirname, '..', '..');
+const repo = path.join(__dirname, '..', '..', '..');
 
 // download.ts takes vscode.CancellationToken parameters and pulls in
 // ./logging, which reads the vscode configuration: a minimal vscode stub must
@@ -20,11 +20,11 @@ vi.mock('vscode', () => ({
   workspace: { getConfiguration: () => ({ get: () => 'INFO' }) },
 }));
 
+import * as http from 'http';
+import { AddressInfo } from 'net';
 describe('Test fetchJson', () => {
-  const http = require('http');
 
   const requests: string[] = [];
-
   const server = http.createServer((req: any, res: any) => {
     requests.push(req.url);
     if (req.url === '/redirect') {
@@ -61,7 +61,7 @@ describe('Test fetchJson', () => {
   let base: string = '';
   beforeAll(async () => {
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    base = `http://127.0.0.1:${server.address().port}`;
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
   test('fetchJson: parses a JSON body', async () => {
@@ -116,8 +116,6 @@ describe('Test fetchJson', () => {
 })
 
 describe('Test fetchJson cancellation', () => {
-  const http = require('http');
-
   // --- Download cancellation: updateSchema() hands fetchJson the progress
   // notification's token; the in-flight request must abort and never retry.
   const fakeToken = (cancelAfterMs?: number): any => {
@@ -146,7 +144,7 @@ describe('Test fetchJson cancellation', () => {
   let cancelBase: string = '';
   beforeAll(async () => {
     await new Promise<void>(resolve => cancelServer.listen(0, '127.0.0.1', resolve));
-    cancelBase = `http://127.0.0.1:${cancelServer.address().port}`;
+    cancelBase = `http://127.0.0.1:${(cancelServer.address() as AddressInfo).port}`;
   });
 
   const preCancelled = fakeToken();

@@ -1,10 +1,16 @@
+import path from "node:path";
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@src': path.resolve(import.meta.dirname, "src"),
+    },
+  },
   test: {
     // Only the TypeScript suites in src/test — never stray compiled copies
     // (a stale dist/test from an older build must never be picked up).
-    include: ['src/test/**/*.test.ts'],
+    include: ['src/test/unit/**/*.test.ts'],
 
     // Plain Node API tests (HTTP servers, fs, TextMate WASM) — no jsdom needed.
     environment: 'node',
