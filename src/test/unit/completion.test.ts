@@ -7,15 +7,13 @@
  * values and "Options include:" descriptions are exercised end to end.
  * Run with `npm test`.
  */
-import { describe, test, expect, vi, it } from 'vitest';
+import { describe, test, expect, vi, } from 'vitest';
 import * as path from 'path';
 
 import { loadValidator, getSchema } from '@src/schema';
 import { provideCompletionItems } from '@src/completionProvider';
 
 const repo = path.join(__dirname, '..', '..', '..');
-
-const SUITE = 'completion.test';
 
 // src/completionProvider pulls in ./logging and ./hover, which read the
 // vscode configuration: a vscode stub must be installed BEFORE loading.
