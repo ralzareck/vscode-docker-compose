@@ -11,8 +11,6 @@ import * as path from 'path';
 
 import { fetchJson, urlPolicyError } from '@src/lib/download';
 
-const repo = path.join(__dirname, '..', '..', '..');
-
 // download.ts takes vscode.CancellationToken parameters and pulls in
 // ./logging, which reads the vscode configuration: a minimal vscode stub must
 // be installed BEFORE the module is loaded.

@@ -66,7 +66,7 @@ class FakeDocument {
     return this._text;
   }
 
-  /**
+  /** TODO: Verify the function
    * Offset of a (line, character) position, computed by scanning lines.
    * @param position The position to convert.
    * @returns The zero-based offset into the document text.
@@ -77,7 +77,6 @@ class FakeDocument {
     for (let i = 0; i < position.line && i < lines.length; i++) {
       offset += lines[i].length + 1;
     }
-    const line = lines[Math.min(position.line, lines.length - 1)] ?? '';
     return Math.min(offset + Math.max(position.character, 0), this._text.length);
   }
 }
