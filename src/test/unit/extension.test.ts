@@ -17,7 +17,7 @@ import { composeSelector, provideHover } from '@src/hoverProvider';
 import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/constants';
 import { SAMPLE_EXTENSION } from '@src/test/samples';
 import { fakeDoc, fileUri } from '@src/test/stub';
-import manifest from '../../../package.json';
+import manifest from '@root/package.json';
 
 const repo = path.resolve(__dirname, '..', '..', '..');
 
