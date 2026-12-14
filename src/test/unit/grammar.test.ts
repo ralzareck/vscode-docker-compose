@@ -41,8 +41,8 @@ async function tokenize(sampleText: string): Promise<Record<string, Set<string>>
     loadGrammar: async (scopeName: string) => {
       if (scopeName === 'source.docker-compose') {
         return vscodeTextmate.parseRawGrammar(
-          fs.readFileSync(path.join(repo, 'syntaxes/yaml.tmLanguage'), 'utf8'),
-          'yaml.tmLanguage'
+          fs.readFileSync(path.join(repo, 'syntaxes/yaml.tmLanguage.json'), 'utf8'),
+          'yaml.tmLanguage.json'
         );
       }
       if (scopeName === 'injection.docker-compose') {

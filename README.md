@@ -178,7 +178,7 @@ git push --follow-tags
 ├── schemas/
 │   └── compose-spec.json              # bundled copy of the official Compose spec schema
 ├── syntaxes/
-│   ├── yaml.tmLanguage                # fork of VS Code's YAML grammar, scopeName: source.docker-compose
+│   ├── yaml.tmLanguage.json           # fork of VS Code's YAML grammar, scopeName: source.docker-compose
 │   └── docker-compose.tmLanguage.json # injection grammar with Compose keywords
 ├── tsconfig.json
 └── package.json
