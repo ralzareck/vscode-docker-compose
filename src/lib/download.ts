@@ -131,7 +131,7 @@ function fetchJsonOnce(url: string, redirects: number, token?: vscode.Cancellati
     }
     const transport = parsedUrl.protocol === 'http:' ? http : https;
     const request = transport.get(url, { headers: { Accept: 'application/json' } }, response => {
-      if (response.statusCode! >= 300 && response.statusCode! < 400 && response.headers.location && redirects > 0) {
+      if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location && redirects > 0) {
         response.resume();
         // A malformed Location header must not become a parser-level
         // "Parse Error" — turn it into an explicit, understandable error.
