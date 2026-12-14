@@ -28,7 +28,7 @@ import { isComposeDocument } from '@src/validation';
  * `patternProperties`: only literal patterns (like `^x-`) become
  * suggestions, complex ones (like `^[a-zA-Z0-9._-]+$`) are skipped.
  */
-const REGEX_SPECIAL = /[\[\](){}+*|?\\]/;
+const REGEX_SPECIAL = /[[\](){}+*|?\\]/;
 
 /**
  * A key line: optional indent, optional "- " sequence marker, then the
@@ -41,7 +41,7 @@ const KEY_LINE_PATTERN = /^[\t ]*(?:-\s+)?(?:"([^"]+)"|'([^']+)'|([^\s:#]+)):/;
  * Word characters of a partial key the user may be typing; used to strip the
  * unfinished key off the path returned by pathAtOffset.
  */
-const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.\-]+$/;
+const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.-]+$/;
 
 /**
  * Completion provider entry point: decide between key and value position,
