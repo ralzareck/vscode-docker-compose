@@ -21,7 +21,7 @@ export type SchemaNode = Record<string, any> | null | undefined;
 export function resolveRef(node: SchemaNode, root: Record<string, any>, depth = 0): SchemaNode {
   while (node && typeof node.$ref === 'string' && node.$ref.startsWith('#/') && depth < MAX_SCHEMA_DEPTH) {
     let target: any = root;
-    for (const raw of (node.$ref as string).slice(2).split('/')) {
+    for (const raw of (node.$ref).slice(2).split('/')) {
       const segment = raw.replace(/~1/g, '/').replace(/~0/g, '~');
       target = target ? target[segment] : undefined;
     }

@@ -27,7 +27,7 @@ type LogLevel = (typeof LOG_LEVELS)[number];
 function minimumLogLevel(): LogLevel {
   try {
     const configured = getConfig('logLevel', DEFAULT_LOG_LEVEL);
-    return (LOG_LEVELS as readonly string[]).includes(configured) ? (configured as LogLevel) : DEFAULT_LOG_LEVEL;
+    return (LOG_LEVELS as readonly string[]).includes(configured) ? (configured) : DEFAULT_LOG_LEVEL;
   } catch {
     return DEFAULT_LOG_LEVEL;
   }
