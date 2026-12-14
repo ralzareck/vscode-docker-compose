@@ -1,0 +1,625 @@
+{
+  "comment": [
+    "Imported from:",
+    "https://github.com/textmate/yaml.tmbundle/blob/e54ceae3b719506dba7e481a77cea4a8b576ae46/Syntaxes/YAML.tmLanguage",
+    "Applied fix for entity.name.tag, which was split on the first letter",
+    "Replaced all `.yaml` scopes with `.docker-compose` to avoid replacing syntax for regular YAML files.",
+    "Injected `jinja-conditionals`"
+  ],
+  "fileTypes": [
+    "yaml",
+    "yml",
+    "rviz",
+    "reek",
+    "clang-format",
+    "yaml-tmlanguage",
+    "syntax",
+    "sublime-syntax"
+  ],
+  "firstLineMatch": "^%YAML( ?1.\\d+)?",
+  "keyEquivalent": "^~Y",
+  "name": "YAML",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#property"
+    },
+    {
+      "include": "#directive"
+    },
+    {
+      "match": "^---",
+      "name": "entity.other.document.begin.docker-compose"
+    },
+    {
+      "match": "^\\.{3}",
+      "name": "entity.other.document.end.docker-compose"
+    },
+    {
+      "include": "#node"
+    }
+  ],
+  "repository": {
+    "block-collection": {
+      "patterns": [
+        {
+          "include": "#block-sequence"
+        },
+        {
+          "include": "#block-mapping"
+        }
+      ]
+    },
+    "block-mapping": {
+      "patterns": [
+        {
+          "include": "#block-pair"
+        }
+      ]
+    },
+    "block-node": {
+      "patterns": [
+        {
+          "include": "#prototype"
+        },
+        {
+          "include": "#block-scalar"
+        },
+        {
+          "include": "#block-collection"
+        },
+        {
+          "include": "#flow-scalar-plain-out"
+        },
+        {
+          "include": "#flow-node"
+        }
+      ]
+    },
+    "block-pair": {
+      "patterns": [
+        {
+          "begin": "\\?",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.key-value.begin.docker-compose"
+            }
+          },
+          "end": "(?=\\?)|^ *(:)|(:)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.separator.key-value.mapping.docker-compose"
+            },
+            "2": {
+              "name": "invalid.illegal.expected-newline.docker-compose"
+            }
+          },
+          "name": "meta.block-mapping.docker-compose",
+          "patterns": [
+            {
+              "include": "#block-node"
+            }
+          ]
+        },
+        {
+          "begin": "(?x) (?=\n                            (?x:\n                                  [^\\s[-?:,\\[\\]{}#&*!|>'\"%@`]]\n                                | [?:-] \\S\n                            )\n                            (\n                                  [^\\s:]\n                                | : \\S\n                                | \\s+ (?![#\\s])\n                            )*\n                            \\s*\n                            :\n                            (\\s|$)\n                        )\n                        ",
+          "end": "(?x) (?=\n                              \\s* $\n                            | \\s+ \\#\n                            | \\s* : (\\s|$)\n                        )\n                        ",
+          "patterns": [
+            {
+              "include": "#flow-scalar-plain-out-implicit-type"
+            },
+            {
+              "begin": "(?x) (?=\n                                      [^\\s[-?:,\\[\\]{}#&*!|>'\"%@`]]\n                                    | [?:-] \\S\n                                )\n                                ",
+              "contentName": "entity.name.tag.docker-compose",
+              "end": "(?x) (?=\n                                      \\s* $\n                                    | \\s+ \\#\n                                    | \\s* : (\\s|$)\n                                )\n                                ",
+              "name": "string.unquoted.plain.out.docker-compose"
+            }
+          ]
+        },
+        {
+          "match": ":(?=\\s|$)",
+          "name": "punctuation.separator.key-value.mapping.docker-compose"
+        }
+      ]
+    },
+    "block-scalar": {
+      "begin": "(?:(\\|)|(>))([1-9])?([-+])?(.*\\n?)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.flow.block-scalar.literal.docker-compose"
+        },
+        "2": {
+          "name": "keyword.control.flow.block-scalar.folded.docker-compose"
+        },
+        "3": {
+          "name": "constant.numeric.indentation-indicator.docker-compose"
+        },
+        "4": {
+          "name": "storage.modifier.chomping-indicator.docker-compose"
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "match": ".+",
+              "name": "invalid.illegal.expected-comment-or-newline.docker-compose"
+            }
+          ]
+        }
+      },
+      "end": "^(?=\\S)|(?!\\G)",
+      "patterns": [
+        {
+          "begin": "^([ ]+)(?! )",
+          "end": "^(?!\\1|\\s*$)",
+          "name": "string.unquoted.block.docker-compose"
+        }
+      ]
+    },
+    "block-sequence": {
+      "match": "(-)(?!\\S)",
+      "name": "punctuation.definition.block.sequence.item.docker-compose"
+    },
+    "comment": {
+      "begin": "(?:(^[ \\t]*)|[ \\t]+)(?=#\\p{Print}*$)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.whitespace.comment.leading.docker-compose"
+        }
+      },
+      "end": "(?!\\G)",
+      "patterns": [
+        {
+          "begin": "#",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.comment.docker-compose"
+            }
+          },
+          "end": "\\n",
+          "name": "comment.line.number-sign.docker-compose"
+        }
+      ]
+    },
+    "directive": {
+      "begin": "^%",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.directive.begin.docker-compose"
+        }
+      },
+      "end": "(?=$|[ \\t]+($|#))",
+      "name": "meta.directive.docker-compose",
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "keyword.other.directive.yaml.docker-compose"
+            },
+            "2": {
+              "name": "constant.numeric.yaml-version.docker-compose"
+            }
+          },
+          "match": "\\G(YAML)[ \\t]+(\\d+\\.\\d+)"
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "keyword.other.directive.tag.docker-compose"
+            },
+            "2": {
+              "name": "storage.type.tag-handle.docker-compose"
+            },
+            "3": {
+              "name": "support.type.tag-prefix.docker-compose"
+            }
+          },
+          "match": "(?x)\n                        \\G\n                        (TAG)\n                        (?:[ \\t]+\n                            ((?:!(?:[0-9A-Za-z\\-]*!)?))\n                            (?:[ \\t]+ (\n                                  !              (?x: %[0-9A-Fa-f]{2} | [0-9A-Za-z\\-#;/?:@&=+$,_.!~*'()\\[\\]] )*\n                                | (?![,!\\[\\]{}]) (?x: %[0-9A-Fa-f]{2} | [0-9A-Za-z\\-#;/?:@&=+$,_.!~*'()\\[\\]] )+\n                                )\n                            )?\n                        )?\n                        "
+        },
+        {
+          "captures": {
+            "1": {
+              "name": "support.other.directive.reserved.docker-compose"
+            },
+            "2": {
+              "name": "string.unquoted.directive-name.docker-compose"
+            },
+            "3": {
+              "name": "string.unquoted.directive-parameter.docker-compose"
+            }
+          },
+          "match": "(?x) \\G (\\w+) (?:[ \\t]+ (\\w+) (?:[ \\t]+ (\\w+))? )?"
+        },
+        {
+          "match": "\\S+",
+          "name": "invalid.illegal.unrecognized.docker-compose"
+        }
+      ]
+    },
+    "flow-alias": {
+      "captures": {
+        "1": {
+          "name": "keyword.control.flow.alias.docker-compose"
+        },
+        "2": {
+          "name": "punctuation.definition.alias.docker-compose"
+        },
+        "3": {
+          "name": "variable.other.alias.docker-compose"
+        },
+        "4": {
+          "name": "invalid.illegal.character.anchor.docker-compose"
+        }
+      },
+      "match": "((\\*))([^\\s\\[\\]/{/},]+)([^\\s\\]},]\\S*)?"
+    },
+    "flow-collection": {
+      "patterns": [
+        {
+          "include": "#flow-sequence"
+        },
+        {
+          "include": "#flow-mapping"
+        }
+      ]
+    },
+    "flow-mapping": {
+      "begin": "\\{",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.mapping.begin.docker-compose"
+        }
+      },
+      "end": "\\}",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.mapping.end.docker-compose"
+        }
+      },
+      "name": "meta.flow-mapping.docker-compose",
+      "patterns": [
+        {
+          "include": "#prototype"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.mapping.docker-compose"
+        },
+        {
+          "include": "#flow-pair"
+        }
+      ]
+    },
+    "flow-node": {
+      "patterns": [
+        {
+          "include": "#prototype"
+        },
+        {
+          "include": "#flow-alias"
+        },
+        {
+          "include": "#flow-collection"
+        },
+        {
+          "include": "#flow-scalar"
+        }
+      ]
+    },
+    "flow-pair": {
+      "patterns": [
+        {
+          "begin": "\\?",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.key-value.begin.docker-compose"
+            }
+          },
+          "end": "(?=[},\\]])",
+          "name": "meta.flow-pair.explicit.docker-compose",
+          "patterns": [
+            {
+              "include": "#prototype"
+            },
+            {
+              "include": "#flow-pair"
+            },
+            {
+              "include": "#flow-node"
+            },
+            {
+              "begin": ":(?=\\s|$|[\\[\\]{},])",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.separator.key-value.mapping.docker-compose"
+                }
+              },
+              "end": "(?=[},\\]])",
+              "patterns": [
+                {
+                  "include": "#flow-value"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "begin": "(?x) (?=\n                            (?:\n                                [^\\s[-?:,\\[\\]{}#&*!|>'\"%@`]]\n                              | [?:-] [^\\s[\\[\\]{},]]\n                            )\n                            (\n                                  [^\\s:[\\[\\]{},]]\n                                | : [^\\s[\\[\\]{},]]\n                                | \\s+ (?![#\\s])\n                            )*\n                            \\s*\n                            :\n                            (\\s|$)\n                        )\n                        ",
+          "end": "(?x) (?=\n                              \\s* $\n                            | \\s+ \\#\n                            | \\s* : (\\s|$)\n                            | \\s* : [\\[\\]{},]\n                            | \\s* [\\[\\]{},]\n                        )\n                        ",
+          "name": "meta.flow-pair.key.docker-compose",
+          "patterns": [
+            {
+              "include": "#flow-scalar-plain-in-implicit-type"
+            },
+            {
+              "begin": "(?x) (?=\n                                      [^\\s[-?:,\\[\\]{}#&*!|>'\"%@`]]\n                                    | [?:-] [^\\s[\\[\\]{},]]\n                                )\n                                ",
+              "contentName": "entity.name.tag.docker-compose",
+              "end": "(?x) (?=\n                                      \\s* $\n                                    | \\s+ \\#\n                                    | \\s* : (\\s|$)\n                                    | \\s* : [\\[\\]{},]\n                                    | \\s* [\\[\\]{},]\n                                )\n                                ",
+              "name": "string.unquoted.plain.in.docker-compose"
+            }
+          ]
+        },
+        {
+          "include": "#flow-node"
+        },
+        {
+          "begin": ":(?=\\s|$|[\\[\\]{},])",
+          "captures": {
+            "0": {
+              "name": "punctuation.separator.key-value.mapping.docker-compose"
+            }
+          },
+          "end": "(?=[},\\]])",
+          "name": "meta.flow-pair.docker-compose",
+          "patterns": [
+            {
+              "include": "#flow-value"
+            }
+          ]
+        }
+      ]
+    },
+    "flow-scalar": {
+      "patterns": [
+        {
+          "include": "#flow-scalar-double-quoted"
+        },
+        {
+          "include": "#flow-scalar-single-quoted"
+        },
+        {
+          "include": "#flow-scalar-plain-in"
+        }
+      ]
+    },
+    "flow-scalar-double-quoted": {
+      "begin": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.docker-compose"
+        }
+      },
+      "end": "\"",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.docker-compose"
+        }
+      },
+      "name": "string.quoted.double.docker-compose",
+      "patterns": [
+        {
+          "match": "\\\\([0abtnvfre \"/\\\\N_Lp]|x\\d\\d|u\\d{4}|U\\d{8})",
+          "name": "constant.character.escape.docker-compose"
+        },
+        {
+          "match": "\\\\\\n",
+          "name": "constant.character.escape.double-quoted.newline.docker-compose"
+        }
+      ]
+    },
+    "flow-scalar-plain-in": {
+      "patterns": [
+        {
+          "include": "#flow-scalar-plain-in-implicit-type"
+        },
+        {
+          "begin": "(?x)\n                          [^\\s[-?:,\\[\\]{}#&*!|>'\"%@`]]\n                        | [?:-] [^\\s[\\[\\]{},]]\n                        ",
+          "end": "(?x) (?=\n                              \\s* $\n                            | \\s+ \\#\n                            | \\s* : (\\s|$)\n                            | \\s* : [\\[\\]{},]\n                            | \\s* [\\[\\]{},]\n                        )\n                        ",
+          "name": "string.unquoted.plain.in.docker-compose"
+        }
+      ]
+    },
+    "flow-scalar-plain-in-implicit-type": {
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "constant.language.null.docker-compose"
+            },
+            "2": {
+              "name": "constant.language.boolean.docker-compose"
+            },
+            "3": {
+              "name": "constant.numeric.integer.docker-compose"
+            },
+            "4": {
+              "name": "constant.numeric.float.docker-compose"
+            },
+            "5": {
+              "name": "constant.other.timestamp.docker-compose"
+            },
+            "6": {
+              "name": "constant.language.value.docker-compose"
+            },
+            "7": {
+              "name": "constant.language.merge.docker-compose"
+            }
+          },
+          "match": "(?x)\n                        (?x:\n                              (null|Null|NULL|~)\n                            | (y|Y|yes|Yes|YES|n|N|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)\n                            | (\n                                (?:\n                                      [-+]? 0b [0-1_]+ # (base 2)\n                                    | [-+]? 0  [0-7_]+ # (base 8)\n                                    | [-+]? (?: 0|[1-9][0-9_]*) # (base 10)\n                                    | [-+]? 0x [0-9a-fA-F_]+ # (base 16)\n                                    | [-+]? [1-9] [0-9_]* (?: :[0-5]?[0-9])+ # (base 60)\n                                )\n                              )\n                            | (\n                                (?x:\n                                      [-+]? (?: [0-9] [0-9_]*)? \\. [0-9.]* (?: [eE] [-+] [0-9]+)? # (base 10)\n                                    | [-+]? [0-9] [0-9_]* (?: :[0-5]?[0-9])+ \\. [0-9_]* # (base 60)\n                                    | [-+]? \\. (?: inf|Inf|INF) # (infinity)\n                                    |       \\. (?: nan|NaN|NAN) # (not a number)\n                                )\n                              )\n                            | (\n                                (?x:\n                                    \\d{4} - \\d{2} - \\d{2}           # (y-m-d)\n                                  | \\d{4}                           # (year)\n                                    - \\d{1,2}                       # (month)\n                                    - \\d{1,2}                       # (day)\n                                    (?: [Tt] | [ \\t]+) \\d{1,2}      # (hour)\n                                    : \\d{2}                         # (minute)\n                                    : \\d{2}                         # (second)\n                                    (?: \\.\\d*)?                     # (fraction)\n                                    (?:\n                                          (?:[ \\t]*) Z\n                                        | [-+] \\d{1,2} (?: :\\d{1,2})?\n                                    )?                              # (time zone)\n                                )\n                              )\n                            | (=)\n                            | (<<)\n                        )\n                        (?: (?=\n                                  \\s* $\n                                | \\s+ \\#\n                                | \\s* : (\\s|$)\n                                | \\s* : [\\[\\]{},]\n                                | \\s* [\\[\\]{},]\n                            )\n                        )\n                        "
+        }
+      ]
+    },
+    "flow-scalar-plain-out": {
+      "patterns": [
+        {
+          "include": "#flow-scalar-plain-out-implicit-type"
+        },
+        {
+          "begin": "(?x)\n                          [^\\s[-?:,\\[\\]{}#&*!|>'\"%@`]]\n                        | [?:-] \\S\n                        ",
+          "end": "(?x) (?=\n                              \\s* $\n                            | \\s+ \\#\n                            | \\s* : (\\s|$)\n                        )\n                        ",
+          "name": "string.unquoted.plain.out.docker-compose"
+        }
+      ]
+    },
+    "flow-scalar-plain-out-implicit-type": {
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "constant.language.null.docker-compose"
+            },
+            "2": {
+              "name": "constant.language.boolean.docker-compose"
+            },
+            "3": {
+              "name": "constant.numeric.integer.docker-compose"
+            },
+            "4": {
+              "name": "constant.numeric.float.docker-compose"
+            },
+            "5": {
+              "name": "constant.other.timestamp.docker-compose"
+            },
+            "6": {
+              "name": "constant.language.value.docker-compose"
+            },
+            "7": {
+              "name": "constant.language.merge.docker-compose"
+            }
+          },
+          "match": "(?x)\n                        (?x:\n                              (null|Null|NULL|~)\n                            | (y|Y|yes|Yes|YES|n|N|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)\n                            | (\n                                (?:\n                                      [-+]? 0b [0-1_]+ # (base 2)\n                                    | [-+]? 0  [0-7_]+ # (base 8)\n                                    | [-+]? (?: 0|[1-9][0-9_]*) # (base 10)\n                                    | [-+]? 0x [0-9a-fA-F_]+ # (base 16)\n                                    | [-+]? [1-9] [0-9_]* (?: :[0-5]?[0-9])+ # (base 60)\n                                )\n                              )\n                            | (\n                                (?x:\n                                      [-+]? (?: [0-9] [0-9_]*)? \\. [0-9.]* (?: [eE] [-+] [0-9]+)? # (base 10)\n                                    | [-+]? [0-9] [0-9_]* (?: :[0-5]?[0-9])+ \\. [0-9_]* # (base 60)\n                                    | [-+]? \\. (?: inf|Inf|INF) # (infinity)\n                                    |       \\. (?: nan|NaN|NAN) # (not a number)\n                                )\n                              )\n                            | (\n                                (?x:\n                                    \\d{4} - \\d{2} - \\d{2}           # (y-m-d)\n                                  | \\d{4}                           # (year)\n                                    - \\d{1,2}                       # (month)\n                                    - \\d{1,2}                       # (day)\n                                    (?: [Tt] | [ \\t]+) \\d{1,2}      # (hour)\n                                    : \\d{2}                         # (minute)\n                                    : \\d{2}                         # (second)\n                                    (?: \\.\\d*)?                     # (fraction)\n                                    (?:\n                                          (?:[ \\t]*) Z\n                                        | [-+] \\d{1,2} (?: :\\d{1,2})?\n                                    )?                              # (time zone)\n                                )\n                              )\n                            | (=)\n                            | (<<)\n                        )\n                        (?x: (?=\n                                  \\s* $\n                                | \\s+ \\#\n                                | \\s* : (\\s|$)\n                            )\n                        )\n                        "
+        }
+      ]
+    },
+    "flow-scalar-single-quoted": {
+      "begin": "'",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.docker-compose"
+        }
+      },
+      "end": "'(?!')",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.docker-compose"
+        }
+      },
+      "name": "string.quoted.single.docker-compose",
+      "patterns": [
+        {
+          "match": "''",
+          "name": "constant.character.escape.single-quoted.docker-compose"
+        }
+      ]
+    },
+    "flow-sequence": {
+      "begin": "\\[",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.sequence.begin.docker-compose"
+        }
+      },
+      "end": "\\]",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.sequence.end.docker-compose"
+        }
+      },
+      "name": "meta.flow-sequence.docker-compose",
+      "patterns": [
+        {
+          "include": "#prototype"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.sequence.docker-compose"
+        },
+        {
+          "include": "#flow-pair"
+        },
+        {
+          "include": "#flow-node"
+        }
+      ]
+    },
+    "flow-value": {
+      "patterns": [
+        {
+          "begin": "\\G(?![},\\]])",
+          "end": "(?=[},\\]])",
+          "name": "meta.flow-pair.value.docker-compose",
+          "patterns": [
+            {
+              "include": "#flow-node"
+            }
+          ]
+        }
+      ]
+    },
+    "node": {
+      "patterns": [
+        {
+          "include": "#block-node"
+        }
+      ]
+    },
+    "property": {
+      "begin": "(?=!|&)",
+      "end": "(?!\\G)",
+      "name": "meta.property.docker-compose",
+      "patterns": [
+        {
+          "captures": {
+            "1": {
+              "name": "keyword.control.property.anchor.docker-compose"
+            },
+            "2": {
+              "name": "punctuation.definition.anchor.docker-compose"
+            },
+            "3": {
+              "name": "entity.name.type.anchor.docker-compose"
+            },
+            "4": {
+              "name": "invalid.illegal.character.anchor.docker-compose"
+            }
+          },
+          "match": "\\G((&))([^\\s\\[\\]/{/},]+)(\\S+)?"
+        },
+        {
+          "match": "(?x)\n                        \\G\n                        (?:\n                            ! < (?: %[0-9A-Fa-f]{2} | [0-9A-Za-z\\-#;/?:@&=+$,_.!~*'()\\[\\]] )+ >\n                          | (?:!(?:[0-9A-Za-z\\-]*!)?) (?: %[0-9A-Fa-f]{2} | [0-9A-Za-z\\-#;/?:@&=+$_.~*'()] )+\n                          | !\n                        ) (?=\\ |\\t|$)\n                        ",
+          "name": "storage.type.tag-handle.docker-compose"
+        },
+        {
+          "match": "\\S+",
+          "name": "invalid.illegal.tag-handle.docker-compose"
+        }
+      ]
+    },
+    "prototype": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#property"
+        }
+      ]
+    }
+  },
+  "scopeName": "source.docker-compose",
+  "uuid": "686AD6AE-33F3-4493-9512-9E9FC1D5417F"
+}
