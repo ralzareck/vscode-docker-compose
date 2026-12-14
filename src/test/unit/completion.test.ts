@@ -10,10 +10,10 @@
 import { describe, test, expect, vi, it } from 'vitest';
 import * as path from 'path';
 
-import { loadValidator, getSchema } from '../schema';
-import { provideCompletionItems } from '../completionProvider';
+import { loadValidator, getSchema } from '@src/schema';
+import { provideCompletionItems } from '@src/completionProvider';
 
-const repo = path.join(__dirname, '..', '..');
+const repo = path.join(__dirname, '..', '..', '..');
 
 const SUITE = 'completion.test';
 

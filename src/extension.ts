@@ -10,13 +10,13 @@
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from 'vscode';
-import { initOutputChannel, log } from './lib/logging';
-import { COMPOSE_FILE_GLOBS } from './lib/constants';
-import { getValidator, loadValidator, updateSchema } from './schema';
-import { initDiagnostics, isComposeDocument, validateDocument, validateText } from './validation';
-import { composeSelector, invalidateYamlDoc, provideHover } from './hoverProvider';
-import { provideCompletionItems } from './completionProvider';
-import { provideDocumentSymbols } from './symbolProvider';
+import { initOutputChannel, log } from '@src/lib/logging';
+import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
+import { getValidator, loadValidator, updateSchema } from '@src/schema';
+import { initDiagnostics, isComposeDocument, validateDocument, validateText } from '@src/validation';
+import { composeSelector, invalidateYamlDoc, provideHover } from '@src/hoverProvider';
+import { provideCompletionItems } from '@src/completionProvider';
+import { provideDocumentSymbols } from '@src/symbolProvider';
 
 /** 
  * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
@@ -87,7 +87,7 @@ export function activate(context: vscode.ExtensionContext): void {
 /** 
  * Extension entry point when deactivated: does nothing.
  */
-export function deactivate(): void {}
+export function deactivate(): void { }
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.

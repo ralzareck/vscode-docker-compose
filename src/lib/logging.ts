@@ -9,7 +9,7 @@
  * configured minimum are dropped.
  */
 import * as vscode from 'vscode';
-import { getConfig } from './config';
+import { getConfig } from '@src/lib/config';
 
 /** Supported levels, ordered from most to least verbose. */
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'CRITICAL'] as const;

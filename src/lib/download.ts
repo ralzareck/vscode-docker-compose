@@ -7,7 +7,7 @@
 import * as http from 'http';
 import * as https from 'https';
 import * as vscode from 'vscode';
-import { MAX_DOWNLOAD_BYTES } from './constants';
+import { MAX_DOWNLOAD_BYTES } from '@src/lib/constants';
 import { log } from './logging';
 
 /** Error code carried by the error raised when the user cancels a download. */

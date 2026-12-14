@@ -10,6 +10,17 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import * as path from 'path';
 
+// Plain imports of the TypeScript source — no compiled dist/, no require().
+import { activate, isComposeDocument, validateDocument, validateText } from '@src/extension';
+import { getSchema, getValidator, loadValidator } from '@src/schema';
+import { composeSelector, provideHover } from '@src/hoverProvider';
+import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/constants';
+import { SAMPLE_EXTENSION } from '@src/test/samples';
+import { fakeDoc, fileUri } from '@src/test/stub';
+import manifest from '../../../package.json';
+
+const repo = path.resolve(__dirname, '..', '..', '..');
+
 // The stub and its observable state are created inside vi.hoisted() because
 // vi.mock() factories are hoisted above all statements in the file.
 const h = vi.hoisted(() => {
@@ -79,18 +90,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock('vscode', () => h.stubVscode);
 
-// Plain imports of the TypeScript source — no compiled dist/, no require().
-import { activate, isComposeDocument, validateDocument, validateText } from '../extension';
-import { getSchema, getValidator, loadValidator } from '../schema';
-import { composeSelector, provideHover } from '../hoverProvider';
-import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '../lib/constants';
-import { SAMPLE_EXTENSION } from './samples';
-import { fakeDoc, fileUri } from './stub';
-import manifest from '../../package.json';
-
 const { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, stubVscode } = h;
-
-const repo = path.resolve(__dirname, '..', '..');
 
 // Test documents derived from the valid sample, each violating one rule.
 const badType = SAMPLE_EXTENSION.replace('      replicas: 3', '      replicas: true');

@@ -16,12 +16,12 @@
  */
 import * as vscode from 'vscode';
 
-import { PathSegments, pathAtOffset } from './lib/yamlPath';
-import { branchesOf, lookupSchemaPath, resolveRef } from './lib/schemaLookup';
-import { getNodeTypes, getNodeAllowedValues, getNodeDescription } from './lib/nodeLookup';
-import { getYamlDoc } from './hoverProvider';
-import { getSchema } from './schema';
-import { isComposeDocument } from './validation';
+import { PathSegments, pathAtOffset } from '@src/lib/yamlPath';
+import { branchesOf, lookupSchemaPath, resolveRef } from '@src/lib/schemaLookup';
+import { getNodeTypes, getNodeAllowedValues, getNodeDescription } from '@src/lib/nodeLookup';
+import { getYamlDoc } from '@src/hoverProvider';
+import { getSchema } from '@src/schema';
+import { isComposeDocument } from '@src/validation';
 
 /**
  * Characters that mark a real regex pattern. Used to filter
