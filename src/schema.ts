@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
 import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from '@src/lib/constants';
+import { SchemaRoot } from '@src/lib/schemaLookup';
 import { log } from '@src/lib/logging';
 import { CANCELLED_CODE, fetchJson, isTransportError } from '@src/lib/download';
 import { getConfig } from '@src/lib/config';
@@ -24,7 +25,7 @@ interface Validator {
 
 let validator: Validator | null = null;
 /** The currently active schema object (also used by the hover provider). */
-let schema: Record<string, any> | null = null;
+let schema: SchemaRoot | null = null;
 
 /**
  * The compiled validator, or null when no schema is loaded.
@@ -38,7 +39,7 @@ export function getValidator(): Validator | null {
  * The currently active schema object, or null before a successful load.
  * @returns The active schema object or null.
  */
-export function getSchema(): Record<string, any> | null {
+export function getSchema(): SchemaRoot | null {
   return schema;
 }
 
@@ -47,14 +48,14 @@ export function getSchema(): Record<string, any> | null {
  * @param text The JSON string to parse.
  * @returns The parsed object or null.
  */
-function parseSchemaJson(text: string | undefined | null): Record<string, any> | null {
+function parseSchemaJson(text: string | undefined | null): SchemaRoot | null {
   // No text at all (e.g. nothing cached because "Update Compose Schema" was
   // never run) is the normal case, not worth a warning.
   if (typeof text !== 'string') {
     return null;
   }
   try {
-    const parsed = JSON.parse(text);
+    const parsed = JSON.parse(text) as SchemaRoot;
     log('Schema text parsed as JSON', 'DEBUG');
     return parsed;
   } catch {
@@ -70,16 +71,16 @@ function parseSchemaJson(text: string | undefined | null): Record<string, any> |
  * @param label Where the schema comes from, for the log message.
  * @returns The compiled validator, or null.
  */
-function compileSchema(candidate: Record<string, any>, label: string): Validator | null {
+function compileSchema(candidate: SchemaRoot, label: string): Validator | null {
   try {
     const compiled: Validator = {
       validate: new Ajv2020(AJV_OPTIONS).compile(candidate),
-      version: candidate.$id || 'compose_spec.json'
+      version: typeof candidate.$id === 'string' ? candidate.$id : 'compose_spec.json'
     };
     log(`Compiled ${label} schema (${compiled.version})`, 'DEBUG');
     return compiled;
-  } catch (error: any) {
-    log(`Cannot compile ${label} schema: ${error.message}`, 'ERROR');
+  } catch (error) {
+    log(`Cannot compile ${label} schema: ${error instanceof Error ? error.message : String(error)}`, 'ERROR');
     return null;
   }
 }
@@ -89,11 +90,11 @@ function compileSchema(candidate: Record<string, any>, label: string): Validator
  * @param context The extension context provided by VSCode.
  * @returns The parsed schema, or null when it cannot be read or parsed.
  */
-function readBundledSchema(context: vscode.ExtensionContext): Record<string, any> | null {
+function readBundledSchema(context: vscode.ExtensionContext): SchemaRoot | null {
   try {
     return parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
-  } catch (error: any) {
-    log(`Cannot load bundled schema: ${error.message}`, 'ERROR');
+  } catch (error) {
+    log(`Cannot load bundled schema: ${error instanceof Error ? error.message : String(error)}`, 'ERROR');
     return null;
   }
 }
@@ -150,7 +151,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
 export async function updateSchema(context: vscode.ExtensionContext): Promise<string | null> {
   const url: string = getConfig('schemaUrl', DEFAULT_SCHEMA_URL);
 
-  let downloaded: Record<string, any>;
+  let downloaded: SchemaRoot;
   try {
     // A failing download can take ~30 s (timeout, one retry): show progress,
     // and let the user cancel it instead of waiting it out.
@@ -163,14 +164,15 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
       (_progress, token) => fetchJson(url, token)
     );
     log(`Schema downloaded from ${url}`, 'INFO');
-  } catch (error: any) {
-    if (error.code === CANCELLED_CODE) {
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === CANCELLED_CODE) {
       log(`Schema download from ${url} cancelled`, 'INFO');
       await vscode.window.showInformationMessage('Docker Compose Syntax: schema download cancelled. Validation keeps using the current schema.');
       return null;
     }
-    const code = error.code ? ` [${error.code}]` : '';
-    log(`Schema download from ${url} failed: ${error.message}${code}`, 'ERROR');
+    const codeSuffix = code ? ` [${code}]` : '';
+    log(`Schema download from ${url} failed: ${error instanceof Error ? error.message : String(error)}${codeSuffix}`, 'ERROR');
     // Parser-level errors ("Parse Error", HPE_* codes) typically mean a
     // proxy, VPN or TLS-inspecting antivirus intercepted the connection —
     // a failure mode of the VS Code extension host's patched http stack,
@@ -180,7 +182,7 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
       ? ' This usually means a proxy, VPN or antivirus is intercepting the connection.'
       : '';
     await vscode.window.showErrorMessage(
-      `Docker Compose Syntax: could not fetch schema from ${url}: ${error.message}.${proxyHint} Validation keeps using the bundled schema.`
+      `Docker Compose Syntax: could not fetch schema from ${url}: ${error instanceof Error ? error.message : String(error)}.${proxyHint} Validation keeps using the bundled schema.`
     );
     return null;
   }

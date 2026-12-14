@@ -3,6 +3,7 @@
  * turned into diagnostics. No vscode dependency: these only see ajv error
  * objects.
  */
+import type { ErrorObject } from 'ajv';
 
 /**
  * The offending key of an additionalProperties / unevaluatedProperties
@@ -10,7 +11,7 @@
  * @param error The AJV validation error.
  * @returns The extra property name, or undefined.
  */
-export function extraPropertyOf(error: any): string | undefined {
+export function extraPropertyOf(error: ErrorObject): string | undefined {
   if (error.keyword !== 'additionalProperties' && error.keyword !== 'unevaluatedProperties') {
     return undefined;
   }
@@ -30,7 +31,7 @@ export function extraPropertyOf(error: any): string | undefined {
  * @param errors The raw ajv errors.
  * @returns The errors worth reporting.
  */
-export function filterAjvErrors(errors: any[]): any[] {
+export function filterAjvErrors(errors: ErrorObject[]): ErrorObject[] {
   return dropUnevaluatedCascade(dropOneOfNoise(errors));
 }
 
@@ -47,8 +48,8 @@ export function filterAjvErrors(errors: any[]): any[] {
  * @param errors The raw ajv errors.
  * @returns The errors without composition noise.
  */
-function dropOneOfNoise(errors: any[]): any[] {
-  const isParent = (error: any): boolean => error.keyword === 'oneOf' || error.keyword === 'anyOf';
+function dropOneOfNoise(errors: ErrorObject[]): ErrorObject[] {
+  const isParent = (error: ErrorObject): boolean => error.keyword === 'oneOf' || error.keyword === 'anyOf';
   const parentPaths = new Set(errors.filter(isParent).map(error => String(error.instancePath || '')));
   return errors.filter(error => {
     const path = String(error.instancePath || '');
@@ -71,7 +72,7 @@ function dropOneOfNoise(errors: any[]): any[] {
  * @param errors The errors, after composition noise was removed.
  * @returns The errors worth reporting.
  */
-function dropUnevaluatedCascade(errors: any[]): any[] {
+function dropUnevaluatedCascade(errors: ErrorObject[]): ErrorObject[] {
   return errors.filter((error, index) => {
     if (error.keyword !== 'unevaluatedProperties') {
       return true;
@@ -90,7 +91,7 @@ function dropUnevaluatedCascade(errors: any[]): any[] {
  * @param error The AJV validation error.
  * @returns A human-readable message.
  */
-export function describeAjvError(error: any): string {
+export function describeAjvError(error: ErrorObject): string {
   const base = error.message || error.keyword || 'schema validation failed';
   const extraProperty = extraPropertyOf(error);
   if (extraProperty !== undefined) {

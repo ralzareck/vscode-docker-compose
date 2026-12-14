@@ -7,11 +7,8 @@
  * validation/document-recognition coverage. Run with `npm test`.
  */
 import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
-import * as path from 'path';
 
 import { fetchJson, urlPolicyError } from '@src/lib/download';
-
-const repo = path.join(__dirname, '..', '..', '..');
 
 // download.ts takes vscode.CancellationToken parameters and pulls in
 // ./logging, which reads the vscode configuration: a minimal vscode stub must
@@ -22,11 +19,17 @@ vi.mock('vscode', () => ({
 
 import * as http from 'http';
 import { AddressInfo } from 'net';
+import type { CancellationToken } from 'vscode';
+
+/** Resolve to the rejection reason of a promise (null when it resolves). */
+const errorOf = (promise: Promise<unknown>): Promise<Error | null> =>
+  promise.then(() => null, error => error as Error);
+
 describe('Test fetchJson', () => {
 
   const requests: string[] = [];
-  const server = http.createServer((req: any, res: any) => {
-    requests.push(req.url);
+  const server = http.createServer((req, res) => {
+    requests.push(req.url ?? '');
     if (req.url === '/redirect') {
       res.writeHead(302, { location: '/schema.json' });
       res.end();
@@ -35,8 +38,8 @@ describe('Test fetchJson', () => {
       res.end('nope');
     } else if (req.url === '/garbage') {
       // Raw invalid HTTP on the socket: not even a status line.
-      res.socket.write('this is not HTTP\r\n\r\n');
-      res.socket.end();
+      res.socket?.write('this is not HTTP\r\n\r\n');
+      res.socket?.end();
     } else if (req.url === '/notjson') {
       res.writeHead(200, { 'content-type': 'text/html' });
       res.end('<html>not json</html>');
@@ -75,32 +78,32 @@ describe('Test fetchJson', () => {
   });
 
   test('fetchJson: HTTP 404 -> definitive error, no retry', async () => {
-    const notFound: any = await fetchJson(`${base}/missing`).then(() => null, (e: any) => e);
+    const notFound = await errorOf(fetchJson(`${base}/missing`));
     expect(notFound?.message).toBe('HTTP 404');
-    expect(requests.filter((u: string) => u === '/missing')).toHaveLength(1);
+    expect(requests.filter(u => u === '/missing')).toHaveLength(1);
   });
 
   test('fetchJson: unparseable response -> Parse Error, retried once then fails', async () => {
-    const garbage: any = await fetchJson(`${base}/garbage`).then(() => null, (e: any) => e);
-    const garbageAttempts = requests.filter((u: string) => u === '/garbage').length;
+    const garbage = await errorOf(fetchJson(`${base}/garbage`));
+    const garbageAttempts = requests.filter(u => u === '/garbage').length;
     expect(garbage?.message).toMatch(/^Parse Error/);
     expect(garbageAttempts).toBe(2);
   });
 
   test('fetchJson: non-JSON body -> SyntaxError (definitive, no retry)', async () => {
-    const notJson: any = await fetchJson(`${base}/notjson`).then(() => null, (e: any) => e);
+    const notJson = await errorOf(fetchJson(`${base}/notjson`));
     expect(notJson).toBeInstanceOf(SyntaxError);
-    expect(requests.filter((u: string) => u === '/notjson')).toHaveLength(1);
+    expect(requests.filter(u => u === '/notjson')).toHaveLength(1);
   });
 
   test('fetchJson: malformed redirect Location -> explicit error (not a Parse Error)', async () => {
-    const badRedirect: any = await fetchJson(`${base}/bad-redirect`).then(() => null, (e: any) => e);
+    const badRedirect = await errorOf(fetchJson(`${base}/bad-redirect`));
     expect(String(badRedirect?.message)).toMatch(/invalid URL/);
   });
 
   test('fetchJson: redirect to a remote http URL refused (no retry, target never contacted)', async () => {
-    const remoteRedirect: any = await fetchJson(`${base}/remote-redirect`).then(() => null, (e: any) => e);
-    const remoteRedirectAttempts = requests.filter((u: string) => u === '/remote-redirect').length;
+    const remoteRedirect = await errorOf(fetchJson(`${base}/remote-redirect`));
+    const remoteRedirectAttempts = requests.filter(u => u === '/remote-redirect').length;
     expect(String(remoteRedirect?.message)).toMatch(/use https/);
     expect(remoteRedirectAttempts).toBe(1);
   });
@@ -110,7 +113,7 @@ describe('Test fetchJson', () => {
   });
 
   test('fetchJson: remote http URL refused before any request (no retry)', async () => {
-    const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
+    const remoteHttp = await errorOf(fetchJson('http://example.com/schema.json'));
     expect(String(remoteHttp?.message)).toMatch(/use https/);
   });
 })
@@ -118,8 +121,12 @@ describe('Test fetchJson', () => {
 describe('Test fetchJson cancellation', () => {
   // --- Download cancellation: updateSchema() hands fetchJson the progress
   // notification's token; the in-flight request must abort and never retry.
-  const fakeToken = (cancelAfterMs?: number): any => {
-    const token: any = {
+  interface FakeToken {
+    isCancellationRequested: boolean;
+    onCancellationRequested(fn: () => void): { dispose(): void };
+  }
+  const fakeToken = (cancelAfterMs?: number): CancellationToken => {
+    const token: FakeToken = {
       isCancellationRequested: false,
       onCancellationRequested: (fn: () => void) => {
         if (cancelAfterMs !== undefined) {
@@ -128,12 +135,12 @@ describe('Test fetchJson cancellation', () => {
         return { dispose(): void { /* not observed by the stand-in */ } };
       }
     };
-    return token;
+    return token as unknown as CancellationToken;
   };
 
   const cancelRequests: string[] = [];
-  const cancelServer = http.createServer((req: any, res: any) => {
-    cancelRequests.push(req.url);
+  const cancelServer = http.createServer((req, res) => {
+    cancelRequests.push(req.url ?? '');
     // Trickle the body: headers immediately, end only after a cancellation
     // (50 ms) could plausibly have fired.
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -151,20 +158,20 @@ describe('Test fetchJson cancellation', () => {
   preCancelled.isCancellationRequested = true;
 
   test('fetchJson: pre-cancelled token -> rejected before any request', async () => {
-    const preErr: any = await fetchJson(`${cancelBase}/test1`, preCancelled).then(() => null, (e: any) => e);
+    const preErr = await errorOf(fetchJson(`${cancelBase}/test1`, preCancelled));
     expect(preErr?.message).toMatch(/cancelled/i);
-    expect(cancelRequests.filter(n => n == '/test1')).toHaveLength(0);
+    expect(cancelRequests.filter(n => n === '/test1')).toHaveLength(0);
   })
 
   test('fetchJson: mid-flight cancellation -> request aborted, no retry', async () => {
-    const midErr: any = await fetchJson(`${cancelBase}/test2`, fakeToken(50)).then(() => null, (e: any) => e);
+    const midErr = await errorOf(fetchJson(`${cancelBase}/test2`, fakeToken(50)));
     expect(midErr?.message).toMatch(/cancelled/i);
-    expect(cancelRequests.filter(n => n == '/test2')).toHaveLength(1);
+    expect(cancelRequests.filter(n => n === '/test2')).toHaveLength(1);
   });
 
   test('fetchJson: non-cancelled token -> normal fetch', async () => {
     const live = await fetchJson(`${cancelBase}/test3`, fakeToken());
-    expect(live.partial).toBe('done')
+    expect((live as Record<string, unknown>).partial).toBe('done');
   });
 
   afterAll(() => {

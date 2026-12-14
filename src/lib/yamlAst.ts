@@ -5,6 +5,8 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
+import { isMap, isScalar } from 'yaml';
+import type { ParsedNode } from 'yaml';
 
 /**
  * Convert a JSON Pointer segment to a map key: numeric segments become array indices.
@@ -34,10 +36,10 @@ export function pointerKeys(instancePath: string): Array<string | number> {
  * @param keys The key path to the node.
  * @returns The node or null.
  */
-export function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): any {
+export function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): ParsedNode | null {
   try {
-    return yamlDoc.getIn(keys, true);
-  } catch (error) {
+    return (yamlDoc.getIn(keys, true) ?? null) as ParsedNode | null;
+  } catch {
     return null;
   }
 }
@@ -48,7 +50,7 @@ export function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | numb
  * @param node The YAML AST node.
  * @returns The range of the node or null.
  */
-export function nodeRange(document: vscode.TextDocument, node: any): vscode.Range | null {
+export function nodeRange(document: vscode.TextDocument, node: ParsedNode | null | undefined): vscode.Range | null {
   return node && Array.isArray(node.range)
     ? rangeFromOffsets(document, node.range[0], node.range[node.range.length - 1])
     : null;
@@ -68,10 +70,11 @@ export function keyRangeAt(document: vscode.TextDocument, yamlDoc: YAML.Document
     return null;
   }
   const parent = getNode(yamlDoc, keys.slice(0, -1));
-  const pair = parent && parent.items
-    ? parent.items.find((item: any) => item.key && String(item.key.value) === lastKey)
-    : null;
-  return pair && pair.key ? nodeRange(document, pair.key) : null;
+  if (!isMap(parent)) {
+    return null;
+  }
+  const pair = parent.items.find(item => item.key && isScalar(item.key) && String(item.key.value) === lastKey);
+  return pair?.key ? nodeRange(document, pair.key) : null;
 }
 
 /**

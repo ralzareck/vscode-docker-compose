@@ -170,6 +170,8 @@
     "watch:compile": "tsc -watch -p ./",
     "bundle": "npx --yes esbuild@0.28.2 src/extension.ts --alias:@src=./src --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
     "test": "sh scripts/test.sh all",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "analyse:table": "npx fta-cli --format table ./src",
     "analyse:json": "npx fta-cli --format json ./src",
     "local:bundle": "esbuild src/extension.ts --alias:@=./src --bundle --platform=node --format=cjs --target=node16 --external:vscode --sourcemap=external --outfile=dist/bundle/extension.js",
@@ -181,10 +183,13 @@
     "yaml": "^2.6.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^22.12.0",
     "@types/vscode": "1.70.0",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.2.0"

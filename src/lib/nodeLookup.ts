@@ -5,7 +5,7 @@
  * (the `enum`, or the list parsed out of an "Options include:" description).
  * Pure logic, no vscode dependency; the Markdown assembly lives in ./hover.
  */
-import { resolveRef } from '@src/lib/schemaLookup';
+import { resolveRef, SchemaRoot } from '@src/lib/schemaLookup';
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
@@ -34,7 +34,7 @@ function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
  * @param schemaNode Complete schema of the object visualized.
  * @returns The extracted description or an empty string.
  */
-export function getNodeDescription(schemaNode: Record<string, any>): string {
+export function getNodeDescription(schemaNode: SchemaRoot): string {
   if (!schemaNode.description) {
     return '';
   }
@@ -49,9 +49,10 @@ export function getNodeDescription(schemaNode: Record<string, any>): string {
  * @param schemaNode Complete schema of the object visualized.
  * @returns An array of allowed values for the schema node, or an empty array if no allowed values are defined.
  */
-export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<string> {
-  if (Array.isArray(schemaNode.enum) && schemaNode.enum.length > 0) {
-    return [...schemaNode.enum];
+export function getNodeAllowedValues(schemaNode: SchemaRoot): Array<string> {
+  const enumValues: unknown = schemaNode.enum;
+  if (Array.isArray(enumValues) && enumValues.length > 0) {
+    return enumValues.map(value => String(value));
   }
   const descMatch = schemaNode.description
     ? String(schemaNode.description).match(OPTIONS_INCLUDE_PATTERN)
@@ -72,7 +73,7 @@ export function getNodeAllowedValues(schemaNode: Record<string, any>): Array<str
  * @param root Root of the schema document, used to resolve `$ref` branches.
  * @returns An array of types for the schema node, or an empty array if no type is defined.
  */
-export function getNodeTypes(schemaNode: Record<string, any>, root: Record<string, any>): Array<string> {
+export function getNodeTypes(schemaNode: SchemaRoot, root: SchemaRoot): Array<string> {
   const types: Array<string> = [];
   const push = (value: unknown): void => {
     if (Array.isArray(value)) {
@@ -85,8 +86,11 @@ export function getNodeTypes(schemaNode: Record<string, any>, root: Record<strin
   if (schemaNode.type) {
     push(schemaNode.type);
   } else if (schemaNode.oneOf) {
-    for (const branch of schemaNode.oneOf) {
-      push(resolveRef(branch, root)?.type);
+    const oneOf: unknown = schemaNode.oneOf;
+    if (Array.isArray(oneOf)) {
+      for (const branch of oneOf) {
+        push(resolveRef(branch as SchemaRoot, root)?.type);
+      }
     }
   }
 

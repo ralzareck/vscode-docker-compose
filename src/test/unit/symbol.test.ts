@@ -13,17 +13,26 @@ import { fakeDoc, fileUri } from '@src/test/stub';
 
 // A fake vscode API exposing just what symbolProvider (and its transitive
 // imports: hoverProvider -> schema -> logging) touch.
+/** Minimal position/range shapes matching what the tests assert on. */
+interface PositionLike { line: number; character: number; }
+interface RangeLike { start: PositionLike; end: PositionLike; }
+/** Shape of the fake DocumentSymbol instances the mock produces. */
+interface FakeSymbol {
+  name: string; detail: string; kind: number;
+  range: RangeLike; selectionRange: RangeLike; children: FakeSymbol[];
+}
+
 vi.mock('vscode', () => {
   class DocumentSymbol {
-    name: string; detail: string; kind: number; range: any; selectionRange: any; children: any[];
-    constructor(name: string, detail: string, kind: number, range: any, selectionRange: any) {
+    name: string; detail: string; kind: number; range: RangeLike; selectionRange: RangeLike; children: FakeSymbol[];
+    constructor(name: string, detail: string, kind: number, range: RangeLike, selectionRange: RangeLike) {
       this.name = name; this.detail = detail; this.kind = kind;
       this.range = range; this.selectionRange = selectionRange; this.children = [];
     }
   }
-  class Range {
-    start: any; end: any;
-    constructor(start: any, end: any) { this.start = start; this.end = end; }
+  class Range implements RangeLike {
+    start: PositionLike; end: PositionLike;
+    constructor(start: PositionLike, end: PositionLike) { this.start = start; this.end = end; }
   }
   return {
     SymbolKind: { Object: 18, Property: 6 },
@@ -36,32 +45,32 @@ vi.mock('vscode', () => {
 const composeDoc = () => fakeDoc(SAMPLE_SYMBOL, { uri: fileUri('/sample.yaml'), fileName: '/sample.yaml' });
 
 describe('Test symbol provider', () => {
-  const symbols: any[] = provideDocumentSymbols(composeDoc());
-  const find = (name: string) => symbols.find((s: any) => s.name === name);
+  const symbols = provideDocumentSymbols(composeDoc()) as unknown as FakeSymbol[];
+  const find = (name: string) => symbols.find(s => s.name === name) as FakeSymbol;
   const lineOf = (needle: string) => SAMPLE_SYMBOL.split('\n').findIndex(l => l.includes(needle));
 
   test('top-level keys become symbols, in document order', () => {
-    expect(symbols.map((s) => s.name)).toEqual(['name', 'services', 'volumes', 'x-custom']);
+    expect(symbols.map(s => s.name)).toEqual(['name', 'services', 'volumes', 'x-custom']);
   });
 
   test('service names are children of services, in document order', () => {
-    expect(find('services').children.map((s: any) => s.name)).toEqual(['web', 'db']);
+    expect(find('services').children.map(s => s.name)).toEqual(['web', 'db']);
   });
 
   test('a mapping value is a SymbolKind.Object, a scalar value a SymbolKind.Property', () => {
     expect(find('services').kind).toBe(18);
-    expect(find('services').children.find((s: any) => s.name === 'web').kind).toBe(18);
+    expect(find('services').children.find(s => s.name === 'web')?.kind).toBe(18);
     expect(find('name').kind).toBe(6);
   });
 
   test('service attributes are grandchildren, sequence items are NOT emitted', () => {
-    const web = find('services').children.find((s: any) => s.name === 'web');
-    expect(web.children.map((s: any) => s.name)).toEqual(['image', 'ports', 'logging']);
+    const web = find('services').children.find(s => s.name === 'web') as FakeSymbol;
+    expect(web.children.map(s => s.name)).toEqual(['image', 'ports', 'logging']);
   });
 
   test('selection range points at the key, full range spans the value', () => {
-    const web = find('services').children.find((s: any) => s.name === 'web');
-    const image = web.children.find((s: any) => s.name === 'image');
+    const web = find('services').children.find(s => s.name === 'web') as FakeSymbol;
+    const image = web.children.find(s => s.name === 'image') as FakeSymbol;
     expect(image.selectionRange.start.line).toBe(lineOf('image: nginx'));
     expect(image.range.end.line).toBe(lineOf('image: nginx'));
   });
@@ -74,8 +83,8 @@ describe('Test symbol provider', () => {
   });
 
   test('an empty value (`logging:`) still yields a symbol', () => {
-    const web = find('services').children.find((s: any) => s.name === 'web');
-    const logging = web.children.find((s: any) => s.name === 'logging');
+    const web = find('services').children.find(s => s.name === 'web') as FakeSymbol;
+    const logging = web.children.find(s => s.name === 'logging') as FakeSymbol;
     expect(logging).toBeDefined();
     expect(logging.kind).toBe(6);
   });

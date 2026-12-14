@@ -7,7 +7,7 @@
 import { DEFAULT_SCHEMA_URL } from '@src/lib/constants';
 import { log, shouldLog } from '@src/lib/logging';
 import { PathSegments } from '@src/lib/yamlPath';
-import { SchemaNode, } from '@src/lib/schemaLookup';
+import { SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
 
 /**
@@ -23,7 +23,7 @@ import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib
 export function buildHoverText(
   schemaNode: SchemaNode,
   segments: PathSegments,
-  root: Record<string, any>,
+  root: SchemaRoot,
   sourceUrl: string = DEFAULT_SCHEMA_URL
 ): string | null {
   if (!schemaNode) {

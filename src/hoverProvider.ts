@@ -19,7 +19,7 @@ import { isComposeDocument } from '@src/validation';
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
   version: number;
-  doc: any;
+  doc: YAML.Document.Parsed | null;
 }
 
 /** Parsed YAML ASTs keyed by document URI (one entry per open document). */
@@ -84,7 +84,7 @@ export function provideHover(document: vscode.TextDocument, position: vscode.Pos
  * @param document The document to parse.
  * @returns The parsed YAML document, or null on parse failure or oversized file.
  */
-export function getYamlDoc(document: vscode.TextDocument): any {
+export function getYamlDoc(document: vscode.TextDocument): YAML.Document.Parsed | null {
   const key = document.uri.toString();
   const cached = yamlDocCache.get(key);
   if (cached && cached.version === document.version) {
@@ -95,7 +95,7 @@ export function getYamlDoc(document: vscode.TextDocument): any {
     yamlDocCache.delete(key);
     return null;
   }
-  let yamlDoc: any = null;
+  let yamlDoc: YAML.Document.Parsed | null = null;
   try {
     // merge: true keeps the AST consistent with validation (see validation.ts).
     yamlDoc = YAML.parseDocument(text, { keepSourceTokens: true, merge: true });

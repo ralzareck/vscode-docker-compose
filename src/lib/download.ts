@@ -8,6 +8,7 @@ import * as http from 'http';
 import * as https from 'https';
 import * as vscode from 'vscode';
 import { MAX_DOWNLOAD_BYTES } from '@src/lib/constants';
+import { SchemaRoot } from '@src/lib/schemaLookup';
 import { log } from './logging';
 
 /** Error code carried by the error raised when the user cancels a download. */
@@ -32,8 +33,8 @@ export function cancelledError(): Error {
  * @param error The error to classify.
  * @returns True when the error describes a transport-level failure.
  */
-export function isTransportError(error: any): boolean {
-  const code: string = error.code || '';
+export function isTransportError(error: unknown): boolean {
+  const code: string = (error as NodeJS.ErrnoException).code || '';
   if (/^HPE_|^E(CONNRESET|TIMEDOUT|CONNREFUSED|AI_AGAIN|PIPE)/.test(code)) {
     return true;
   }
@@ -41,7 +42,7 @@ export function isTransportError(error: any): boolean {
   // VS Code extension host (whose http stack is patched by @vscode/proxy-agent)
   // these commonly appear as "Parse Error: JS Exception". Timeouts carry the
   // ETIMEDOUT code (see fetchJsonOnce) and are matched above.
-  return /^Parse Error/.test(String(error.message));
+  return /^Parse Error/.test(String((error as Error).message));
 }
 
 /**
@@ -88,14 +89,15 @@ export function urlPolicyError(target: URL, from?: URL): string | null {
  * @param token Optional cancellation token (from the progress notification).
  * @returns A promise resolving to the parsed JSON body.
  */
-export async function fetchJson(url: string, token?: vscode.CancellationToken): Promise<Record<string, any>> {
+export async function fetchJson(url: string, token?: vscode.CancellationToken): Promise<SchemaRoot> {
   try {
     return await fetchJsonOnce(url, 3, token);
-  } catch (error: any) {
-    if (error.code === CANCELLED_CODE || !isTransportError(error)) {
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === CANCELLED_CODE || !isTransportError(error)) {
       throw error;
     }
-    log(`Schema download failed (${error.message}), retrying once`, 'WARN');
+    log(`Schema download failed (${error instanceof Error ? error.message : String(error)}), retrying once`, 'WARN');
     await new Promise(resolve => setTimeout(resolve, 500));
     return fetchJsonOnce(url, 3, token);
   }
@@ -111,7 +113,7 @@ export async function fetchJson(url: string, token?: vscode.CancellationToken): 
  * @param token Optional cancellation token; destroying the request aborts it.
  * @returns A promise resolving to the parsed JSON body.
  */
-function fetchJsonOnce(url: string, redirects: number, token?: vscode.CancellationToken): Promise<Record<string, any>> {
+function fetchJsonOnce(url: string, redirects: number, token?: vscode.CancellationToken): Promise<SchemaRoot> {
   return new Promise((rawResolve, rawReject) => {
     if (token?.isCancellationRequested) {
       rawReject(cancelledError());
@@ -174,9 +176,9 @@ function fetchJsonOnce(url: string, redirects: number, token?: vscode.Cancellati
       });
       response.on('end', () => {
         try {
-          resolve(JSON.parse(body));
+          resolve(JSON.parse(body) as SchemaRoot);
         } catch (error) {
-          reject(error);
+          reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
     });
@@ -184,11 +186,11 @@ function fetchJsonOnce(url: string, redirects: number, token?: vscode.Cancellati
     // the progress notification. The subscription is disposed on settle so a
     // completed request does not keep listening on the token.
     const cancelSubscription = token?.onCancellationRequested(() => request.destroy(cancelledError()));
-    const resolve = (value: Record<string, any>): void => {
+    const resolve = (value: SchemaRoot | Promise<SchemaRoot>): void => {
       cancelSubscription?.dispose();
       rawResolve(value);
     };
-    const reject = (error: any): void => {
+    const reject = (error: Error): void => {
       cancelSubscription?.dispose();
       rawReject(error);
     };
