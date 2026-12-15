@@ -1,0 +1,7 @@
+{
+  "output_limit": 1000,
+  "score_cap": 70,
+  "exclude_filenames": ["*.test.{ts}"],
+  "extensions": [".ts", ".tsx"],
+  "include_comments": false
+}

@@ -21,6 +21,9 @@ case "${1:-}" in
     all)
         npx vitest run
     ;;
+    watch)
+        npx vitest --watch run
+    ;;
     *)
         echo "usage: $0 extension|download|grammar|hover|completion|symbol|all" >&2
         exit 2
