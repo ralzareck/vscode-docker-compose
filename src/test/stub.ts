@@ -1,23 +1,37 @@
 /**
+ * Shared test doubles: a fake Uri and a fake TextDocument exposing just what
+ * the extension and providers use, including a real offset -> line/character
+ * conversion (positionAt) so diagnostics can be checked against exact lines.
+ */
+import type { TextDocument } from 'vscode';
+
+/** Minimal stand-in for vscode.Uri with the members the code reads. */
+export interface FakeUri {
+  fsPath: string;
+  scheme: string;
+  toString(): string;
+}
+
+/**
  * Fake Uri with the fields the extension reads (fsPath, scheme) plus a
  * toString() for the URI-keyed caches.
  * @param fsPath The file system path.
  * @param scheme The URI scheme (default `file`).
  * @returns A fake Uri.
  */
-export function fileUri(fsPath: string, scheme = 'file'): any {
+export function fileUri(fsPath: string, scheme = 'file'): FakeUri {
   return { fsPath, scheme, toString: () => `file://${fsPath}` };
 }
 
 /**
- * Build a fake TextDocument exposing just what the extension and providers
- * use, including a real offset -> line/character conversion (positionAt) so
- * diagnostics can be checked against exact lines.
+ * Build a fake TextDocument. The result is cast to vscode.TextDocument so it
+ * can be passed to the provider functions; only the members they actually
+ * read are implemented.
  * @param text The document text.
  * @param overrides Optional properties to override the defaults.
  * @returns A fake TextDocument.
  */
-export function fakeDoc(text: string, overrides: any = {}): any {
+export function fakeDoc(text: string, overrides: Record<string, unknown> = {}): TextDocument {
   const lines = text.split('\n');
   const lineStarts: number[] = [];
   let pos = 0;
@@ -36,5 +50,5 @@ export function fakeDoc(text: string, overrides: any = {}): any {
       }
       return { line: lo, character: offset - lineStarts[lo] };
     }
-  }, overrides);
+  }, overrides) as unknown as TextDocument;
 }

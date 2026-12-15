@@ -2,7 +2,9 @@
  * YAML AST path walking: find the key path under a cursor offset in a
  * document parsed by the `yaml` package. Pure logic, no vscode dependency.
  */
-import { YAMLMap, YAMLSeq } from 'yaml';
+import * as YAML from 'yaml';
+import { isAlias, isScalar, YAMLMap, YAMLSeq } from 'yaml';
+import type { ParsedNode } from 'yaml';
 
 /** Path segments identifying a node: map keys as strings, sequence items as indices. */
 export type PathSegments = Array<string | number>;
@@ -13,7 +15,7 @@ export type PathSegments = Array<string | number>;
  * @param offset The offset to check.
  * @returns True if the offset is within the node's range.
  */
-function inRange(node: any, offset: number): boolean {
+function inRange(node: ParsedNode | null | undefined, offset: number): boolean {
   return Array.isArray(node?.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
 }
 
@@ -22,11 +24,14 @@ function inRange(node: any, offset: number): boolean {
  * @param key The YAML key node.
  * @returns The string value or null.
  */
-export function keyValue(key: any): string | null {
+export function keyValue(key: ParsedNode | null | undefined): string | null {
   if (!key) {
     return null;
   }
-  return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
+  if (isScalar(key)) {
+    return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
+  }
+  return isAlias(key) ? key.source : null;
 }
 
 /**
@@ -39,9 +44,9 @@ export function keyValue(key: any): string | null {
  * @param offset The offset to find the path for.
  * @returns The path segments or null if the offset is outside the document.
  */
-export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null {
+export function pathAtOffset(yamlDoc: YAML.Document.Parsed, offset: number): PathSegments | null {
   const path: PathSegments = [];
-  let node = yamlDoc.contents;
+  let node: ParsedNode | null | undefined = yamlDoc.contents;
   if (!node || !inRange(node, offset)) {
     return null;
   }
@@ -74,7 +79,7 @@ export function pathAtOffset(yamlDoc: any, offset: number): PathSegments | null 
     } else if (node instanceof YAMLSeq) {
       let descended = false;
       for (let i = 0; i < node.items.length; i++) {
-        const item = node.items[i];
+        const item: ParsedNode | undefined = node.items[i];
         if (item && inRange(item, offset)) {
           path.push(i);
           node = item;

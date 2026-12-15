@@ -12,6 +12,7 @@
  */
 import * as vscode from 'vscode';
 import { YAMLMap } from 'yaml';
+import type { ParsedNode } from 'yaml';
 import { getYamlDoc } from '@src/hoverProvider';
 import { isComposeDocument } from '@src/validation';
 import { keyValue } from '@src/lib/yamlPath';
@@ -50,7 +51,7 @@ export function provideDocumentSymbols(document: vscode.TextDocument): vscode.Do
  * @param depth Current nesting depth (stack guard).
  * @returns The symbols of this node.
  */
-function symbolsOf(document: vscode.TextDocument, node: any, depth: number): vscode.DocumentSymbol[] {
+function symbolsOf(document: vscode.TextDocument, node: ParsedNode | null | undefined, depth: number): vscode.DocumentSymbol[] {
   if (!(node instanceof YAMLMap) || depth > MAX_SYMBOL_DEPTH) {
     return [];
   }
@@ -97,6 +98,6 @@ function rangeOfOffsets(document: vscode.TextDocument, start: number, end: numbe
  * @param node The AST node.
  * @returns The range of the node.
  */
-function rangeOf(document: vscode.TextDocument, node: any): vscode.Range {
+function rangeOf(document: vscode.TextDocument, node: ParsedNode | null | undefined): vscode.Range {
   return rangeOfOffsets(document, node?.range?.[0] ?? 0, node?.range?.[1] ?? 0);
 }

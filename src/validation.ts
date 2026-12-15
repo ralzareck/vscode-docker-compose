@@ -5,12 +5,19 @@
  */
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
-import { DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, TEMPLATE_SUFFIX, isComposeFileName, isTooLarge } from '@src/lib/constants';
+import { isNode } from 'yaml';
+import type { Node } from 'yaml';
+import type { ErrorObject } from 'ajv';
+
+import { DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, isComposeFileName, isTooLarge } from '@src/lib/config';
 import { getValidator } from '@src/schema';
 import { log } from '@src/lib/logging';
-import { describeAjvError, extraPropertyOf, filterAjvErrors } from '@src/lib/ajvErrors';
+import { describeAjvError, extraPropertyOf, filterAjvErrors } from '@src/lib/errors/ajvErrors';
 import { getNode, keyRangeAt, nodeRange, pointerKeys, rangeFromOffsets } from '@src/lib/yamlAst';
 import { getConfig } from '@src/lib/config';
+
+/** Jinja2 templates: highlighted, but not valid YAML, so never validated. */
+export const TEMPLATE_SUFFIX = /\.j2$/i;
 
 /** Diagnostic collection shared by all validated documents. */
 let diagnostics: vscode.DiagnosticCollection | null = null;
@@ -82,10 +89,11 @@ export function validateDocument(document: vscode.TextDocument): void {
   let result: vscode.Diagnostic[];
   try {
     result = validateText(document);
-  } catch (error: any) {
+  } catch (error) {
     // An unexpected failure must neither escape into the VS Code event
     // dispatcher nor leave diagnostics from an older version of the text.
-    log(`${document.uri.fsPath}: validation failed: ${error?.stack ?? error}`, 'ERROR');
+    const detail = error instanceof Error ? error.message : String(error);
+    log(`${document.uri.fsPath}: validation failed: ${detail}`, 'ERROR');
     diagnostics.delete(document.uri);
     return;
   }
@@ -112,9 +120,9 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
     // commonly use to share configuration; under YAML 1.2 they would
     // otherwise surface as an ordinary "<<" key and fail schema validation.
     yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true, merge: true });
-  } catch (error: any) {
+  } catch (error) {
     return [
-      makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error.message}`)
+      makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error instanceof Error ? error.message : String(error)}`)
     ];
   }
 
@@ -144,7 +152,7 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   } catch (error: any) {
     // e.g. "Excessive alias count": report it instead of letting validation
     // die silently with stale diagnostics left on screen.
-    return [makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Cannot validate: ${error.message}`)];
+    return [makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Cannot validate: ${error instanceof Error ? error.message : String(error)}`)];
   }
   if (!currentValidator.validate(instance)) {
     for (const error of filterAjvErrors(currentValidator.validate.errors || [])) {
@@ -197,10 +205,11 @@ function obsoleteVersionDiagnostic(document: vscode.TextDocument, yamlDoc: YAML.
  */
 function stripComposeTags(yamlDoc: YAML.Document.Parsed): void {
   YAML.visit(yamlDoc, {
-    Pair(_key, pair: any) {
-      return pair.value?.tag === '!reset' ? YAML.visit.REMOVE : undefined;
+    Pair(_key, pair) {
+      const value = pair.value;
+      return isNode(value) && value.tag === '!reset' ? YAML.visit.REMOVE : undefined;
     },
-    Node(_key, node: any) {
+    Node(_key, node: Node) {
       if (node.tag === '!reset') {
         return YAML.visit.REMOVE; // an item of a sequence
       }
@@ -225,7 +234,7 @@ function stripComposeTags(yamlDoc: YAML.Document.Parsed): void {
  * @param error The AJV validation error.
  * @returns The range to underline for the error.
  */
-function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, error: any): vscode.Range {
+function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, error: ErrorObject): vscode.Range {
   const keys = pointerKeys(error.instancePath || '');
 
   if (error.keyword === 'required' && error.params && error.params.missingProperty) {

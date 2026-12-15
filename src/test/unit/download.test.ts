@@ -7,9 +7,8 @@
  * validation/document-recognition coverage. Run with `npm test`.
  */
 import { describe, test, expect, vi, beforeAll, afterAll } from 'vitest';
-import * as path from 'path';
-
-import { fetchJson, urlPolicyError } from '@src/lib/download';
+import { fetchJson } from '@src/lib/download';
+import { getDownloadError, cancelledError, urlPolicyError, DownloadErrorCodes, DownloadError } from '@src/lib/errors/downloadErrors';
 
 // download.ts takes vscode.CancellationToken parameters and pulls in
 // ./logging, which reads the vscode configuration: a minimal vscode stub must
@@ -20,11 +19,17 @@ vi.mock('vscode', () => ({
 
 import * as http from 'http';
 import { AddressInfo } from 'net';
-describe('Test fetchJson', () => {
+import type { CancellationToken } from 'vscode';
+
+/** Resolve to the rejection reason of a promise (null when it resolves). */
+const errorOf = (promise: Promise<unknown>): Promise<Error | null> =>
+  promise.then(() => null, error => error as Error);
+
+describe('Test fetchJson normal', () => {
 
   const requests: string[] = [];
-  const server = http.createServer((req: any, res: any) => {
-    requests.push(req.url);
+  const server = http.createServer((req, res) => {
+    requests.push(req.url ?? '');
     if (req.url === '/redirect') {
       res.writeHead(302, { location: '/schema.json' });
       res.end();
@@ -33,8 +38,8 @@ describe('Test fetchJson', () => {
       res.end('nope');
     } else if (req.url === '/garbage') {
       // Raw invalid HTTP on the socket: not even a status line.
-      res.socket.write('this is not HTTP\r\n\r\n');
-      res.socket.end();
+      res.socket?.write('this is not HTTP\r\n\r\n');
+      res.socket?.end();
     } else if (req.url === '/notjson') {
       res.writeHead(200, { 'content-type': 'text/html' });
       res.end('<html>not json</html>');
@@ -73,34 +78,32 @@ describe('Test fetchJson', () => {
   });
 
   test('fetchJson: HTTP 404 -> definitive error, no retry', async () => {
-    const notFound: any = await fetchJson(`${base}/missing`).then(() => null, (e: any) => e);
+    const notFound = await errorOf(fetchJson(`${base}/missing`));
     expect(notFound?.message).toBe('HTTP 404');
-    expect(requests.filter((u: string) => u === '/missing')).toHaveLength(1);
+    expect(requests.filter(u => u === '/missing')).toHaveLength(1);
   });
 
   test('fetchJson: unparseable response -> Parse Error, retried once then fails', async () => {
-    const garbage: any = await fetchJson(`${base}/garbage`).then(() => null, (e: any) => e);
-    const garbageAttempts = requests.filter((u: string) => u === '/garbage').length;
+    const garbage = await errorOf(fetchJson(`${base}/garbage`));
     expect(garbage?.message).toMatch(/^Parse Error/);
-    expect(garbageAttempts).toBe(2);
+    expect(requests.filter(u => u === '/garbage')).toHaveLength(2);
   });
 
   test('fetchJson: non-JSON body -> SyntaxError (definitive, no retry)', async () => {
-    const notJson: any = await fetchJson(`${base}/notjson`).then(() => null, (e: any) => e);
+    const notJson = await errorOf(fetchJson(`${base}/notjson`));
     expect(notJson).toBeInstanceOf(SyntaxError);
-    expect(requests.filter((u: string) => u === '/notjson')).toHaveLength(1);
+    expect(requests.filter(u => u === '/notjson')).toHaveLength(1);
   });
 
   test('fetchJson: malformed redirect Location -> explicit error (not a Parse Error)', async () => {
-    const badRedirect: any = await fetchJson(`${base}/bad-redirect`).then(() => null, (e: any) => e);
+    const badRedirect = await errorOf(fetchJson(`${base}/bad-redirect`));
     expect(String(badRedirect?.message)).toMatch(/invalid URL/);
   });
 
   test('fetchJson: redirect to a remote http URL refused (no retry, target never contacted)', async () => {
-    const remoteRedirect: any = await fetchJson(`${base}/remote-redirect`).then(() => null, (e: any) => e);
-    const remoteRedirectAttempts = requests.filter((u: string) => u === '/remote-redirect').length;
+    const remoteRedirect = await errorOf(fetchJson(`${base}/remote-redirect`));
     expect(String(remoteRedirect?.message)).toMatch(/use https/);
-    expect(remoteRedirectAttempts).toBe(1);
+    expect(requests.filter(u => u === '/remote-redirect')).toHaveLength(1);
   });
 
   afterAll(() => {
@@ -108,7 +111,7 @@ describe('Test fetchJson', () => {
   });
 
   test('fetchJson: remote http URL refused before any request (no retry)', async () => {
-    const remoteHttp: any = await fetchJson('http://example.com/schema.json').then(() => null, (e: any) => e);
+    const remoteHttp = await errorOf(fetchJson('http://example.com/schema.json'));
     expect(String(remoteHttp?.message)).toMatch(/use https/);
   });
 })
@@ -116,8 +119,12 @@ describe('Test fetchJson', () => {
 describe('Test fetchJson cancellation', () => {
   // --- Download cancellation: updateSchema() hands fetchJson the progress
   // notification's token; the in-flight request must abort and never retry.
-  const fakeToken = (cancelAfterMs?: number): any => {
-    const token: any = {
+  interface FakeToken {
+    isCancellationRequested: boolean;
+    onCancellationRequested(fn: () => void): { dispose(): void };
+  }
+  const fakeToken = (cancelAfterMs?: number): CancellationToken => {
+    const token: FakeToken = {
       isCancellationRequested: false,
       onCancellationRequested: (fn: () => void) => {
         if (cancelAfterMs !== undefined) {
@@ -126,12 +133,12 @@ describe('Test fetchJson cancellation', () => {
         return { dispose(): void { /* not observed by the stand-in */ } };
       }
     };
-    return token;
+    return token as CancellationToken;
   };
 
   const cancelRequests: string[] = [];
-  const cancelServer = http.createServer((req: any, res: any) => {
-    cancelRequests.push(req.url);
+  const cancelServer = http.createServer((req, res) => {
+    cancelRequests.push(req.url ?? '');
     // Trickle the body: headers immediately, end only after a cancellation
     // (50 ms) could plausibly have fired.
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -145,24 +152,23 @@ describe('Test fetchJson cancellation', () => {
     cancelBase = `http://127.0.0.1:${(cancelServer.address() as AddressInfo).port}`;
   });
 
-  const preCancelled = fakeToken();
-  preCancelled.isCancellationRequested = true;
-
   test('fetchJson: pre-cancelled token -> rejected before any request', async () => {
-    const preErr: any = await fetchJson(`${cancelBase}/test1`, preCancelled).then(() => null, (e: any) => e);
+    const preCancelled = fakeToken();
+    preCancelled.isCancellationRequested = true;
+    const preErr = await errorOf(fetchJson(`${cancelBase}/test1`, preCancelled));
     expect(preErr?.message).toMatch(/cancelled/i);
-    expect(cancelRequests.filter(n => n == '/test1')).toHaveLength(0);
+    expect(cancelRequests.filter(n => n === '/test1')).toHaveLength(0);
   })
 
   test('fetchJson: mid-flight cancellation -> request aborted, no retry', async () => {
-    const midErr: any = await fetchJson(`${cancelBase}/test2`, fakeToken(50)).then(() => null, (e: any) => e);
+    const midErr = await errorOf(fetchJson(`${cancelBase}/test2`, fakeToken(50)));
     expect(midErr?.message).toMatch(/cancelled/i);
-    expect(cancelRequests.filter(n => n == '/test2')).toHaveLength(1);
+    expect(cancelRequests.filter(n => n === '/test2')).toHaveLength(1);
   });
 
   test('fetchJson: non-cancelled token -> normal fetch', async () => {
     const live = await fetchJson(`${cancelBase}/test3`, fakeToken());
-    expect(live.partial).toBe('done')
+    expect((live as Record<string, unknown>).partial).toBe('done');
   });
 
   afterAll(() => {
@@ -170,36 +176,67 @@ describe('Test fetchJson cancellation', () => {
   });
 });
 
-describe('Test urlPolicy', () => {
-  test('urlPolicy: https allowed', () => {
+describe('Test urlPolicyError', () => {
+  test('urlPolicyError: https allowed', () => {
     expect(urlPolicyError(new URL('https://raw.githubusercontent.com/x.json'))).toBeNull()
   });
 
-  test('urlPolicy: http to localhost allowed', () => {
+  test('urlPolicyError: http to localhost allowed', () => {
     expect(urlPolicyError(new URL('http://localhost:8080/x.json'))).toBeNull();
   });
 
-  test('urlPolicy: http to 127.0.0.1 allowed', () => {
+  test('urlPolicyError: http to 127.0.0.1 allowed', () => {
     expect(urlPolicyError(new URL('http://127.0.0.1/x.json'))).toBeNull();
   });
 
-  test('urlPolicy: http to [::1] allowed', () => {
+  test('urlPolicyError: http to [::1] allowed', () => {
     expect(urlPolicyError(new URL('http://[::1]:9000/x.json'))).toBeNull();
   });
 
-  test('urlPolicy: http to a remote host refused', () => {
-    expect(urlPolicyError(new URL('http://example.com/x.json'))).toMatch(/use https/);
+  test('urlPolicyError: http to a remote host refused', () => {
+    expect(urlPolicyError(new URL('http://example.com/x.json'))?.message).toMatch(/use https/);
   });
 
-  test('urlPolicy: other protocols refused', () => {
+  test('urlPolicyError: other protocols refused', () => {
     expect(urlPolicyError(new URL('ftp://example.com/x.json'))).not.toBeNull();
   });
 
-  test('urlPolicy: https -> http redirect refused, even to localhost', () => {
-    expect(urlPolicyError(new URL('http://localhost/x.json'), new URL('https://example.com/x.json'))).toMatch(/refusing redirect from https/)
+  test('urlPolicyError: https -> http redirect refused, even to localhost', () => {
+    expect(urlPolicyError(new URL('http://localhost/x.json'), new URL('https://example.com/x.json'))?.message).toMatch(/refusing redirect from https/)
   });
 
-  test('urlPolicy: http (local) -> https redirect allowed', () => {
+  test('urlPolicyError: http (local) -> https redirect allowed', () => {
     expect(urlPolicyError(new URL('https://example.com/x.json'), new URL('http://localhost/x.json'))).toBeNull();
   })
+});
+
+describe('Test cancelledError', () => {
+  test('cancelledError: should be an error of type CANCELLED', () => {
+    expect((cancelledError() as NodeJS.ErrnoException).code).toBe(DownloadErrorCodes.CANCELLED);
+  });
+});
+
+describe('Test getDownloadError', () => {
+  test('getDownloadError: known error code from enum should be associated to the same type', () => {
+    expect(getDownloadError(new DownloadError('Test errror from enum: CANCELLED', DownloadErrorCodes.CANCELLED))).toBe(DownloadErrorCodes.CANCELLED);
+    expect(getDownloadError(new DownloadError('Test errror from enum: POLICY', DownloadErrorCodes.INVALID))).toBe(DownloadErrorCodes.INVALID);
+    expect(getDownloadError(new DownloadError('Test errror from enum: POLICY', DownloadErrorCodes.POLICY))).toBe(DownloadErrorCodes.POLICY);
+  });
+
+  test('getDownloadError: error code `^E(CONNRESET|TIMEDOUT|CONNREFUSED|AI_AGAIN|PIPE)` should be associated to TRANSPORT', () => {
+    expect(getDownloadError(new DownloadError('Test errror ETIMEDOUT', 'ETIMEDOUT'))).toBe(DownloadErrorCodes.TRANSPORT);
+    expect(getDownloadError(new DownloadError('Test errror ECONNRESET', 'ECONNRESET'))).toBe(DownloadErrorCodes.TRANSPORT);
+  });
+
+  test('getDownloadError: error code `HPE_*` should be associated to TRANSPORT', () => {
+    expect(getDownloadError(new DownloadError('Test errror HPE_test', 'HPE_test'))).toBe(DownloadErrorCodes.TRANSPORT);
+  });
+
+  test('getDownloadError: error Parse Error: should be associated to TRANSPORT', () => {
+    expect(getDownloadError(new Error('Parse Error: <reason>'))).toBe(DownloadErrorCodes.TRANSPORT);
+  });
+
+  test('getDownloadError: unknown error code should be associated to OTHER', () => {
+    expect(getDownloadError(Object.assign(new Error('Test errror OTHER'), { code: 'Hello World!' }))).toBe(DownloadErrorCodes.OTHER);
+  });
 });

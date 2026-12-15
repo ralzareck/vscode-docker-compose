@@ -38,20 +38,20 @@ async function tokenize(sampleText: string): Promise<Record<string, Set<string>>
     onigLib,
     getInjections: (scopeName: string) =>
       scopeName === 'source.docker-compose' ? ['injection.docker-compose'] : [],
-    loadGrammar: async (scopeName: string) => {
+    loadGrammar: (scopeName: string): Promise<vscodeTextmate.IRawGrammar | null> => {
       if (scopeName === 'source.docker-compose') {
-        return vscodeTextmate.parseRawGrammar(
+        return Promise.resolve(vscodeTextmate.parseRawGrammar(
           fs.readFileSync(path.join(repo, 'syntaxes/yaml.tmLanguage.json'), 'utf8'),
           'yaml.tmLanguage.json'
-        );
+        ));
       }
       if (scopeName === 'injection.docker-compose') {
-        return vscodeTextmate.parseRawGrammar(
+        return Promise.resolve(vscodeTextmate.parseRawGrammar(
           fs.readFileSync(path.join(repo, 'syntaxes/docker-compose.tmLanguage.json'), 'utf8'),
           'docker-compose.tmLanguage.json'
-        );
+        ));
       }
-      return null;
+      return Promise.resolve(null);
     }
   });
   const grammar = await registry.loadGrammar('source.docker-compose');

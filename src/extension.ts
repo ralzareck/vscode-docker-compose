@@ -11,7 +11,7 @@
  */
 import * as vscode from 'vscode';
 import { initOutputChannel, log } from '@src/lib/logging';
-import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
+import { COMPOSE_FILE_GLOBS } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
 import { initDiagnostics, isComposeDocument, validateDocument, validateText } from '@src/validation';
 import { composeSelector, invalidateYamlDoc, provideHover } from '@src/hoverProvider';
