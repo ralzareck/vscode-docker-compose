@@ -16,8 +16,9 @@
  */
 import * as vscode from 'vscode';
 
+import * as YAML from 'yaml';
 import { PathSegments, pathAtOffset } from '@src/lib/yamlPath';
-import { branchesOf, lookupSchemaPath, resolveRef } from '@src/lib/schemaLookup';
+import { branchesOf, lookupSchemaPath, resolveRef, SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeAllowedValues, getNodeDescription } from '@src/lib/nodeLookup';
 import { getYamlDoc } from '@src/hoverProvider';
 import { getSchema } from '@src/schema';
@@ -28,7 +29,7 @@ import { isComposeDocument } from '@src/validation';
  * `patternProperties`: only literal patterns (like `^x-`) become
  * suggestions, complex ones (like `^[a-zA-Z0-9._-]+$`) are skipped.
  */
-const REGEX_SPECIAL = /[\[\](){}+*|?\\]/;
+const REGEX_SPECIAL = /[\](){}+*|?\\]/;
 
 /**
  * A key line: optional indent, optional "- " sequence marker, then the
@@ -41,7 +42,7 @@ const KEY_LINE_PATTERN = /^[\t ]*(?:-\s+)?(?:"([^"]+)"|'([^']+)'|([^\s:#]+)):/;
  * Word characters of a partial key the user may be typing; used to strip the
  * unfinished key off the path returned by pathAtOffset.
  */
-const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.\-]+$/;
+const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.-]+$/;
 
 /**
  * Completion provider entry point: decide between key and value position,
@@ -91,7 +92,7 @@ export function provideCompletionItems(document: vscode.TextDocument, position: 
  * @param lineStart Offset of the start of the current line.
  * @returns The completion items, or null when nothing can be suggested.
  */
-function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: string, lineStart: number): vscode.CompletionItem[] | null {
+function valueCompletions(schema: SchemaRoot, yamlDoc: YAML.Document.Parsed, text: string, lineStart: number): vscode.CompletionItem[] | null {
   const nextNewline = text.indexOf('\n', lineStart);
   const lineText = text.slice(lineStart, nextNewline === -1 ? undefined : nextNewline);
   const keyMatch = lineText.match(KEY_LINE_PATTERN);
@@ -135,7 +136,7 @@ function valueCompletions(schema: Record<string, any>, yamlDoc: any, text: strin
  * @param prefix Text of the current line up to the cursor.
  * @returns The completion items, or null when nothing can be suggested.
  */
-function keyCompletions(schema: Record<string, any>, yamlDoc: any, offset: number, prefix: string): vscode.CompletionItem[] | null {
+function keyCompletions(schema: SchemaRoot, yamlDoc: YAML.Document.Parsed, offset: number, prefix: string): vscode.CompletionItem[] | null {
   // pathAtOffset includes the key under the cursor as the last segment: drop
   // that segment so the lookup targets the PARENT map. While a key is being
   // typed the parse is unreliable: without a colon yet the word may simply be
@@ -166,24 +167,30 @@ function keyCompletions(schema: Record<string, any>, yamlDoc: any, offset: numbe
   const items: vscode.CompletionItem[] = [];
   const seen = new Set<string>();
   for (const branch of branchesOf(node, schema)) {
-    for (const [name, subSchema] of Object.entries<any>(branch.properties ?? {})) {
-      if (seen.has(name)) {
-        continue;
+    const properties: unknown = branch.properties;
+    if (properties && typeof properties === 'object' && !Array.isArray(properties)) {
+      for (const [name, subSchema] of Object.entries(properties as SchemaRoot)) {
+        if (seen.has(name)) {
+          continue;
+        }
+        seen.add(name);
+        items.push(keyItem(name, subSchema, schema));
       }
-      seen.add(name);
-      items.push(keyItem(name, subSchema, schema));
     }
-    for (const pattern of Object.keys(branch.patternProperties ?? {})) {
-      // Only suggest pattern keys that are (mostly) literal, like `^x-`.
-      const literal = pattern.replace(/^\^/, '').replace(/\$$/, '');
-      if (!literal || seen.has(literal) || REGEX_SPECIAL.test(literal)) {
-        continue;
+    const patterns: unknown = branch.patternProperties;
+    if (patterns && typeof patterns === 'object' && !Array.isArray(patterns)) {
+      for (const pattern of Object.keys(patterns)) {
+        // Only suggest pattern keys that are (mostly) literal, like `^x-`.
+        const literal = pattern.replace(/^\^/, '').replace(/\$$/, '');
+        if (!literal || seen.has(literal) || REGEX_SPECIAL.test(literal)) {
+          continue;
+        }
+        seen.add(literal);
+        const item = new vscode.CompletionItem(literal, vscode.CompletionItemKind.Keyword);
+        item.detail = `pattern property (${pattern})`;
+        item.insertText = `${literal}: `;
+        items.push(item);
       }
-      seen.add(literal);
-      const item = new vscode.CompletionItem(literal, vscode.CompletionItemKind.Keyword);
-      item.detail = `pattern property (${pattern})`;
-      item.insertText = `${literal}: `;
-      items.push(item);
     }
   }
   return items.length > 0 ? items : null;
@@ -197,14 +204,14 @@ function keyCompletions(schema: Record<string, any>, yamlDoc: any, offset: numbe
  * @param schema The root of the schema document, used to resolve $refs.
  * @returns The completion item.
  */
-function keyItem(name: string, subSchema: unknown, schema: Record<string, any>): vscode.CompletionItem {
+function keyItem(name: string, subSchema: unknown, schema: SchemaRoot): vscode.CompletionItem {
   const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Property);
   // Accepting a key suggestion inserts the colon (and a space) right away,
   // ready for the value to be typed.
   item.insertText = `${name}: `;
   // resolveRef() returns null for falsy input, so non-object sub-schemas
   // simply yield no documentation.
-  const node = resolveRef(subSchema as Record<string, any> | undefined, schema);
+  const node = resolveRef(subSchema as SchemaNode, schema);
   if (node) {
     const types = getNodeTypes(node, schema);
     if (types.length > 0) {

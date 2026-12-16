@@ -14,10 +14,10 @@ import * as path from 'path';
 import { activate, isComposeDocument, validateDocument, validateText } from '@src/extension';
 import { getSchema, getValidator, loadValidator } from '@src/schema';
 import { composeSelector, provideHover } from '@src/hoverProvider';
-import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/constants';
+import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/config';
 import { SAMPLE_EXTENSION } from '@src/test/samples';
 import { fakeDoc, fileUri } from '@src/test/stub';
-import manifest from '../../../package.json';
+import manifest from '@root/package.json';
 
 const repo = path.resolve(__dirname, '..', '..', '..');
 
@@ -49,21 +49,29 @@ const h = vi.hoisted(() => {
   // Values served by the stubbed workspace.getConfiguration() (tests override them).
   const settings: Record<string, unknown> = {};
   // Listeners registered with workspace.onDidChangeConfiguration().
-  const configListeners: Array<(event: any) => void> = [];
+  const configListeners: Array<(event: unknown) => void> = [];
   // Lines written to the output channel (activation / logging tests).
   const logLines: string[] = [];
+  // The fake workspace's open documents (driven by the textDocuments tests).
+  const textDocuments: unknown[] = [];
 
   // Stub of the subset of the vscode API the extension touches.
-  const stubVscode: any = {
-    Position, Range, Diagnostic,
-    Hover: function (this: any, contents: any) { this.contents = contents; },
-    MarkdownString: function (this: any, value: string) { this.value = value; },
+  class Hover {
+    contents: unknown;
+    constructor(contents: unknown) { this.contents = contents; }
+  }
+  class MarkdownString {
+    value: string;
+    constructor(value: string) { this.value = value; }
+  }
+  const stubVscode: Record<string, unknown> = {
+    Position, Range, Diagnostic, Hover, MarkdownString,
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
     languages: {
       createDiagnosticCollection: () => ({
-        set: (uri: any, diags: Diagnostic[]) => storedDiagnostics.set(uri && uri.fsPath, diags),
-        delete: (uri: any) => storedDiagnostics.delete(uri && uri.fsPath),
+        set: (uri: { fsPath?: string } | null, diags: Diagnostic[]) => storedDiagnostics.set(uri?.fsPath ?? '', diags),
+        delete: (uri: { fsPath?: string } | null) => storedDiagnostics.delete(uri?.fsPath ?? ''),
       }),
       registerHoverProvider: () => ({ dispose() { } }),
       registerCompletionItemProvider: () => ({ dispose() { } }),
@@ -73,24 +81,24 @@ const h = vi.hoisted(() => {
       onDidOpenTextDocument: () => ({ dispose() { } }),
       onDidChangeTextDocument: () => ({ dispose() { } }),
       onDidCloseTextDocument: () => ({ dispose() { } }),
-      onDidChangeConfiguration: (listener: (event: any) => void) => { configListeners.push(listener); return { dispose() { } }; },
-      textDocuments: [] as any[],
+      onDidChangeConfiguration: (listener: (event: unknown) => void) => { configListeners.push(listener); return { dispose() { } }; },
+      textDocuments,
       getConfiguration: () => ({ get: (key: string) => settings[key] }),
     },
     commands: { registerCommand: () => ({ dispose() { } }) },
     window: {
       showErrorMessage: async () => { },
-      showWarningMessage: async (message: string) => { warnings.push(message); },
+      showWarningMessage: (message: string) => { warnings.push(message); return Promise.resolve(); },
       showInformationMessage: async () => { },
       createOutputChannel: () => ({ appendLine(line: string) { logLines.push(line); }, show() { }, dispose() { } }),
     },
   };
 
-  return { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, stubVscode };
+  return { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, textDocuments, stubVscode };
 });
 vi.mock('vscode', () => h.stubVscode);
 
-const { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, stubVscode } = h;
+const { Position, Range, Diagnostic, storedDiagnostics, warnings, settings, configListeners, logLines, textDocuments } = h;
 
 // Test documents derived from the valid sample, each violating one rule.
 const badType = SAMPLE_EXTENSION.replace('      replicas: 3', '      replicas: true');
@@ -102,7 +110,7 @@ const messages = (diags: InstanceType<typeof Diagnostic>[]): string => JSON.stri
 
 // Activation context good enough for loadValidator() to pick the bundled schema.
 const context = {
-  subscriptions: [] as any[],
+  subscriptions: [] as unknown[],
   asAbsolutePath: (p: string) => path.join(repo, p),
   globalState: { get: () => undefined, update: async () => { } },
 };
@@ -111,12 +119,12 @@ const context = {
 let activationLog: string[] = [];
 
 beforeAll(() => {
-  activate(context as any);
+  activate(context as unknown as Parameters<typeof activate>[0]);
   activationLog = logLines.slice();
 });
 
 // .yml documents (opt-in dockerComposeSyntax.includeYml, off by default).
-const ymlDoc = (text: string, extra: any = {}) => fakeDoc(text, Object.assign({
+const ymlDoc = (text: string, extra: Record<string, unknown> = {}) => fakeDoc(text, Object.assign({
   languageId: 'yaml', fileName: '/proj/docker-compose.yml', uri: fileUri('/proj/docker-compose.yml'),
 }, extra));
 // Fire the configuration-change listeners the stub recorded during activate().
@@ -158,7 +166,7 @@ describe('extension', () => {
     let aliasError: unknown = null;
     try { aliasDiags = validateText(fakeDoc(manyAliases)); } catch (error) { aliasError = error; }
     expect(aliasError).toBeNull();
-    expect(aliasDiags!, messages(aliasDiags ?? [])).toHaveLength(0);
+    expect(aliasDiags && aliasDiags, messages(aliasDiags ?? [])).toHaveLength(0);
   });
 
   it('alias budget exceeded -> one explicit diagnostic (not a throw)', () => {
@@ -174,7 +182,7 @@ describe('extension', () => {
     const throwingDoc = fakeDoc(invalidYaml, { positionAt: () => { throw new Error('boom'); } });
     storedDiagnostics.set('/proj/compose.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
     let escaped: unknown = null;
-    try { validateDocument(throwingDoc as any); } catch (error) { escaped = error; }
+    try { validateDocument(throwingDoc); } catch (error) { escaped = error; }
     expect(escaped).toBeNull();
   });
 
@@ -278,13 +286,13 @@ describe('extension', () => {
   });
 
   it('.yml: not a compose file by default', () => {
-    expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION) as any)).toBeNull();
+    expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION))).toBeNull();
   });
 
   it('.yml: compose file with includeYml', () => {
     settings.includeYml = true;
     try {
-      expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION) as any)).not.toBeNull();
+      expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION))).not.toBeNull();
     } finally {
       delete settings.includeYml;
     }
@@ -294,7 +302,7 @@ describe('extension', () => {
     settings.includeYml = true;
     try {
       const matched = ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml']
-        .every(f => isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f }) as any) !== null);
+        .every(f => isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) !== null);
       expect(matched).toBe(true);
     } finally {
       delete settings.includeYml;
@@ -305,7 +313,7 @@ describe('extension', () => {
     settings.includeYml = true;
     try {
       const rejected = ['/p/composer.yml', '/p/other.yml', '/p/composes.yml']
-        .every(f => isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f }) as any) === null);
+        .every(f => isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) === null);
       expect(rejected).toBe(true);
     } finally {
       delete settings.includeYml;
@@ -315,7 +323,7 @@ describe('extension', () => {
   it('.yml: validated with includeYml', () => {
     settings.includeYml = true;
     try {
-      validateDocument(ymlDoc(badUnknownProp) as any);
+      validateDocument(ymlDoc(badUnknownProp));
       expect(storedDiagnostics.get('/proj/docker-compose.yml') ?? []).not.toHaveLength(0);
     } finally {
       delete settings.includeYml;
@@ -325,7 +333,7 @@ describe('extension', () => {
 
   it('includeYml on -> open .yml document validated', () => {
     const openYml = ymlDoc(badUnknownProp);
-    stubVscode.workspace.textDocuments.push(openYml);
+    textDocuments.push(openYml);
     storedDiagnostics.delete('/proj/docker-compose.yml');
     settings.includeYml = true;
     configChange('dockerComposeSyntax.includeYml');
@@ -336,31 +344,31 @@ describe('extension', () => {
     settings.includeYml = false;
     configChange('dockerComposeSyntax.includeYml');
     expect(storedDiagnostics.has('/proj/docker-compose.yml')).toBe(false);
-    stubVscode.workspace.textDocuments.length = 0;
+    textDocuments.length = 0;
   });
 
   it('hover on a .yml file: nothing without includeYml', () => {
     const hoverText = 'services:\n  web:\n    image: nginx\n';
-    const hoverDoc = (extra: any) => ymlDoc(hoverText, Object.assign({ version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }, extra));
+    const hoverDoc = (extra: Record<string, unknown>) => ymlDoc(hoverText, Object.assign({ version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }, extra));
     const at = new Position(2, 5);
-    expect(provideHover(hoverDoc({}) as any, at as any)).toBeNull();
+    expect(provideHover(hoverDoc({}), at as unknown as Parameters<typeof provideHover>[1])).toBeNull();
   });
 
   it('hover on a .yml file: works with includeYml', () => {
     const hoverText = 'services:\n  web:\n    image: nginx\n';
     const hoverDoc = { ...ymlDoc(hoverText, { version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }) };
-    hoverDoc.uri = { fsPath: '/proj/docker-compose.yml', scheme: 'file', toString: () => 'file:///proj/docker-compose.yml' };
+    hoverDoc.uri = { fsPath: '/proj/docker-compose.yml', scheme: 'file', toString: () => 'file:///proj/docker-compose.yml' } as unknown as typeof hoverDoc.uri;
     settings.includeYml = true;
     try {
-      expect(provideHover(hoverDoc as any, new Position(2, 5) as any)).not.toBeNull();
+      expect(provideHover(hoverDoc, new Position(2, 5) as unknown as Parameters<typeof provideHover>[1])).not.toBeNull();
     } finally {
       delete settings.includeYml;
     }
   });
 
   it('selector lists the .yml globs (language yaml)', () => {
-    const selector = composeSelector() as any[];
-    expect(selector.some((e: any) => e.language === 'yaml' && e.pattern === '**/docker-compose.yml')).toBe(true);
+    const selector = composeSelector() as Array<{ language?: string; pattern?: string }>;
+    expect(selector.some(e => e.language === 'yaml' && e.pattern === '**/docker-compose.yml')).toBe(true);
   });
 
   it('invalid YAML -> at least 1 diagnostic saying Invalid YAML', () => {
@@ -445,24 +453,24 @@ services:
     storedDiagnostics.clear();
     const bigText = 'servicesz:\n  web:\n    image: ' + '😀'.repeat(700000) + '\n';
     storedDiagnostics.set('/proj/big.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-    validateDocument(fakeDoc(bigText, { uri: fileUri('/proj/big.yaml'), fileName: '/proj/big.yaml' }) as any);
+    validateDocument(fakeDoc(bigText, { uri: fileUri('/proj/big.yaml'), fileName: '/proj/big.yaml' }));
     expect(storedDiagnostics.has('/proj/big.yaml'), `utf-16 length ${bigText.length}, utf-8 bytes ${Buffer.byteLength(bigText, 'utf8')}`).toBe(false);
   });
 
   it('small document -> diagnostics still reported', () => {
-    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/small.yaml'), fileName: '/proj/small.yaml' }) as any);
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/small.yaml'), fileName: '/proj/small.yaml' }));
     expect(storedDiagnostics.get('/proj/small.yaml') || []).not.toHaveLength(0);
   });
 
   it('git diff view (scheme git) -> not validated', () => {
     storedDiagnostics.clear();
-    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml', 'git'), fileName: '/proj/compose.yaml' }) as any);
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml', 'git'), fileName: '/proj/compose.yaml' }));
     expect(storedDiagnostics.has('/proj/compose.yaml')).toBe(false);
   });
 
   it('scheme file -> validated', () => {
     storedDiagnostics.clear();
-    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml'), fileName: '/proj/compose.yaml' }) as any);
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml'), fileName: '/proj/compose.yaml' }));
     expect(storedDiagnostics.get('/proj/compose.yaml') || []).not.toHaveLength(0);
   });
 
@@ -471,7 +479,7 @@ services:
     // validated, and stale diagnostics are dropped.
     storedDiagnostics.clear();
     storedDiagnostics.set('/proj/compose.prod.yaml.j2', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
-    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.prod.yaml.j2'), fileName: '/proj/compose.prod.yaml.j2' }) as any);
+    validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.prod.yaml.j2'), fileName: '/proj/compose.prod.yaml.j2' }));
     expect(storedDiagnostics.has('/proj/compose.prod.yaml.j2')).toBe(false);
   });
 
@@ -481,44 +489,44 @@ services:
     let cachedSchema: string | undefined = JSON.stringify({ type: 'object', properties: { a: { type: 'no-such-type' } } });
     loadValidator({
       asAbsolutePath: (p: string) => path.join(repo, p),
-      globalState: { get: () => cachedSchema, update: async (_key: string, value: string | undefined) => { cachedSchema = value; } },
-    } as any);
+      globalState: { get: () => cachedSchema, update: (_key: string, value: string | undefined) => { cachedSchema = value; return Promise.resolve(); } },
+    } as unknown as Parameters<typeof loadValidator>[0]);
     expect(getValidator()).not.toBeNull();
-    expect(getSchema()?.properties?.services).toBeDefined();
+    expect((getSchema()?.properties as Record<string, unknown> | undefined)?.services).toBeDefined();
     expect(cachedSchema).toBeUndefined();
     expect(warnings).toHaveLength(1);
   });
 
   it('isComposeDocument: docker-compose language id', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION) as any)).not.toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION))).not.toBeNull();
   });
 
   it('isComposeDocument: yaml language but compose file name', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' }) as any)).not.toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' }))).not.toBeNull();
   });
 
   it('isComposeDocument: yaml language, .j2 template file name', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' }) as any)).not.toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' }))).not.toBeNull();
   });
 
   it('isComposeDocument: .yml files are not matched (yaml-only recognition)', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' }) as any)).toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' }))).toBeNull();
   });
 
   it('isComposeDocument: yaml language, compose.dev.yaml file name', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: 'compose.dev.yaml' }) as any)).not.toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: 'compose.dev.yaml' }))).not.toBeNull();
   });
 
   it('isComposeDocument: composer.yaml is not a compose file', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/composer.yaml' }) as any)).toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/composer.yaml' }))).toBeNull();
   });
 
   it('isComposeDocument: unrelated yaml file rejected', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' }) as any)).toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' }))).toBeNull();
   });
 
   it('isComposeDocument: unrelated language and file name rejected', () => {
-    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' }) as any)).toBeNull();
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' }))).toBeNull();
   });
 
   it('package.json filenamePatterns == COMPOSE_FILE_GLOBS', () => {

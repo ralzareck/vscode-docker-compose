@@ -12,6 +12,7 @@ export default defineConfig(
   // Base tier for every JS/TS file — no type information needed, fast.
   eslint.configs.recommended,
   tseslint.configs.recommended,
+  tseslint.configs.strict,
   {
     files: ['src/**/*.ts'],
     languageOptions: {

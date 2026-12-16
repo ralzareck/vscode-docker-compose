@@ -7,7 +7,7 @@
  * values and "Options include:" descriptions are exercised end to end.
  * Run with `npm test`.
  */
-import { describe, test, expect, vi, it } from 'vitest';
+import { describe, test, expect, vi } from 'vitest';
 import * as path from 'path';
 
 import { loadValidator, getSchema } from '@src/schema';
@@ -15,30 +15,45 @@ import { provideCompletionItems } from '@src/completionProvider';
 
 const repo = path.join(__dirname, '..', '..', '..');
 
-const SUITE = 'completion.test';
-
 // src/completionProvider pulls in ./logging and ./hover, which read the
 // vscode configuration: a vscode stub must be installed BEFORE loading.
-vi.mock('vscode', () => ({
-  CompletionItem: function (this: any, label: string, kind?: number) {
-    this.label = label;
-    this.kind = kind;
-  },
-  CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
-  MarkdownString: function (this: any, value: string) { this.value = value; },
-  Position: function (this: any, line: number, character: number) {
-    this.line = line;
-    this.character = character;
-  },
-  workspace: { getConfiguration: () => ({ get: () => 'INFO' }) }
-}));
+/** Shape of the fake CompletionItem instances the mock produces. */
+interface FakeCompletionItem {
+  label: string; kind?: number; detail?: string; documentation?: string; insertText?: string;
+}
+interface PositionLike { line: number; character: number; }
+
+vi.mock('vscode', () => {
+  class CompletionItem {
+    label: string; kind?: number; detail?: string; documentation?: string; insertText?: string;
+    constructor(label: string, kind?: number) {
+      this.label = label;
+      this.kind = kind;
+    }
+  }
+  class MarkdownString {
+    value: string;
+    constructor(value: string) { this.value = value; }
+  }
+  class Position implements PositionLike {
+    line: number; character: number;
+    constructor(line: number, character: number) { this.line = line; this.character = character; }
+  }
+  return {
+    CompletionItem,
+    CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
+    MarkdownString,
+    Position,
+    workspace: { getConfiguration: () => ({ get: () => 'INFO' }) }
+  };
+});
 
 // Load the REAL bundled schema (same path resolution as in the extension:
 // context.asAbsolutePath('schemas/compose-spec.json')).
 loadValidator({
-  globalState: { get: () => undefined, update: async () => { } },
+  globalState: { get: () => undefined, update: () => Promise.resolve() },
   asAbsolutePath: (relative: string) => path.join(repo, relative)
-} as any);
+} as unknown as Parameters<typeof loadValidator>[0]);
 
 /**
  * Minimal TextDocument stand-in: the completion provider only uses getText(),
@@ -77,28 +92,27 @@ class FakeDocument {
     for (let i = 0; i < position.line && i < lines.length; i++) {
       offset += lines[i].length + 1;
     }
-    const line = lines[Math.min(position.line, lines.length - 1)] ?? '';
     return Math.min(offset + Math.max(position.character, 0), this._text.length);
   }
 }
 
 /** Shorthand: cursor at end of the last line. */
-function atEnd(text: string): any {
+function atEnd(text: string): FakeCompletionItem[] | null {
   const doc = new FakeDocument(text);
   const lines = text.split('\n');
   const line = lines.length - 1;
   const character = (lines[line] ?? '').length;
-  return provideCompletionItems(doc as any, { line, character } as any) ?? null;
+  return (provideCompletionItems(doc as unknown as Parameters<typeof provideCompletionItems>[0], { line, character } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null;
 }
 
 /** Shorthand: cursor at a specific line/character. */
-function at(text: string, line: number, character: number): any {
-  return provideCompletionItems(new FakeDocument(text) as any, { line, character } as any) ?? null;
+function at(text: string, line: number, character: number): FakeCompletionItem[] | null {
+  return (provideCompletionItems(new FakeDocument(text) as unknown as Parameters<typeof provideCompletionItems>[0], { line, character } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null;
 }
 
 /** Labels of a suggestion list. */
-function labels(items: any[] | null): string[] {
-  return items ? items.map((item: any) => item.label) : [];
+function labels(items: FakeCompletionItem[] | null): string[] {
+  return items ? items.map(item => item.label) : [];
 }
 
 
@@ -124,7 +138,7 @@ describe('Test completion', () => {
 
   test('root key suggestions carry descriptions', () => {
     const items = atEnd(rootDoc) ?? [];
-    const services = items.find((item: any) => item.label === 'services');
+    const services = items.find(item => item.label === 'services') as FakeCompletionItem;
     expect(services).toBeDefined();
     expect(services.documentation).toBeTypeOf('string');
     expect(services.documentation).toBe('The services that will be used by your application.');
@@ -132,7 +146,7 @@ describe('Test completion', () => {
 
   test('accepting a key suggestion inserts the colon', () => {
     const items = atEnd(rootDoc) ?? [];
-    const services = items.find((item: any) => item.label === 'services');
+    const services = items.find(item => item.label === 'services') as FakeCompletionItem;
     expect(services).toBeDefined();
     expect(services.insertText).toBe('services: ');
   })
@@ -152,7 +166,7 @@ describe('Test completion', () => {
 
   test('service attribute detail shows types', () => {
     const items = atEnd(nestedDoc) ?? [];
-    const image = items.find((item: any) => item.label === 'image');
+    const image = items.find(item => item.label === 'image') as FakeCompletionItem;
     expect(image).toBeDefined();
     expect(image.detail).toBeTypeOf('string');
     expect(image.detail).toBe('string');
@@ -160,7 +174,7 @@ describe('Test completion', () => {
 
   test('service attribute suggestions carry descriptions', () => {
     const items = atEnd(nestedDoc) ?? [];
-    const image = items.find((item: any) => item.label === 'image');
+    const image = items.find(item => item.label === 'image') as FakeCompletionItem;
     expect(image).toBeDefined();
     expect(image.documentation).toBeTypeOf('string');
     expect(image.documentation).toBe('Specify the image to start the container from. Can be a repository/tag, a digest, or a local image ID.');
@@ -172,7 +186,7 @@ describe('Test completion', () => {
   test('cursor on blank line does not crash and suggests something', () => {
     const items = atEnd(blankInsideDoc);
     expect(items).toBeInstanceOf(Array);
-    expect(items.length).toBeGreaterThan(0)
+    expect(items && items.length).toBeGreaterThan(0);
   });
 
   // Inserting a key BETWEEN other keys: the partial word merges with the
@@ -225,7 +239,7 @@ describe('Test completion', () => {
     const text = 'services:\n  web:\n    image: x';
     const items = at(text, 0, 0);
     expect(items).toBeInstanceOf(Array);
-    expect(items.length).toBeGreaterThan(0)
+    expect(items && items.length).toBeGreaterThan(0);
   }));
 
   test('comment line => no completions', (() => {
@@ -245,12 +259,12 @@ describe('Test completion', () => {
     const v1Text = 'services:\n  web:\n    restart: al';
     const doc = new FakeDocument(v1Text);
     const lines1 = v1Text.split('\n');
-    const before = labels(provideCompletionItems(doc as any, { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as any));
+    const before = labels((provideCompletionItems(doc as unknown as Parameters<typeof provideCompletionItems>[0], { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null);
     const v2Text = 'services:\n  web:\n    tty: ';
     doc._text = v2Text;
     doc.version = 2;
     const lines2 = v2Text.split('\n');
-    const after = labels(provideCompletionItems(doc as any, { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as any));
+    const after = labels((provideCompletionItems(doc as unknown as Parameters<typeof provideCompletionItems>[0], { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null);
     expect(before).toEqual(['no', 'always', 'on-failure', 'unless-stopped']);
     expect(after).toEqual(['true', 'false']);
   })

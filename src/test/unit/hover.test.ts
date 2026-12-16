@@ -67,7 +67,7 @@ describe('Test hover provider', () => {
   test('hover on services -> path', () => {
     const top = hoverAt(SAMPLE_HOVER, 'services:');
     expect(top.segments).toBeInstanceOf(Array);
-    expect(top.segments!.join('.')).toBe('services');
+    expect(top.segments && top.segments.join('.')).toBe('services');
   });
 
   test('hover on services -> description', () => {
@@ -81,7 +81,7 @@ describe('Test hover provider', () => {
   test('hover on image -> path', () => {
     const image = hoverAt(SAMPLE_HOVER, 'image:');
     expect(image.segments).toBeInstanceOf(Array);
-    expect(image.segments!.join('.')).toBe('services.web.image');
+    expect(image.segments && image.segments.join('.')).toBe('services.web.image');
   });
 
   test('hover on image -> description', () => {
@@ -95,7 +95,7 @@ describe('Test hover provider', () => {
   test('hover on build.context -> path', () => {
     const context = hoverAt(SAMPLE_HOVER, 'context:');
     expect(context.segments).toBeInstanceOf(Array);
-    expect(context.segments!.join('.')).toBe('services.web.build.context');
+    expect(context.segments && context.segments.join('.')).toBe('services.web.build.context');
   });
 
   test('hover on build.context -> description', () => {
@@ -110,7 +110,7 @@ describe('Test hover provider', () => {
   test('hover on enum value -> path includes condition', () => {
     const condition = hoverAt(SAMPLE_HOVER, 'service_healthy');
     expect(condition.segments).toBeInstanceOf(Array);
-    expect(condition.segments!.join('.')).toBe('services.web.depends_on.db.condition');
+    expect(condition.segments && condition.segments.join('.')).toBe('services.web.depends_on.db.condition');
   });
 
   test('hover on enum value -> shows allowed values', () => {
@@ -126,7 +126,7 @@ describe('Test hover provider', () => {
     const seqItem = hoverAt(SAMPLE_HOVER, '"8080:80"');
     expect(seqItem.segments).toBeInstanceOf(Array);
     expect(seqItem.segments).toContain(0);
-    expect(seqItem.segments!.join('.')).toBe('services.web.ports.0');
+    expect(seqItem.segments && seqItem.segments.join('.')).toBe('services.web.ports.0');
   });
 
   test('hover on ports list item -> text', () => {
@@ -140,7 +140,7 @@ describe('Test hover provider', () => {
   test('hover on x- extension key -> resolves', () => {
     const xKey = hoverAt(SAMPLE_HOVER, 'x-custom');
     expect(xKey.segments).toBeInstanceOf(Array);
-    expect(xKey.segments!.join('.')).toBe('x-custom');
+    expect(xKey.segments && xKey.segments.join('.')).toBe('x-custom');
     expect(xKey.text).toBeDefined();
     expect(xKey.text).toMatch(/^\*\*`x-custom`\*\*/i);
     expect(xKey.text).not.toMatch(/^\*Type\*/i);
@@ -150,7 +150,7 @@ describe('Test hover provider', () => {
   test('hover on driver value -> description or enum', () => {
     const driver = hoverAt(SAMPLE_HOVER, 'bridge');
     expect(driver.segments).toBeInstanceOf(Array);
-    expect(driver.segments!.join('.')).toBe('networks.frontend.driver');
+    expect(driver.segments && driver.segments.join('.')).toBe('networks.frontend.driver');
     expect(driver.text).toBeDefined();
     expect(driver.text).toMatch(/^\*\*`driver`\*\*/i);
     expect(driver.text).toMatch(/\*Type\*: `string`/i);
@@ -159,7 +159,7 @@ describe('Test hover provider', () => {
   test('hover on top-level scalar -> text', () => {
     const bogus = hoverAt(SAMPLE_HOVER, 'name: my-stack');
     expect(bogus.segments).toBeInstanceOf(Array);
-    expect(bogus.segments!.join('.')).toBe('name');
+    expect(bogus.segments && bogus.segments.join('.')).toBe('name');
     expect(bogus.text).toBeDefined();
     expect(bogus.text).toMatch(/^\*\*`name`\*\*/i);
     expect(bogus.text).toMatch(/\*Type\*: `string`/i);
