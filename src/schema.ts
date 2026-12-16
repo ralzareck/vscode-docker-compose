@@ -13,10 +13,12 @@ import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
 import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from '@src/lib/config';
 import { SchemaRoot } from '@src/lib/schemaLookup';
-import { log } from '@src/lib/logging';
 import { fetchJson } from '@src/lib/download';
 import { getDownloadError, DownloadErrorCodes } from '@src/lib/errors/downloadErrors';
 import { getConfig } from '@src/lib/config';
+
+import { getLogger } from '@src/lib/logger';
+const logger = getLogger();
 
 /** Compiled ajv validator, or null if loading/compilation failed. */
 interface Validator {
@@ -57,10 +59,10 @@ function parseSchemaJson(text: string | undefined | null): SchemaRoot | null {
   } else {
     try {
       const parsed = JSON.parse(text) as SchemaRoot;
-      log('Schema text parsed as JSON', 'DEBUG');
+      logger.debug('Schema text parsed as JSON');
       return parsed;
     } catch {
-      log('Schema text is not valid JSON', 'WARN');
+      logger.warn('Schema text is not valid JSON');
       return null;
     }
   }
@@ -79,10 +81,10 @@ function compileSchema(candidate: SchemaRoot, label: string): Validator | null {
       validate: new Ajv2020(AJV_OPTIONS).compile(candidate),
       version: typeof candidate.$id === 'string' ? candidate.$id : 'compose_spec.json'
     };
-    log(`Compiled ${label} schema (${compiled.version})`, 'DEBUG');
+    logger.debug(`Compiled ${label} schema (${compiled.version})`);
     return compiled;
   } catch (error) {
-    log(`Cannot compile ${label} schema: ${error instanceof Error ? error.message : String(error)}`, 'ERROR');
+    logger.error(`Cannot compile ${label} schema: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
@@ -96,7 +98,7 @@ function readBundledSchema(context: vscode.ExtensionContext): SchemaRoot | null 
   try {
     return parseSchemaJson(fs.readFileSync(context.asAbsolutePath('schemas/compose-spec.json'), 'utf8'));
   } catch (error) {
-    log(`Cannot load bundled schema: ${error instanceof Error ? error.message : String(error)}`, 'ERROR');
+    logger.error(`Cannot load bundled schema: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
@@ -122,7 +124,7 @@ export function loadValidator(context: vscode.ExtensionContext): void {
     if (compiled) {
       validator = compiled;
       schema = cached;
-      log('Using the downloaded (cached) schema', 'INFO');
+      logger.info('Using the downloaded (cached) schema');
       return;
     }
     void context.globalState.update(SCHEMA_STATE_KEY, undefined);
@@ -135,9 +137,9 @@ export function loadValidator(context: vscode.ExtensionContext): void {
   validator = bundled ? compileSchema(bundled, 'bundled') : null;
   schema = validator ? bundled : null;
   if (validator) {
-    log('Using the bundled schema', 'INFO');
+    logger.info('Using the bundled schema');
   } else {
-    log('No usable schema: validation, hover and completion are disabled', 'ERROR');
+    logger.error('No usable schema: validation, hover and completion are disabled');
   }
 }
 
@@ -165,16 +167,16 @@ export async function updateSchema(context: vscode.ExtensionContext): Promise<st
       },
       (_progress, token) => fetchJson(url, token)
     );
-    log(`Schema downloaded from ${url}`, 'INFO');
+    logger.info(`Schema downloaded from ${url}`);
   } catch (error) {
     if (error instanceof Error) {
-      const downloadType = getDownloadError(error as Error);
+      const downloadType = getDownloadError(error);
       if (downloadType === DownloadErrorCodes.CANCELLED) {
-        log(`Schema download from ${url} cancelled`, 'INFO');
+        logger.info(`Schema download from ${url} cancelled`);
         await vscode.window.showInformationMessage('Docker Compose Syntax: schema download cancelled. Validation keeps using the current schema.');
       } else if (downloadType === DownloadErrorCodes.TRANSPORT) {
         const codeSuffix = downloadType ? ` [${downloadType}]` : '';
-        log(`Schema download from ${url} failed: ${error instanceof Error ? error.message : String(error)}${codeSuffix}`, 'ERROR');
+        logger.error(`Schema download from ${url} failed: ${error instanceof Error ? error.message : String(error)}${codeSuffix}`);
         // Parser-level errors ("Parse Error", HPE_* codes) typically mean a
         // proxy, VPN or TLS-inspecting antivirus intercepted the connection. 
         // Say so, and make clear that validation continues with the bundled schema.

@@ -26,7 +26,7 @@
     "syntax"
   ],
   "engines": {
-    "vscode": "^1.70.0"
+    "vscode": "^1.102.0"
   },
   "capabilities": {
     "untrustedWorkspaces": {
@@ -69,11 +69,12 @@
         "dockerComposeSyntax.logLevel": {
           "type": "string",
           "enum": [
+            "OFF",
             "DEBUG",
+            "TRACE",
             "INFO",
             "WARN",
-            "ERROR",
-            "CRITICAL"
+            "ERROR"
           ],
           "default": "INFO",
           "markdownDescription": "Minimum log level for messages in the output channel. Messages below this level will be ignored."
@@ -186,9 +187,11 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.12.0",
-    "@types/vscode": "1.70.0",
+    "@types/vscode": "1.102.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-prettier": "^5.1.3",
     "jiti": "^2.7.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",

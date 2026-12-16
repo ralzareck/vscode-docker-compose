@@ -11,10 +11,12 @@ import type { ErrorObject } from 'ajv';
 
 import { DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS, isComposeFileName, isTooLarge } from '@src/lib/config';
 import { getValidator } from '@src/schema';
-import { log } from '@src/lib/logging';
 import { describeAjvError, extraPropertyOf, filterAjvErrors } from '@src/lib/errors/ajvErrors';
 import { getNode, keyRangeAt, nodeRange, pointerKeys, rangeFromOffsets } from '@src/lib/yamlAst';
 import { getConfig } from '@src/lib/config';
+
+import { getLogger } from '@src/lib/logger';
+const logger = getLogger();
 
 /** Jinja2 templates: highlighted, but not valid YAML, so never validated. */
 export const TEMPLATE_SUFFIX = /\.j2$/i;
@@ -75,12 +77,12 @@ export function validateDocument(document: vscode.TextDocument): void {
   // Jinja templates are not valid YAML: highlighting still applies, but any
   // {% ... %} / {{ ... }} block would only produce false schema errors.
   if (TEMPLATE_SUFFIX.test(document.fileName || '')) {
-    log(`${document.uri.fsPath}: skipped validation (Jinja template)`);
+    logger.info(`${document.uri.fsPath}: skipped validation (Jinja template)`);
     diagnostics.delete(document.uri);
     return;
   }
   if (isTooLarge(document.getText())) {
-    log(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+    logger.info(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
     // Drop diagnostics from before the file grew: stale errors must not
     // linger once validation is skipped.
     diagnostics.delete(document.uri);
@@ -93,11 +95,11 @@ export function validateDocument(document: vscode.TextDocument): void {
     // An unexpected failure must neither escape into the VS Code event
     // dispatcher nor leave diagnostics from an older version of the text.
     const detail = error instanceof Error ? error.message : String(error);
-    log(`${document.uri.fsPath}: validation failed: ${detail}`, 'ERROR');
+    logger.error(`${document.uri.fsPath}: validation failed: ${detail}`);
     diagnostics.delete(document.uri);
     return;
   }
-  log(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`, "DEBUG");
+  logger.debug(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
   diagnostics.set(document.uri, result);
 }
 
@@ -149,7 +151,7 @@ export function validateText(document: vscode.TextDocument): vscode.Diagnostic[]
   let instance: unknown;
   try {
     instance = yamlDoc.toJS({ maxAliasCount: MAX_ALIAS_COUNT });
-  } catch (error: any) {
+  } catch (error) {
     // e.g. "Excessive alias count": report it instead of letting validation
     // die silently with stale diagnostics left on screen.
     return [makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Cannot validate: ${error instanceof Error ? error.message : String(error)}`)];
