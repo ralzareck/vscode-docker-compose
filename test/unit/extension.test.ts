@@ -15,11 +15,11 @@ import { activate, isComposeDocument, validateDocument, validateText } from '@sr
 import { getSchema, getValidator, loadValidator } from '@src/schema';
 import { composeSelector, provideHover } from '@src/hoverProvider';
 import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/config';
-import { SAMPLE_EXTENSION } from '@src/test/samples';
-import { fakeDoc, fileUri } from '@src/test/stub';
+import { SAMPLE_EXTENSION } from '@test/samples';
+import { fakeDoc, fileUri } from '@test/stub';
 import manifest from '@root/package.json';
 
-const repo = path.resolve(__dirname, '..', '..', '..');
+const repo = path.resolve(__dirname, '..', '..');
 
 // The stub and its observable state are created inside vi.hoisted() because
 // vi.mock() factories are hoisted above all statements in the file.
@@ -90,7 +90,18 @@ const h = vi.hoisted(() => {
       showErrorMessage: async () => { },
       showWarningMessage: (message: string) => { warnings.push(message); return Promise.resolve(); },
       showInformationMessage: async () => { },
-      createOutputChannel: () => ({ appendLine(line: string) { logLines.push(line); }, show() { }, dispose() { } }),
+      // LogOutputChannel (createOutputChannel(name, { log: true })): the level
+      // methods record in the same "[ts] [LEVEL] message" format lib/logging's
+      // appendLine uses, so the log-content assertions see one uniform stream.
+      createOutputChannel: () => ({
+        appendLine(line: string) { logLines.push(line); },
+        trace(message: string) { logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`); },
+        debug(message: string) { logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`); },
+        info(message: string) { logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`); },
+        warn(message: string) { logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`); },
+        error(message: string) { logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`); },
+        show() { }, dispose() { },
+      }),
     },
   };
 
