@@ -14,7 +14,7 @@ export default defineConfig(
   tseslint.configs.recommended,
   tseslint.configs.strict,
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'test/**/*.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -56,11 +56,11 @@ export default defineConfig(
       '@typescript-eslint/require-await': 'error',
 
       // Allow the conventional `_`-prefixed throwaway args/vars.
-      '@typescript-eslint/no-unused-vars': 'error'
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }]
     },
   },
   {
-    files: ['src/test/**/*.ts'],
+    files: ['test/**/*.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {

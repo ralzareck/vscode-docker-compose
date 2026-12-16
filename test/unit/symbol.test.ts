@@ -8,8 +8,8 @@
 import { describe, test, expect, vi } from 'vitest';
 
 import { provideDocumentSymbols } from '@src/symbolProvider';
-import { SAMPLE_SYMBOL } from '@src/test/samples';
-import { fakeDoc, fileUri } from '@src/test/stub';
+import { SAMPLE_SYMBOL } from '@test/samples';
+import { fakeDoc, fileUri } from '@test/stub';
 
 // A fake vscode API exposing just what symbolProvider (and its transitive
 // imports: hoverProvider -> schema -> logging) touch.
@@ -23,6 +23,7 @@ interface FakeSymbol {
 }
 
 vi.mock('vscode', () => {
+  const logLines: string[] = [];
   class DocumentSymbol {
     name: string; detail: string; kind: number; range: RangeLike; selectionRange: RangeLike; children: FakeSymbol[];
     constructor(name: string, detail: string, kind: number, range: RangeLike, selectionRange: RangeLike) {
@@ -35,10 +36,25 @@ vi.mock('vscode', () => {
     constructor(start: PositionLike, end: PositionLike) { this.start = start; this.end = end; }
   }
   return {
+    logLines,
     SymbolKind: { Object: 18, Property: 6 },
     DocumentSymbol,
     Range,
     workspace: { getConfiguration: () => ({ get: () => undefined }) },
+    window: {
+      // LogOutputChannel (createOutputChannel(name, { log: true })): the level
+      // methods record in the same "[ts] [LEVEL] message" format lib/logging's
+      // appendLine uses, so the log-content assertions see one uniform stream.
+      createOutputChannel: () => ({
+        appendLine(line: string) { logLines.push(line); },
+        trace(message: string) { logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`); },
+        debug(message: string) { logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`); },
+        info(message: string) { logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`); },
+        warn(message: string) { logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`); },
+        error(message: string) { logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`); },
+        show() { }, dispose() { },
+      }),
+    }
   };
 });
 

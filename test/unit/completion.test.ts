@@ -13,7 +13,7 @@ import * as path from 'path';
 import { loadValidator, getSchema } from '@src/schema';
 import { provideCompletionItems } from '@src/completionProvider';
 
-const repo = path.join(__dirname, '..', '..', '..');
+const repo = path.join(__dirname, '..', '..');
 
 // src/completionProvider pulls in ./logging and ./hover, which read the
 // vscode configuration: a vscode stub must be installed BEFORE loading.
@@ -24,6 +24,8 @@ interface FakeCompletionItem {
 interface PositionLike { line: number; character: number; }
 
 vi.mock('vscode', () => {
+  // Lines written to the output channel (activation / logging tests).
+  const logLines: string[] = [];
   class CompletionItem {
     label: string; kind?: number; detail?: string; documentation?: string; insertText?: string;
     constructor(label: string, kind?: number) {
@@ -44,7 +46,21 @@ vi.mock('vscode', () => {
     CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
     MarkdownString,
     Position,
-    workspace: { getConfiguration: () => ({ get: () => 'INFO' }) }
+    workspace: { getConfiguration: () => ({ get: () => 'INFO' }) },
+    window: {
+      // LogOutputChannel (createOutputChannel(name, { log: true })): the level
+      // methods record in the same "[ts] [LEVEL] message" format lib/logging's
+      // appendLine uses, so the log-content assertions see one uniform stream.
+      createOutputChannel: () => ({
+        appendLine(line: string) { logLines.push(line); },
+        trace(message: string) { logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`); },
+        debug(message: string) { logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`); },
+        info(message: string) { logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`); },
+        warn(message: string) { logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`); },
+        error(message: string) { logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`); },
+        show() { }, dispose() { },
+      }),
+    }
   };
 });
 
