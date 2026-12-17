@@ -13,7 +13,7 @@
 import * as vscode from 'vscode';
 import { YAMLMap } from 'yaml';
 import type { ParsedNode } from 'yaml';
-import { getYamlDoc } from '@src/hoverProvider';
+import { getYamlDoc } from '@src/lib/yamlDocs';
 import { keyValue } from '@src/lib/yamlPath';
 import { isComposeDocument } from '@src/lib/config';
 
