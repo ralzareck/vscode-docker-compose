@@ -3,7 +3,7 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_run:
     workflows: [Release Drafter]
     types:
@@ -39,13 +39,12 @@ jobs:
 
       - name: Package vsix
         run: npx --yes @vscode/vsce@3 package --no-dependencies -o "docker-compose-syntax-${VERSION}.vsix"
-      
+
       - name: Check release
         uses: mukunku/release-exists-action@v1.1.0
         id: check-release
-        with: 
-          tag: ${{ github.ref_name }}
-          repo: 'actions/checkout'
+        with:
+          tag: "${{ github.ref_name }}"
 
       - name: Create GitHub release
         env:
@@ -53,8 +52,8 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" "docker-compose-syntax-${VERSION}.vsix" --generate-notes --title "${GITHUB_REF_NAME}"
         if: steps.check-release.outputs.exists == 'false'
-      
-      - name: Update & Publish GitHub release 
+
+      - name: Update & Publish GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
