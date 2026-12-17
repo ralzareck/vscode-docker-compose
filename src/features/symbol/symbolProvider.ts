@@ -89,7 +89,6 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
         ),
         keyRange,
       );
-      console.log(symbol);
       symbol.children = this.symbolsOf(document, pair.value, depth + 1);
       symbols.push(symbol);
     }
