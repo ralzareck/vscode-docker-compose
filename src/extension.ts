@@ -10,7 +10,6 @@
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from 'vscode';
-import { initOutputChannel, log } from '@src/lib/logging';
 import { COMPOSE_FILE_GLOBS } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
 import { initDiagnostics, isComposeDocument, validateDocument, validateText } from '@src/validation';
@@ -18,22 +17,25 @@ import { composeSelector, invalidateYamlDoc, provideHover } from '@src/hoverProv
 import { provideCompletionItems } from '@src/completionProvider';
 import { provideDocumentSymbols } from '@src/symbolProvider';
 
+import { initLogger, getLogger } from '@src/lib/logger';
+const logger = getLogger();
+
 /** 
  * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
  * @param context The extension context provided by VSCode.
  */
 export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = initDiagnostics();
-  const outputChannel = initOutputChannel();
+  const outputChannel = initLogger();
   context.subscriptions.push(diagnostics, outputChannel);
 
   loadValidator(context);
   const loaded = getValidator();
-  log(`Extension activated, schema: ${loaded ? loaded.version : 'NOT LOADED'}`);
+  logger.info(`Extension activated, schema: ${loaded ? loaded.version : 'NOT LOADED'}`);
 
   // One selector for both providers, computed once (it builds the glob list).
   const selector = composeSelector();
-  log(`Documents selected: ${JSON.stringify(COMPOSE_FILE_GLOBS)}`, "INFO");
+  logger.info(`Documents selected: ${JSON.stringify(COMPOSE_FILE_GLOBS)}`);
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(validateDocument),
@@ -57,6 +59,9 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       if (event.affectsConfiguration('dockerComposeSyntax.warnObsoleteVersion')) {
         vscode.workspace.textDocuments.forEach(validateDocument);
+      }
+      if (event.affectsConfiguration('dockerComposeSyntax.logLevel')) {
+        logger.setLevelFromConfig();
       }
     }),
     vscode.commands.registerCommand('docker-compose-syntax.updateSchema', async () => {

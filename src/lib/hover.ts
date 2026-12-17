@@ -5,10 +5,12 @@
  * goes through ./logging (the only vscode dependency, via the output channel).
  */
 import { DEFAULT_SCHEMA_URL } from '@src/lib/config';
-import { log, shouldLog } from '@src/lib/logging';
 import { PathSegments } from '@src/lib/yamlPath';
 import { SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
+
+import { getLogger } from '@src/lib/logger';
+const logger = getLogger();
 
 /**
  * Render a resolved schema node as hover Markdown: the key name, the official
@@ -55,8 +57,6 @@ export function buildHoverText(
 
   // Per-hover trace at DEBUG level only; the payload (a serialized schema
   // node) is only built when DEBUG is actually enabled.
-  if (shouldLog('DEBUG')) {
-    log(`buildHoverText[${title ?? ''}]: ${lines.join(' / ')} | schemaNode=${JSON.stringify(schemaNode)}`, 'DEBUG');
-  }
+  logger.debug(`buildHoverText[${title ?? ''}]: ${lines.join(' / ')} | schemaNode=${JSON.stringify(schemaNode)}`);
   return lines.join('\n\n');
 }

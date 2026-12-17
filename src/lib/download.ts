@@ -10,7 +10,9 @@ import * as vscode from 'vscode';
 import { MAX_DOWNLOAD_BYTES } from '@src/lib/config';
 import { getDownloadError, cancelledError, urlPolicyError, DownloadErrorCodes, DownloadError } from '@src/lib/errors/downloadErrors';
 import { SchemaRoot } from '@src/lib/schemaLookup';
-import { log } from '@src/lib/logging';
+
+import { getLogger } from '@src/lib/logger';
+const logger = getLogger();
 
 /**
  * Fetch a JSON document, following up to 3 redirects and retrying once on
@@ -32,12 +34,12 @@ export async function fetchJson(url: string, token?: vscode.CancellationToken): 
       if (getDownloadError(error) !== DownloadErrorCodes.TRANSPORT) {
         throw error;
       }
-      log(`Schema download failed (${error.message}), retrying once.`, 'WARN');
+      logger.warn(`Schema download failed (${error.message}), retrying once.`);
       await new Promise(resolve => setTimeout(resolve, 500));
       return downloadJson(url, 3, token);
     }
-    log(`Schema download failed (${String(error)}).`, 'WARN');
-    throw new Error(String(error));
+    logger.warn(`Schema download failed (${String(error)}).`);
+    throw error;
   }
 }
 
