@@ -14,7 +14,7 @@ import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
 import { isComposeDocument } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
 import { composeSelector, invalidateYamlDoc, provideHover } from '@src/hoverProvider';
-import { provideCompletionItems } from '@src/completionProvider';
+import { provideCompletionItems } from '@src/features/completion/provider';
 import { provideDocumentSymbols } from '@src/symbolProvider';
 
 import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';

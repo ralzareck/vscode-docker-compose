@@ -11,7 +11,7 @@ import { describe, test, expect, vi } from 'vitest';
 import * as path from 'path';
 
 import { loadValidator, getSchema } from '@src/schema';
-import { provideCompletionItems } from '@src/completionProvider';
+import { provideCompletionItems } from '@src/features/completion/provider';
 
 const repo = path.join(__dirname, '..', '..');
 

@@ -15,35 +15,17 @@
  *   boolean keys).
  */
 import * as vscode from 'vscode';
-
 import * as YAML from 'yaml';
+
 import { PathSegments, pathAtOffset } from '@src/lib/yamlPath';
-import { branchesOf, lookupSchemaPath, resolveRef, SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
-import { getNodeTypes, getNodeAllowedValues, getNodeDescription } from '@src/lib/nodeLookup';
+import { branchesOf, lookupSchemaPath, SchemaRoot } from '@src/lib/schemaLookup';
+import { getNodeTypes, getNodeAllowedValues } from '@src/lib/nodeLookup';
 import { getYamlDoc } from '@src/hoverProvider';
 import { getSchema } from '@src/schema';
 import { isComposeDocument } from '@src/lib/config';
 
-/**
- * Characters that mark a real regex pattern. Used to filter
- * `patternProperties`: only literal patterns (like `^x-`) become
- * suggestions, complex ones (like `^[a-zA-Z0-9._-]+$`) are skipped.
- */
-const REGEX_SPECIAL = /[\](){}+*|?\\]/;
-
-/**
- * A key line: optional indent, optional "- " sequence marker, then the
- * (possibly quoted) key followed by ':'. The key is captured in one of the
- * three groups (double-quoted, single-quoted, bare).
- */
-const KEY_LINE_PATTERN = /^[\t ]*(?:-\s+)?(?:"([^"]+)"|'([^']+)'|([^\s:#]+)):/;
-
-/**
- * Word characters of a partial key the user may be typing; used to strip the
- * unfinished key off the path returned by pathAtOffset.
- */
-const PARTIAL_KEY_PATTERN = /[A-Za-z0-9_.-]+$/;
-
+import { REGEX_SPECIAL, KEY_LINE_PATTERN, PARTIAL_KEY_PATTERN } from '@src/features/completion/constants';
+import { keyItem } from '@src/features/completion/utils';
 /**
  * Completion provider entry point: decide between key and value position,
  * resolve the matching schema node and build the suggestion list. Returns
@@ -194,33 +176,4 @@ function keyCompletions(schema: SchemaRoot, yamlDoc: YAML.Document.Parsed, offse
     }
   }
   return items.length > 0 ? items : null;
-}
-
-/**
- * Build one key suggestion with documentation from the schema: expected
- * types as detail and the official description as documentation.
- * @param name The key name to suggest.
- * @param subSchema The schema of that key (may be a $ref).
- * @param schema The root of the schema document, used to resolve $refs.
- * @returns The completion item.
- */
-function keyItem(name: string, subSchema: unknown, schema: SchemaRoot): vscode.CompletionItem {
-  const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Property);
-  // Accepting a key suggestion inserts the colon (and a space) right away,
-  // ready for the value to be typed.
-  item.insertText = `${name}: `;
-  // resolveRef() returns null for falsy input, so non-object sub-schemas
-  // simply yield no documentation.
-  const node = resolveRef(subSchema as SchemaNode, schema);
-  if (node) {
-    const types = getNodeTypes(node, schema);
-    if (types.length > 0) {
-      item.detail = types.join(' | ');
-    }
-    const description = getNodeDescription(node);
-    if (description) {
-      item.documentation = description;
-    }
-  }
-  return item;
 }

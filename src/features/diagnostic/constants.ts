@@ -1,5 +1,5 @@
 /**
- * Constants fro Diagnostic Provider.
+ * Constants for Diagnostic Provider.
  */
 
 /** URI schemes a compose document may live in to be validated: real files,
