@@ -9,7 +9,7 @@ import { PathSegments } from '@src/lib/yaml/yamlPath';
 import { SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
 
-import { getLogger } from '@src/lib/logger';
+import { getLogger } from '@src/lib/logger/logProvider';
 const logger = getLogger();
 
 /**

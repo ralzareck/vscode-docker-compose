@@ -11,7 +11,7 @@ import { describe, test, expect, vi } from 'vitest';
 import * as path from 'path';
 
 import { loadValidator, getSchema } from '@src/schema';
-import { provideCompletionItems } from '@src/features/completion/completionProvider';
+import { CompletionItemProvider } from '@src/features/completion/completionProvider';
 
 const repo = path.join(__dirname, '..', '..');
 
@@ -112,18 +112,20 @@ class FakeDocument {
   }
 }
 
+const completionProvider = new CompletionItemProvider();
+
 /** Shorthand: cursor at end of the last line. */
 function atEnd(text: string): FakeCompletionItem[] | null {
   const doc = new FakeDocument(text);
   const lines = text.split('\n');
   const line = lines.length - 1;
   const character = (lines[line] ?? '').length;
-  return (provideCompletionItems(doc as unknown as Parameters<typeof provideCompletionItems>[0], { line, character } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null;
+  return (completionProvider.provideCompletionItems(doc as unknown as Parameters<typeof completionProvider.provideCompletionItems>[0], { line, character } as unknown as Parameters<typeof completionProvider.provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null;
 }
 
 /** Shorthand: cursor at a specific line/character. */
 function at(text: string, line: number, character: number): FakeCompletionItem[] | null {
-  return (provideCompletionItems(new FakeDocument(text) as unknown as Parameters<typeof provideCompletionItems>[0], { line, character } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null;
+  return (completionProvider.provideCompletionItems(new FakeDocument(text) as unknown as Parameters<typeof completionProvider.provideCompletionItems>[0], { line, character } as unknown as Parameters<typeof completionProvider.provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null;
 }
 
 /** Labels of a suggestion list. */
@@ -275,12 +277,12 @@ describe('Test completion', () => {
     const v1Text = 'services:\n  web:\n    restart: al';
     const doc = new FakeDocument(v1Text);
     const lines1 = v1Text.split('\n');
-    const before = labels((provideCompletionItems(doc as unknown as Parameters<typeof provideCompletionItems>[0], { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null);
+    const before = labels((completionProvider.provideCompletionItems(doc as unknown as Parameters<typeof completionProvider.provideCompletionItems>[0], { line: lines1.length - 1, character: (lines1[lines1.length - 1] ?? '').length } as unknown as Parameters<typeof completionProvider.provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null);
     const v2Text = 'services:\n  web:\n    tty: ';
     doc._text = v2Text;
     doc.version = 2;
     const lines2 = v2Text.split('\n');
-    const after = labels((provideCompletionItems(doc as unknown as Parameters<typeof provideCompletionItems>[0], { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as unknown as Parameters<typeof provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null);
+    const after = labels((completionProvider.provideCompletionItems(doc as unknown as Parameters<typeof completionProvider.provideCompletionItems>[0], { line: lines2.length - 1, character: (lines2[lines2.length - 1] ?? '').length } as unknown as Parameters<typeof completionProvider.provideCompletionItems>[1]) ?? null) as FakeCompletionItem[] | null);
     expect(before).toEqual(['no', 'always', 'on-failure', 'unless-stopped']);
     expect(after).toEqual(['true', 'false']);
   })

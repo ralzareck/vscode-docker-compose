@@ -15,6 +15,9 @@ import { isComposeDocument } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
 import { invalidateYamlDoc } from '@src/lib/yaml/yamlDocs';
 
+import { composeSelector, HoverProvider } from '@src/features/hover/hoverProvider';
+import { CompletionItemProvider } from '@src/features/completion/completionProvider';
+import { DocumentSymbolProvider } from '@src/features/symbol/symbolProvider';
 import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 
 import { getLogger } from '@src/lib/logger/logProvider';
@@ -76,13 +79,13 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => logger.getChannel().show(true)),
     // The provider functions have exactly the (document, position) signature
     // the providers call with, so they can be referenced directly.
-    vscode.languages.registerHoverProvider(selector, { provideHover }),
+    vscode.languages.registerHoverProvider(selector, new HoverProvider()),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
-    vscode.languages.registerCompletionItemProvider(selector, { provideCompletionItems }, ':', '"'),
+    vscode.languages.registerCompletionItemProvider(selector, new CompletionItemProvider(), ':', '"'),
     // Structure of the file for the Outline view, breadcrumbs and
     // "Go to Symbol in Editor" (AST-based, works without a loaded schema).
-    vscode.languages.registerDocumentSymbolProvider(selector, { provideDocumentSymbols })
+    vscode.languages.registerDocumentSymbolProvider(selector, new DocumentSymbolProvider())
   );
 
   // Validate documents that were already open before activation.

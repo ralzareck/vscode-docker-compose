@@ -7,14 +7,14 @@
  * dist/ needed); the vi.mock factory is hoisted above every import, so the
  * Module._load hook and the late require() dance disappear.
  */
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, test, expect, beforeAll, vi } from 'vitest';
 import * as path from 'path';
 
 // Plain imports of the TypeScript source — no compiled dist/, no require().
 import { activate, isComposeDocument } from '@src/extension';
 import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 import { getSchema, getValidator, loadValidator } from '@src/schema';
-import { composeSelector, provideHover } from '@src/features/hover/hoverProvider';
+import { composeSelector, HoverProvider } from '@src/features/hover/hoverProvider';
 import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/constants';
 import { SAMPLE_EXTENSION } from '@test/samples';
 import { fakeDoc, fileUri } from '@test/stub';
@@ -144,13 +144,14 @@ const configChange = (key: string) => configListeners.forEach(l => l({ affectsCo
 
 describe('extension', () => {
   const diagnosticProvider = getDiagnosticProvider();
+  const hoverProvider = new HoverProvider();
 
-  it('valid file -> 0 diagnostics', () => {
+  test('valid file -> 0 diagnostics', () => {
     const okDiags = diagnosticProvider.validateText(fakeDoc(SAMPLE_EXTENSION));
     expect(okDiags, messages(okDiags)).toHaveLength(0);
   });
 
-  it('bad type -> 1 diagnostic mentioning type, on the replicas line', () => {
+  test('bad type -> 1 diagnostic mentioning type, on the replicas line', () => {
     const typeDiags = diagnosticProvider.validateText(fakeDoc(badType));
     expect(typeDiags, messages(typeDiags)).toHaveLength(1);
     expect(typeDiags[0].message).toMatch(/integer|string/i);
@@ -158,13 +159,13 @@ describe('extension', () => {
     expect(typeDiags[0].range.start.line).toBe(typeLine);
   });
 
-  it('unknown top-level key -> 1 diagnostic on line 1', () => {
+  test('unknown top-level key -> 1 diagnostic on line 1', () => {
     const topDiags = diagnosticProvider.validateText(fakeDoc(badTopKey));
     expect(topDiags.length, messages(topDiags)).toBeGreaterThanOrEqual(1);
     expect(topDiags[0].range.start.line).toBe(0);
   });
 
-  it('unknown service key -> 1 diagnostic on line 4, naming the property', () => {
+  test('unknown service key -> 1 diagnostic on line 4, naming the property', () => {
     const propDiags = diagnosticProvider.validateText(fakeDoc(badUnknownProp));
     expect(propDiags.length, messages(propDiags)).toBeGreaterThanOrEqual(1);
     expect(propDiags[0].range.start.line).toBe(3);
@@ -173,7 +174,7 @@ describe('extension', () => {
 
   // --- Regression tests from the full review ------------------------------
 
-  it('150 references to one anchor -> no exception, 0 diagnostics', () => {
+  test('150 references to one anchor -> no exception, 0 diagnostics', () => {
     const manyAliases = 'x-log: &log\n  driver: json-file\nservices:\n'
       + Array.from({ length: 150 }, (_, i) => `  s${i}:\n    image: nginx\n    logging: *log\n`).join('');
     let aliasDiags: InstanceType<typeof Diagnostic>[] | null = null;
@@ -183,7 +184,7 @@ describe('extension', () => {
     expect(aliasDiags && aliasDiags, messages(aliasDiags ?? [])).toHaveLength(0);
   });
 
-  it('alias budget exceeded -> one explicit diagnostic (not a throw)', () => {
+  test('alias budget exceeded -> one explicit diagnostic (not a throw)', () => {
     const aliasBomb = 'x-a: &a v\nservices:\n  w:\n    image: nginx\n    labels:\n'
       + Array.from({ length: 11000 }, (_, i) => `      k${i}: *a`).join('\n') + '\n';
     const bombDiags = diagnosticProvider.validateText(fakeDoc(aliasBomb));
@@ -191,7 +192,7 @@ describe('extension', () => {
     expect(bombDiags[0].message).toMatch(/Cannot validate/);
   });
 
-  it('diagnosticProvider.validateDocument: unexpected failure does not escape', () => {
+  test('diagnosticProvider.validateDocument: unexpected failure does not escape', () => {
     // A YAML syntax error makes diagnosticProvider.validateText() call positionAt(), which fails here.
     const throwingDoc = fakeDoc(invalidYaml, { positionAt: () => { throw new Error('boom'); } });
     storedDiagnostics.set('/proj/compose.yaml', [new Diagnostic(new Range(new Position(0, 0), new Position(0, 1)), 'stale')]);
@@ -200,11 +201,11 @@ describe('extension', () => {
     expect(escaped).toBeNull();
   });
 
-  it('diagnosticProvider.validateDocument: unexpected failure clears stale diagnostics', () => {
+  test('diagnosticProvider.validateDocument: unexpected failure clears stale diagnostics', () => {
     expect(storedDiagnostics.has('/proj/compose.yaml')).toBe(false);
   });
 
-  it('!override / !reset -> 0 diagnostics', () => {
+  test('!override / !reset -> 0 diagnostics', () => {
     const tagged = `services:
   web:
     image: nginx
@@ -219,27 +220,27 @@ describe('extension', () => {
     expect(taggedDiags, messages(taggedDiags)).toHaveLength(0);
   });
 
-  it('!override does not hide a real error', () => {
+  test('!override does not hide a real error', () => {
     const overrideBad = diagnosticProvider.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: !override 12\n'));
     expect(overrideBad).toHaveLength(1);
     expect(overrideBad[0].range.start.line).toBe(3);
   });
 
-  it('empty file -> 0 diagnostics', () => {
+  test('empty file -> 0 diagnostics', () => {
     expect(diagnosticProvider.validateText(fakeDoc(''))).toHaveLength(0);
   });
 
-  it('comment-only file -> 0 diagnostics', () => {
+  test('comment-only file -> 0 diagnostics', () => {
     expect(diagnosticProvider.validateText(fakeDoc('# nothing here yet\n'))).toHaveLength(0);
   });
 
-  it('bad depends_on condition -> exactly 1 diagnostic', () => {
+  test('bad depends_on condition -> exactly 1 diagnostic', () => {
     const badCondition = 'services:\n  web:\n    image: nginx\n    depends_on:\n      db:\n        condition: service_ready\n  db:\n    image: postgres\n';
     const conditionDiags = diagnosticProvider.validateText(fakeDoc(badCondition));
     expect(conditionDiags, messages(conditionDiags)).toHaveLength(1);
   });
 
-  it('bad depends_on condition -> allowed values listed, on the value line', () => {
+  test('bad depends_on condition -> allowed values listed, on the value line', () => {
     const badCondition = 'services:\n  web:\n    image: nginx\n    depends_on:\n      db:\n        condition: service_ready\n  db:\n    image: postgres\n';
     const conditionDiags = diagnosticProvider.validateText(fakeDoc(badCondition));
     expect(conditionDiags).toHaveLength(1);
@@ -247,21 +248,21 @@ describe('extension', () => {
     expect(conditionDiags[0].range.start.line).toBe(5);
   });
 
-  it('ports: 12 -> a type diagnostic is kept', () => {
+  test('ports: 12 -> a type diagnostic is kept', () => {
     const badPorts = diagnosticProvider.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    ports: 12\n'));
     expect(badPorts.length, messages(badPorts)).toBeGreaterThanOrEqual(1);
     expect(badPorts.every((d: InstanceType<typeof Diagnostic>) => /must be/.test(d.message))).toBe(true);
   });
 
-  it('activation with no cached schema -> no WARN/ERROR in the log', () => {
+  test('activation with no cached schema -> no WARN/ERROR in the log', () => {
     expect(activationLog.some(l => /\[(WARN|ERROR)\]/.test(l)), activationLog.join('\n')).toBe(false);
   });
 
-  it('activation logs which schema is used', () => {
+  test('activation logs which schema is used', () => {
     expect(activationLog.some(l => /Using the bundled schema/.test(l))).toBe(true);
   });
 
-  it('version: -> exactly 1 Warning diagnostic, deprecated, on line 1', () => {
+  test('version: -> exactly 1 Warning diagnostic, deprecated, on line 1', () => {
     const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
     const versionDiags = diagnosticProvider.validateText(fakeDoc(withVersion));
     expect(versionDiags, messages(versionDiags)).toHaveLength(1);
@@ -271,20 +272,20 @@ describe('extension', () => {
     expect(versionDiags[0].tags?.[0]).toBe(2);
   });
 
-  it('version: -> message says obsolete', () => {
+  test('version: -> message says obsolete', () => {
     const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
     const versionDiags = diagnosticProvider.validateText(fakeDoc(withVersion));
     expect(versionDiags[0].message).toMatch(/obsolete/);
   });
 
-  it('version: + real error -> warning first, error kept', () => {
+  test('version: + real error -> warning first, error kept', () => {
     const versionAndError = diagnosticProvider.validateText(fakeDoc('version: "3"\n' + badUnknownProp));
     expect(versionAndError, messages(versionAndError)).toHaveLength(2);
     expect(versionAndError[0].severity).toBe(1);
     expect(versionAndError[1].severity).toBe(0);
   });
 
-  it('warnObsoleteVersion=false -> no diagnostic', () => {
+  test('warnObsoleteVersion=false -> no diagnostic', () => {
     const withVersion = 'version: "3.9"\n' + SAMPLE_EXTENSION;
     settings.warnObsoleteVersion = false;
     try {
@@ -294,16 +295,16 @@ describe('extension', () => {
     }
   });
 
-  it('nested "version" keys are not flagged', () => {
+  test('nested "version" keys are not flagged', () => {
     const diags = diagnosticProvider.validateText(fakeDoc('services:\n  web:\n    image: nginx\n    labels:\n      version: "1"\n'));
     expect(diags).toHaveLength(0);
   });
 
-  it('.yml: not a compose file by default', () => {
+  test('.yml: not a compose file by default', () => {
     expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION))).toBeNull();
   });
 
-  it('.yml: compose file with includeYml', () => {
+  test('.yml: compose file with includeYml', () => {
     settings.includeYml = true;
     try {
       expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION))).not.toBeNull();
@@ -312,7 +313,7 @@ describe('extension', () => {
     }
   });
 
-  it('.yml: compose.prod.yml and docker-compose-dev.yml match with includeYml', () => {
+  test('.yml: compose.prod.yml and docker-compose-dev.yml match with includeYml', () => {
     settings.includeYml = true;
     try {
       const matched = ['/p/compose.prod.yml', '/p/docker-compose-dev.yml', '/p/compose.yml']
@@ -323,7 +324,7 @@ describe('extension', () => {
     }
   });
 
-  it('.yml: composer.yml and other.yml still rejected', () => {
+  test('.yml: composer.yml and other.yml still rejected', () => {
     settings.includeYml = true;
     try {
       const rejected = ['/p/composer.yml', '/p/other.yml', '/p/composes.yml']
@@ -334,7 +335,7 @@ describe('extension', () => {
     }
   });
 
-  it('.yml: validated with includeYml', () => {
+  test('.yml: validated with includeYml', () => {
     settings.includeYml = true;
     try {
       diagnosticProvider.validateDocument(ymlDoc(badUnknownProp));
@@ -345,7 +346,7 @@ describe('extension', () => {
     }
   });
 
-  it('includeYml on -> open .yml document validated', () => {
+  test('includeYml on -> open .yml document validated', () => {
     const openYml = ymlDoc(badUnknownProp);
     textDocuments.push(openYml);
     storedDiagnostics.delete('/proj/docker-compose.yml');
@@ -354,44 +355,44 @@ describe('extension', () => {
     expect(storedDiagnostics.get('/proj/docker-compose.yml') ?? []).not.toHaveLength(0);
   });
 
-  it('includeYml off -> its diagnostics cleared', () => {
+  test('includeYml off -> its diagnostics cleared', () => {
     settings.includeYml = false;
     configChange('dockerComposeSyntax.includeYml');
     expect(storedDiagnostics.has('/proj/docker-compose.yml')).toBe(false);
     textDocuments.length = 0;
   });
 
-  it('hover on a .yml file: nothing without includeYml', () => {
+  test('hover on a .yml file: nothing without includeYml', () => {
     const hoverText = 'services:\n  web:\n    image: nginx\n';
     const hoverDoc = (extra: Record<string, unknown>) => ymlDoc(hoverText, Object.assign({ version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }, extra));
     const at = new Position(2, 5);
-    expect(provideHover(hoverDoc({}), at as unknown as Parameters<typeof provideHover>[1])).toBeNull();
+    expect(hoverProvider.provideHover(hoverDoc({}), at as unknown as Parameters<typeof hoverProvider.provideHover>[1])).toBeNull();
   });
 
-  it('hover on a .yml file: works with includeYml', () => {
+  test('hover on a .yml file: works with includeYml', () => {
     const hoverText = 'services:\n  web:\n    image: nginx\n';
     const hoverDoc = { ...ymlDoc(hoverText, { version: 1, offsetAt: () => hoverText.indexOf('image') + 1 }) };
     hoverDoc.uri = { fsPath: '/proj/docker-compose.yml', scheme: 'file', toString: () => 'file:///proj/docker-compose.yml' } as unknown as typeof hoverDoc.uri;
     settings.includeYml = true;
     try {
-      expect(provideHover(hoverDoc, new Position(2, 5) as unknown as Parameters<typeof provideHover>[1])).not.toBeNull();
+      expect(hoverProvider.provideHover(hoverDoc, new Position(2, 5) as unknown as Parameters<typeof hoverProvider.provideHover>[1])).not.toBeNull();
     } finally {
       delete settings.includeYml;
     }
   });
 
-  it('selector lists the .yml globs (language yaml)', () => {
+  test('selector lists the .yml globs (language yaml)', () => {
     const selector = composeSelector() as Array<{ language?: string; pattern?: string }>;
     expect(selector.some(e => e.language === 'yaml' && e.pattern === '**/docker-compose.yml')).toBe(true);
   });
 
-  it('invalid YAML -> at least 1 diagnostic saying Invalid YAML', () => {
+  test('invalid YAML -> at least 1 diagnostic saying Invalid YAML', () => {
     const yamlDiags = diagnosticProvider.validateText(fakeDoc(invalidYaml));
     expect(yamlDiags.length, messages(yamlDiags)).toBeGreaterThanOrEqual(1);
     expect(yamlDiags.every((d: InstanceType<typeof Diagnostic>) => /Invalid YAML/.test(d.message))).toBe(true);
   });
 
-  it('merge keys -> 0 diagnostics', () => {
+  test('merge keys -> 0 diagnostics', () => {
     // YAML merge keys (<<: *anchor) are common in Compose files and must be
     // resolved, not surfaced as an ordinary "<<" key that fails the schema.
     const mergeSample = `x-default: &default
@@ -405,7 +406,7 @@ services:
     expect(mergeDiags, messages(mergeDiags)).toHaveLength(0);
   });
 
-  it('empty logging value -> single error, no unevaluated cascade', () => {
+  test('empty logging value -> single error, no unevaluated cascade', () => {
     // One broken property inside a service must not cascade into bogus
     // "unevaluated properties" errors for its siblings (ajv drops the property
     // evaluations of the failed allOf branch; see filterAjvErrors). An empty
@@ -429,7 +430,7 @@ services:
     expect(cascadeDiags[0].message).toMatch(/object/);
   });
 
-  it('empty logging value -> squiggle on the logging key', () => {
+  test('empty logging value -> squiggle on the logging key', () => {
     const cascadeSample = `services:
   web:
     image: nginx
@@ -448,7 +449,7 @@ services:
     expect(cascadeDiags[0].range.start.character).toBe(4);
   });
 
-  it('multibyte -> yaml syntax error found and positioned on the tab line (utf-16 offsets)', () => {
+  test('multibyte -> yaml syntax error found and positioned on the tab line (utf-16 offsets)', () => {
     // Multibyte content: the `yaml` package reports offsets in UTF-16 code
     // units, matching document.positionAt. The three emoji on the image line
     // shift every following offset by 3 UTF-16 units, so a code-point-based
@@ -460,7 +461,7 @@ services:
     expect(emojiDiags[0].range.start.character).toBe(0);
   });
 
-  it('oversize in bytes -> validation skipped (nothing reported)', () => {
+  test('oversize in bytes -> validation skipped (nothing reported)', () => {
     // The 2 MB skip guard measures real UTF-8 bytes: this document is under
     // 2,000,000 UTF-16 code units but its emoji push it over 2,000,000 bytes,
     // so diagnosticProvider.validateDocument must skip it even though the YAML is invalid.
@@ -471,24 +472,24 @@ services:
     expect(storedDiagnostics.has('/proj/big.yaml'), `utf-16 length ${bigText.length}, utf-8 bytes ${Buffer.byteLength(bigText, 'utf8')}`).toBe(false);
   });
 
-  it('small document -> diagnostics still reported', () => {
+  test('small document -> diagnostics still reported', () => {
     diagnosticProvider.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/small.yaml'), fileName: '/proj/small.yaml' }));
     expect(storedDiagnostics.get('/proj/small.yaml') || []).not.toHaveLength(0);
   });
 
-  it('git diff view (scheme git) -> not validated', () => {
+  test('git diff view (scheme git) -> not validated', () => {
     storedDiagnostics.clear();
     diagnosticProvider.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml', 'git'), fileName: '/proj/compose.yaml' }));
     expect(storedDiagnostics.has('/proj/compose.yaml')).toBe(false);
   });
 
-  it('scheme file -> validated', () => {
+  test('scheme file -> validated', () => {
     storedDiagnostics.clear();
     diagnosticProvider.validateDocument(fakeDoc(badTopKey, { uri: fileUri('/proj/compose.yaml'), fileName: '/proj/compose.yaml' }));
     expect(storedDiagnostics.get('/proj/compose.yaml') || []).not.toHaveLength(0);
   });
 
-  it('.j2 template -> not validated, stale diagnostics dropped', () => {
+  test('.j2 template -> not validated, stale diagnostics dropped', () => {
     // Jinja templates (.j2) are highlighted but not valid YAML: never
     // validated, and stale diagnostics are dropped.
     storedDiagnostics.clear();
@@ -497,7 +498,7 @@ services:
     expect(storedDiagnostics.has('/proj/compose.prod.yaml.j2')).toBe(false);
   });
 
-  it('broken cached schema -> bundled schema used, cache cleared, user warned once', () => {
+  test('broken cached schema -> bundled schema used, cache cleared, user warned once', () => {
     // A cached schema that no longer compiles is discarded (with a warning)
     // and the bundled schema is used instead.
     let cachedSchema: string | undefined = JSON.stringify({ type: 'object', properties: { a: { type: 'no-such-type' } } });
@@ -511,52 +512,52 @@ services:
     expect(warnings).toHaveLength(1);
   });
 
-  it('isComposeDocument: docker-compose language id', () => {
+  test('isComposeDocument: docker-compose language id', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION))).not.toBeNull();
   });
 
-  it('isComposeDocument: yaml language but compose file name', () => {
+  test('isComposeDocument: yaml language but compose file name', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.override.yaml' }))).not.toBeNull();
   });
 
-  it('isComposeDocument: yaml language, .j2 template file name', () => {
+  test('isComposeDocument: yaml language, .j2 template file name', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/compose.prod.yaml.j2' }))).not.toBeNull();
   });
 
-  it('isComposeDocument: .yml files are not matched (yaml-only recognition)', () => {
+  test('isComposeDocument: .yml files are not matched (yaml-only recognition)', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/docker-compose.yml' }))).toBeNull();
   });
 
-  it('isComposeDocument: yaml language, compose.dev.yaml file name', () => {
+  test('isComposeDocument: yaml language, compose.dev.yaml file name', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: 'compose.dev.yaml' }))).not.toBeNull();
   });
 
-  it('isComposeDocument: composer.yaml is not a compose file', () => {
+  test('isComposeDocument: composer.yaml is not a compose file', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/composer.yaml' }))).toBeNull();
   });
 
-  it('isComposeDocument: unrelated yaml file rejected', () => {
+  test('isComposeDocument: unrelated yaml file rejected', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'yaml', fileName: '/a/b/pipeline.yml' }))).toBeNull();
   });
 
-  it('isComposeDocument: unrelated language and file name rejected', () => {
+  test('isComposeDocument: unrelated language and file name rejected', () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION, { languageId: 'json', fileName: '/a/b/data.json' }))).toBeNull();
   });
 
-  it('package.json filenamePatterns == COMPOSE_FILE_GLOBS', () => {
+  test('package.json filenamePatterns == COMPOSE_FILE_GLOBS', () => {
     // The globs are duplicated in package.json (which cannot import TS): they
     // must stay in sync with COMPOSE_FILE_GLOBS.
     const filenamePatterns: string[] = manifest.contributes.languages[0].filenamePatterns;
     expect([...filenamePatterns].sort()).toEqual([...COMPOSE_FILE_GLOBS].sort());
   });
 
-  it('package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2', () => {
+  test('package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2', () => {
     // (templates are not validated)
     const fileMatch: string[] = manifest.contributes.yamlValidation[0].fileMatch;
     expect([...fileMatch].sort()).toEqual(COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith('.j2')).sort());
   });
 
-  it('every glob, instantiated, matches COMPOSE_FILENAME_PATTERN', () => {
+  test('every glob, instantiated, matches COMPOSE_FILENAME_PATTERN', () => {
     expect(COMPOSE_FILE_GLOBS.every((g: string) => COMPOSE_FILENAME_PATTERN.test(g.replace('**/', '').replace('*', 'prod')))).toBe(true);
   });
 });
