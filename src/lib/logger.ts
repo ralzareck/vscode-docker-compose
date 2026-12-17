@@ -114,11 +114,6 @@ export class Logger {
 
 let dockerComposeLogger: Logger | null = null;
 
-export function initLogger(): vscode.LogOutputChannel {
-  dockerComposeLogger ??= new Logger('Docker Compose Syntax')
-  return dockerComposeLogger.getChannel();
-}
-
 export function getLogger(): Logger {
   dockerComposeLogger ??= new Logger('Docker Compose Syntax')
   return dockerComposeLogger;
