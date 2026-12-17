@@ -20,7 +20,7 @@ import * as YAML from 'yaml';
 import { PathSegments, pathAtOffset } from '@src/lib/yamlPath';
 import { branchesOf, lookupSchemaPath, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeAllowedValues } from '@src/lib/nodeLookup';
-import { getYamlDoc } from '@src/hoverProvider';
+import { getYamlDoc } from '@src/lib/yamlDocs';
 import { getSchema } from '@src/schema';
 import { isComposeDocument } from '@src/lib/config';
 

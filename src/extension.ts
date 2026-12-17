@@ -13,7 +13,7 @@ import * as vscode from 'vscode';
 import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
 import { isComposeDocument } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
-import { composeSelector, invalidateYamlDoc, provideHover } from '@src/hoverProvider';
+import { composeSelector, invalidateYamlDoc, provideHover } from '@src/features/hover/hoverProvider';
 import { provideCompletionItems } from '@src/features/completion/completionProvider';
 import { provideDocumentSymbols } from '@src/symbolProvider';
 
