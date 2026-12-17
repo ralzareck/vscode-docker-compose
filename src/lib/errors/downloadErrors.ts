@@ -15,6 +15,9 @@
  */
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
+/**
+ * Enumeration of error codes that are used by the downloader.
+ */
 export enum DownloadErrorCodes {
   /** Error code carried by the error raised when the user cancels a download. */
   CANCELLED = 'CANCELLED',
@@ -34,6 +37,10 @@ export enum DownloadErrorCodes {
   OTHER = 'OTHER'
 }
 
+/**
+ * Download error. Extends the basic Error by adding a code 
+ * which value represents the error encountered.
+ */
 export class DownloadError extends Error {
   code: string;
   constructor(message: string, code: string = DownloadErrorCodes.OTHER) {
