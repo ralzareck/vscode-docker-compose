@@ -17,7 +17,7 @@ import { fetchJson } from '@src/lib/download';
 import { getDownloadError, DownloadErrorCodes } from '@src/lib/errors/downloadErrors';
 import { getConfig } from '@src/lib/config';
 
-import { getLogger } from '@src/lib/logger';
+import { getLogger } from '@src/lib/logger/logProvider';
 const logger = getLogger();
 
 /** Compiled ajv validator, or null if loading/compilation failed. */

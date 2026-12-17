@@ -10,8 +10,8 @@
  */
 import * as vscode from 'vscode';
 import { getConfig } from '@src/lib/config';
-import { LogLevel } from '@src/lib/tools/logTypes';
-import { fromString, toString, StringLogLevels } from '@src/lib/tools/logLevels';
+import { LogLevel } from '@src/lib/logger/logTypes';
+import { fromString, toString, StringLogLevels } from '@src/lib/logger/logLevels';
 
 /**
  * 

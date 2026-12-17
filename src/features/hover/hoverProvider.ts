@@ -8,8 +8,8 @@
  */
 import * as vscode from 'vscode';
 
-import { pathAtOffset } from '@src/lib/yamlPath';
-import { getYamlDoc } from '@src/lib/yamlDocs';
+import { pathAtOffset } from '@src/lib/yaml/yamlPath';
+import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
 import { lookupSchemaPath } from '@src/lib/schemaLookup';
 import { buildHoverText } from '@src/lib/hover';
 import { getSchema } from '@src/schema';

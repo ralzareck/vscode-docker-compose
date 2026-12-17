@@ -10,7 +10,7 @@ import type { ErrorObject } from 'ajv';
 
 
 import { extraPropertyOf } from '@src/lib/errors/ajvErrors';
-import { getNode, keyRangeAt, nodeRange, pointerKeys } from '@src/lib/yamlAst';
+import { getNode, keyRangeAt, nodeRange, pointerKeys } from '@src/lib/yaml/yamlAst';
 
 /**
  * Compose merges files with the custom YAML tags `!reset` (remove the value

@@ -13,8 +13,12 @@
 import * as vscode from 'vscode';
 import { YAMLMap } from 'yaml';
 import type { ParsedNode } from 'yaml';
-import { getYamlDoc } from '@src/lib/yamlDocs';
-import { keyValue } from '@src/lib/yamlPath';
+
+import { rangeOfOffsets, rangeOf } from '@src/features/symbol/symbolUtils';
+import { MAX_SYMBOL_DEPTH } from '@src/features/symbol/symbolConstants';
+
+import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
+import { keyValue } from '@src/lib/yaml/yamlPath';
 import { isComposeDocument } from '@src/lib/config';
 
 /** Stack guard for pathological nesting (the AST itself is acyclic). */

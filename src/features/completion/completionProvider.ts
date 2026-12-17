@@ -17,10 +17,12 @@
 import * as vscode from 'vscode';
 import * as YAML from 'yaml';
 
-import { PathSegments, pathAtOffset } from '@src/lib/yamlPath';
+import { REGEX_SPECIAL, KEY_LINE_PATTERN, PARTIAL_KEY_PATTERN } from '@src/features/completion/completionConstants';
+import { keyItem } from '@src/features/completion/completionUtils';
+import { PathSegments, pathAtOffset } from '@src/lib/yaml/yamlPath';
 import { branchesOf, lookupSchemaPath, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeAllowedValues } from '@src/lib/nodeLookup';
-import { getYamlDoc } from '@src/lib/yamlDocs';
+import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
 import { getSchema } from '@src/schema';
 import { isComposeDocument } from '@src/lib/config';
 

@@ -13,14 +13,11 @@ import * as vscode from 'vscode';
 import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
 import { isComposeDocument } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
-import { invalidateYamlDoc } from '@src/lib/yamlDocs';
-import { composeSelector, provideHover } from '@src/features/hover/hoverProvider';
-import { provideCompletionItems } from '@src/features/completion/completionProvider';
-import { provideDocumentSymbols } from '@src/features/symbol/symbolProvider';
+import { invalidateYamlDoc } from '@src/lib/yaml/yamlDocs';
 
 import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 
-import { getLogger } from '@src/lib/logger';
+import { getLogger } from '@src/lib/logger/logProvider';
 
 /** 
  * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
