@@ -16,7 +16,7 @@ import { getValidator, loadValidator, updateSchema } from '@src/schema';
 import { invalidateYamlDoc } from '@src/lib/yamlDocs';
 import { composeSelector, provideHover } from '@src/features/hover/hoverProvider';
 import { provideCompletionItems } from '@src/features/completion/completionProvider';
-import { provideDocumentSymbols } from '@src/symbolProvider';
+import { provideDocumentSymbols } from '@src/features/symbol/symbolProvider';
 
 import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 

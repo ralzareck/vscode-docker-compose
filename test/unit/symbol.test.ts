@@ -7,7 +7,7 @@
  */
 import { describe, test, expect, vi } from 'vitest';
 
-import { provideDocumentSymbols } from '@src/symbolProvider';
+import { provideDocumentSymbols } from '@src/features/symbol/symbolProvider';
 import { SAMPLE_SYMBOL } from '@test/samples';
 import { fakeDoc, fileUri } from '@test/stub';
 
