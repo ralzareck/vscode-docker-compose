@@ -15,14 +15,22 @@ import { keyRangeAt, rangeFromOffsets } from '@src/lib/yaml/yamlAst';
 import { VALID_URI_SCHEMES, TEMPLATE_SUFFIX, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS } from '@src/features/diagnostic/diagnosticConstants';
 import { stripComposeTags, rangeForError } from '@src/features/diagnostic/diagnosticUtils';
 
-import { getLogger } from '@src/lib/logger/logProvider';
-const logger = getLogger();
+import { Logger } from '@src/lib/logger/logProvider';
+const logger = Logger.getInstance();
 
-class DiagnosticProvider {
+export class DiagnosticProvider {
+  private static _instance: DiagnosticProvider | undefined;
   private diagnostics: vscode.DiagnosticCollection;
 
   constructor() {
     this.diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
+  }
+
+  public static getInstance(): DiagnosticProvider {
+    if (!DiagnosticProvider._instance) {
+      DiagnosticProvider._instance = new DiagnosticProvider();
+    }
+    return DiagnosticProvider._instance;
   }
 
   public getDiagnostics(): vscode.DiagnosticCollection {
@@ -191,11 +199,4 @@ class DiagnosticProvider {
     diagnostic.source = DIAGNOSTIC_SOURCE;
     return diagnostic;
   }
-}
-
-let diagnosticProvider: DiagnosticProvider | null = null;
-
-export function getDiagnosticProvider(): DiagnosticProvider {
-  diagnosticProvider ??= new DiagnosticProvider();
-  return diagnosticProvider;
 }

@@ -23,7 +23,6 @@ export function invalidateYamlDoc(document: vscode.TextDocument): void {
   yamlDocCache.delete(document.uri.toString());
 }
 
-
 /**
  * Parse (or fetch from cache) the YAML AST for a document. Hovers and
  * completions fire on every cursor move, so each document keeps ONE cache

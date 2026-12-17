@@ -17,6 +17,7 @@ import { fromString, toString, StringLogLevels } from '@src/lib/logger/logLevels
  * 
  */
 export class Logger {
+  private static _instance: Logger | undefined;
   private name: string;
   private level: LogLevel;
   private outputChannel: vscode.LogOutputChannel;
@@ -26,6 +27,13 @@ export class Logger {
     this.level = fromString(getConfig('logLevel', toString(level)));
     this.outputChannel = vscode.window.createOutputChannel(this.name, { log: true });
     this.info(`Logger started, log level: ${toString(this.level)}`)
+  }
+
+  public static getInstance(): Logger {
+    if (!Logger._instance) {
+      Logger._instance = new Logger('Docker Compose Syntax');
+    }
+    return Logger._instance;
   }
 
   public getChannel(): vscode.LogOutputChannel {
@@ -110,11 +118,4 @@ export class Logger {
   public error(message: string): void {
     this.log(LogLevel.Error, message);
   }
-}
-
-let dockerComposeLogger: Logger | null = null;
-
-export function getLogger(): Logger {
-  dockerComposeLogger ??= new Logger('Docker Compose Syntax')
-  return dockerComposeLogger;
 }

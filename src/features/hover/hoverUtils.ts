@@ -9,8 +9,8 @@ import { PathSegments } from '@src/lib/yaml/yamlPath';
 import { SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
 
-import { getLogger } from '@src/lib/logger/logProvider';
-const logger = getLogger();
+import { Logger } from '@src/lib/logger/logProvider';
+const logger = Logger.getInstance();
 
 /**
  * Render a resolved schema node as hover Markdown: the key name, the official

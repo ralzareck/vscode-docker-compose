@@ -16,7 +16,7 @@ import * as YAML from 'yaml';
 import { pathAtOffset } from '@src/lib/yaml/yamlPath';
 import { lookupSchemaPath } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeAllowedValues } from '@src/lib/nodeLookup';
-import { buildHoverText } from '@src/lib/hover';
+import { buildHoverText } from '@src/features/hover/hoverUtils';
 import { SAMPLE_HOVER } from '@test/samples';
 
 const repo = path.join(__dirname, '..', '..');

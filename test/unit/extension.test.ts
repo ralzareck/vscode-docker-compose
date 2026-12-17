@@ -12,7 +12,7 @@ import * as path from 'path';
 
 // Plain imports of the TypeScript source — no compiled dist/, no require().
 import { activate, isComposeDocument } from '@src/extension';
-import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
+import { DiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 import { getSchema, getValidator, loadValidator } from '@src/schema';
 import { composeSelector, HoverProvider } from '@src/features/hover/hoverProvider';
 import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/constants';
@@ -143,7 +143,7 @@ const ymlDoc = (text: string, extra: Record<string, unknown> = {}) => fakeDoc(te
 const configChange = (key: string) => configListeners.forEach(l => l({ affectsConfiguration: (k: string) => k === key }));
 
 describe('extension', () => {
-  const diagnosticProvider = getDiagnosticProvider();
+  const diagnosticProvider = DiagnosticProvider.getInstance();
   const hoverProvider = new HoverProvider();
 
   test('valid file -> 0 diagnostics', () => {

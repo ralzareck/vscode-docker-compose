@@ -10,7 +10,6 @@
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from 'vscode';
-import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
 import { isComposeDocument } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
 import { invalidateYamlDoc } from '@src/lib/yaml/yamlDocs';
@@ -18,17 +17,17 @@ import { invalidateYamlDoc } from '@src/lib/yaml/yamlDocs';
 import { composeSelector, HoverProvider } from '@src/features/hover/hoverProvider';
 import { CompletionItemProvider } from '@src/features/completion/completionProvider';
 import { DocumentSymbolProvider } from '@src/features/symbol/symbolProvider';
-import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
+import { DiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 
-import { getLogger } from '@src/lib/logger/logProvider';
+import { Logger } from '@src/lib/logger/logProvider';
 
 /** 
  * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
  * @param context The extension context provided by VSCode.
  */
 export function activate(context: vscode.ExtensionContext): void {
-  const logger = getLogger();
-  const diagnosticProvider = getDiagnosticProvider();
+  const logger = Logger.getInstance();
+  const diagnosticProvider = DiagnosticProvider.getInstance();
   context.subscriptions.push(diagnosticProvider.getDiagnostics(), logger.getChannel());
 
 
@@ -38,7 +37,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // One selector for both providers, computed once (it builds the glob list).
   const selector = composeSelector();
-  logger.info(`Documents selected: ${JSON.stringify(COMPOSE_FILE_GLOBS)}`);
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(diagnosticProvider.validateDocument),
