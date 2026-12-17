@@ -8,8 +8,8 @@
  */
 import * as vscode from 'vscode';
 
-import { pathAtOffset } from '@src/lib/yamlPath';
-import { getYamlDoc } from '@src/lib/yamlDocs';
+import { pathAtOffset } from '@src/lib/yaml/yamlPath';
+import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
 import { lookupSchemaPath } from '@src/lib/schemaLookup';
 import { buildHoverText } from '@src/lib/hover';
 import { getSchema } from '@src/schema';
@@ -30,29 +30,31 @@ export function composeSelector(): vscode.DocumentSelector {
   ];
 }
 
-/**
- * Hover provider: resolve the key path under the cursor, look it up in the
- * schema, and render path + description + type + allowed values as Markdown.
- */
-export function provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | null {
-  const schema = getSchema();
-  if (!schema || !isComposeDocument(document)) {
-    return null;
+export class HoverProvider implements vscode.HoverProvider {
+  /**
+   * Hover provider: resolve the key path under the cursor, look it up in the
+   * schema, and render path + description + type + allowed values as Markdown.
+   */
+  public provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | null {
+    const schema = getSchema();
+    if (!schema || !isComposeDocument(document)) {
+      return null;
+    }
+    const yamlDoc = getYamlDoc(document);
+    if (!yamlDoc) {
+      return null;
+    }
+    const segments = pathAtOffset(yamlDoc, document.offsetAt(position));
+    if (!segments || segments.length === 0) {
+      return null;
+    }
+    const sourceUrl = getConfig('schemaUrl', DEFAULT_SCHEMA_URL);
+    const text = buildHoverText(lookupSchemaPath(schema, segments), segments, schema, sourceUrl);
+    if (!text) {
+      return null;
+    }
+    const markdown = new vscode.MarkdownString(text);
+    markdown.isTrusted = false;
+    return new vscode.Hover(markdown);
   }
-  const yamlDoc = getYamlDoc(document);
-  if (!yamlDoc) {
-    return null;
-  }
-  const segments = pathAtOffset(yamlDoc, document.offsetAt(position));
-  if (!segments || segments.length === 0) {
-    return null;
-  }
-  const sourceUrl = getConfig('schemaUrl', DEFAULT_SCHEMA_URL);
-  const text = buildHoverText(lookupSchemaPath(schema, segments), segments, schema, sourceUrl);
-  if (!text) {
-    return null;
-  }
-  const markdown = new vscode.MarkdownString(text);
-  markdown.isTrusted = false;
-  return new vscode.Hover(markdown);
 }

@@ -13,7 +13,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as YAML from 'yaml';
 
-import { pathAtOffset } from '@src/lib/yamlPath';
+import { pathAtOffset } from '@src/lib/yaml/yamlPath';
 import { lookupSchemaPath } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeAllowedValues } from '@src/lib/nodeLookup';
 import { buildHoverText } from '@src/lib/hover';

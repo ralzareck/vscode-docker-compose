@@ -7,7 +7,7 @@
  */
 import { describe, test, expect, vi } from 'vitest';
 
-import { provideDocumentSymbols } from '@src/features/symbol/symbolProvider';
+import { DocumentSymbolProvider } from '@src/features/symbol/symbolProvider';
 import { SAMPLE_SYMBOL } from '@test/samples';
 import { fakeDoc, fileUri } from '@test/stub';
 
@@ -61,7 +61,8 @@ vi.mock('vscode', () => {
 const composeDoc = () => fakeDoc(SAMPLE_SYMBOL, { uri: fileUri('/sample.yaml'), fileName: '/sample.yaml' });
 
 describe('Test symbol provider', () => {
-  const symbols = provideDocumentSymbols(composeDoc()) as unknown as FakeSymbol[];
+  const symbolProvider = new DocumentSymbolProvider();
+  const symbols = symbolProvider.provideDocumentSymbols(composeDoc()) as unknown as FakeSymbol[];
   const find = (name: string) => symbols.find(s => s.name === name) as FakeSymbol;
   const lineOf = (needle: string) => SAMPLE_SYMBOL.split('\n').findIndex(l => l.includes(needle));
 
@@ -106,25 +107,25 @@ describe('Test symbol provider', () => {
   });
 
   test('a non-compose document -> no symbols', () => {
-    const unrelated = provideDocumentSymbols(
+    const unrelated = symbolProvider.provideDocumentSymbols(
       fakeDoc(SAMPLE_SYMBOL, { uri: fileUri('/data.json'), languageId: 'json', fileName: '/data.json' }));
     expect(unrelated).toEqual([]);
   });
 
   test('parse-error document -> no crash, returns an array', () => {
-    const broken = provideDocumentSymbols(
+    const broken = symbolProvider.provideDocumentSymbols(
       fakeDoc('::: not yaml [', { uri: fileUri('/broken.yaml'), fileName: '/broken.yaml' }));
     expect(Array.isArray(broken)).toBe(true);
   });
 
   test('empty document -> no symbols (no AST contents)', () => {
-    const blank = provideDocumentSymbols(
+    const blank = symbolProvider.provideDocumentSymbols(
       fakeDoc('', { uri: fileUri('/empty.yaml'), fileName: '/empty.yaml' }));
     expect(blank).toEqual([]);
   });
 
   test('second call served from the shared AST cache (same result)', () => {
-    const again = provideDocumentSymbols(composeDoc());
+    const again = symbolProvider.provideDocumentSymbols(composeDoc());
     expect(again.length).toBe(symbols.length);
     expect(again[0].name).toBe(symbols[0].name);
   });

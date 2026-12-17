@@ -27,11 +27,15 @@ function inRange(node: ParsedNode | null | undefined, offset: number): boolean {
 export function keyValue(key: ParsedNode | null | undefined): string | null {
   if (!key) {
     return null;
+  } else {
+    if (isScalar(key)) {
+      return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
+    } else if (isAlias(key)) {
+      return key.source;
+    } else {
+      return null;
+    }
   }
-  if (isScalar(key)) {
-    return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
-  }
-  return isAlias(key) ? key.source : null;
 }
 
 /**

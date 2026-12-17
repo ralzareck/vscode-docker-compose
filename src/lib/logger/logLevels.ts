@@ -2,7 +2,7 @@
  * Utility functions for LogLevel enum
  */
 
-import { LogLevel } from '@src/lib/tools/logTypes';
+import { LogLevel } from '@src/lib/logger/logTypes';
 
 /** Supported levels, ordered from most to least verbose. */
 const LOG_LEVELS = ['OFF', 'DEBUG', 'TRACE', 'INFO', 'WARN', 'ERROR'] as const;

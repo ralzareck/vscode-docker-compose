@@ -10,12 +10,12 @@ import * as YAML from 'yaml';
 import { getValidator } from '@src/schema';
 import { isComposeDocument, isTooLarge, getConfig } from '@src/lib/config';
 import { describeAjvError, filterAjvErrors } from '@src/lib/errors/ajvErrors';
-import { keyRangeAt, rangeFromOffsets } from '@src/lib/yamlAst';
+import { keyRangeAt, rangeFromOffsets } from '@src/lib/yaml/yamlAst';
 
-import { VALID_URI_SCHEMES, TEMPLATE_SUFFIX, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS } from '@src/features/diagnostic/constants';
-import { stripComposeTags, rangeForError } from '@src/features/diagnostic/utils';
+import { VALID_URI_SCHEMES, TEMPLATE_SUFFIX, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS } from '@src/features/diagnostic/diagnosticConstants';
+import { stripComposeTags, rangeForError } from '@src/features/diagnostic/diagnosticUtils';
 
-import { getLogger } from '@src/lib/logger';
+import { getLogger } from '@src/lib/logger/logProvider';
 const logger = getLogger();
 
 class DiagnosticProvider {

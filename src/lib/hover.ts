@@ -5,11 +5,11 @@
  * goes through ./logging (the only vscode dependency, via the output channel).
  */
 import { DEFAULT_SCHEMA_URL } from '@src/lib/constants';
-import { PathSegments } from '@src/lib/yamlPath';
+import { PathSegments } from '@src/lib/yaml/yamlPath';
 import { SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
 import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
 
-import { getLogger } from '@src/lib/logger';
+import { getLogger } from '@src/lib/logger/logProvider';
 const logger = getLogger();
 
 /**
