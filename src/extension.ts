@@ -9,31 +9,38 @@
  * - ./completionProvider  editor completion provider (IntelliSense from the schema)
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
-import * as vscode from 'vscode';
-import { isComposeDocument } from '@src/lib/config';
-import { getValidator, loadValidator, updateSchema } from '@src/schema';
-import { invalidateYamlDoc } from '@src/lib/yaml/yamlDocs';
+import * as vscode from "vscode";
+import { isComposeDocument } from "@src/lib/config";
+import { getValidator, loadValidator, updateSchema } from "@src/schema";
+import { invalidateYamlDoc } from "@src/lib/yaml/yamlDocs";
 
-import { composeSelector, HoverProvider } from '@src/features/hover/hoverProvider';
-import { CompletionItemProvider } from '@src/features/completion/completionProvider';
-import { DocumentSymbolProvider } from '@src/features/symbol/symbolProvider';
-import { DiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
+import {
+  composeSelector,
+  HoverProvider,
+} from "@src/features/hover/hoverProvider";
+import { CompletionItemProvider } from "@src/features/completion/completionProvider";
+import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
+import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
 
-import { Logger } from '@src/lib/logger/logProvider';
+import { Logger } from "@src/lib/logger/logProvider";
 
-/** 
- * Extension entry point when activated: wire up diagnostics, commands and the hover provider. 
+/**
+ * Extension entry point when activated: wire up diagnostics, commands and the hover provider.
  * @param context The extension context provided by VSCode.
  */
 export function activate(context: vscode.ExtensionContext): void {
   const logger = Logger.getInstance();
   const diagnosticProvider = DiagnosticProvider.getInstance();
-  context.subscriptions.push(diagnosticProvider.getDiagnostics(), logger.getChannel());
-
+  context.subscriptions.push(
+    diagnosticProvider.getDiagnostics(),
+    logger.getChannel(),
+  );
 
   loadValidator(context);
   const loaded = getValidator();
-  logger.info(`Extension activated, schema: ${loaded ? loaded.version : 'NOT LOADED'}`);
+  logger.info(
+    `Extension activated, schema: ${loaded ? loaded.version : "NOT LOADED"}`,
+  );
 
   // One selector for both providers, computed once (it builds the glob list).
   const selector = composeSelector();
@@ -41,16 +48,18 @@ export function activate(context: vscode.ExtensionContext): void {
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument(diagnosticProvider.validateDocument),
     // The YAML AST cache detects edits by document version: no invalidation needed here.
-    vscode.workspace.onDidChangeTextDocument(event => diagnosticProvider.validateDocument(event.document)),
-    vscode.workspace.onDidCloseTextDocument(document => {
+    vscode.workspace.onDidChangeTextDocument((event) =>
+      diagnosticProvider.validateDocument(event.document),
+    ),
+    vscode.workspace.onDidCloseTextDocument((document) => {
       diagnosticProvider.deleteDiagnostic(document.uri);
       invalidateYamlDoc(document);
     }),
     // Turning includeYml on or off changes which open documents are compose
     // files: validate the new ones, drop the diagnostics of the others.
-    vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('dockerComposeSyntax.includeYml')) {
-        vscode.workspace.textDocuments.forEach(document => {
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("dockerComposeSyntax.includeYml")) {
+        vscode.workspace.textDocuments.forEach((document) => {
           if (isComposeDocument(document)) {
             diagnosticProvider.validateDocument(document);
           } else {
@@ -58,42 +67,63 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         });
       }
-      if (event.affectsConfiguration('dockerComposeSyntax.warnObsoleteVersion')) {
-        vscode.workspace.textDocuments.forEach(diagnosticProvider.validateDocument);
+      if (
+        event.affectsConfiguration("dockerComposeSyntax.warnObsoleteVersion")
+      ) {
+        vscode.workspace.textDocuments.forEach(
+          diagnosticProvider.validateDocument,
+        );
       }
-      if (event.affectsConfiguration('dockerComposeSyntax.logLevel')) {
+      if (event.affectsConfiguration("dockerComposeSyntax.logLevel")) {
         logger.setLevelFromConfig();
       }
     }),
-    vscode.commands.registerCommand('docker-compose-syntax.updateSchema', async () => {
-      // updateSchema() returns the new schema version, or null on failure
-      // (the error is already shown to the user in that case).
-      const version = await updateSchema(context);
-      if (version !== null) {
-        vscode.workspace.textDocuments.forEach(diagnosticProvider.validateDocument);
-        await vscode.window.showInformationMessage(`Docker Compose Syntax: schema updated (${version})`);
-      }
-    }),
-    vscode.commands.registerCommand('docker-compose-syntax.showOutput', () => logger.getChannel().show(true)),
+    vscode.commands.registerCommand(
+      "docker-compose-syntax.updateSchema",
+      async () => {
+        // updateSchema() returns the new schema version, or null on failure
+        // (the error is already shown to the user in that case).
+        const version = await updateSchema(context);
+        if (version !== null) {
+          vscode.workspace.textDocuments.forEach(
+            diagnosticProvider.validateDocument,
+          );
+          await vscode.window.showInformationMessage(
+            `Docker Compose Syntax: schema updated (${version})`,
+          );
+        }
+      },
+    ),
+    vscode.commands.registerCommand("docker-compose-syntax.showOutput", () =>
+      logger.getChannel().show(true),
+    ),
     // The provider functions have exactly the (document, position) signature
     // the providers call with, so they can be referenced directly.
     vscode.languages.registerHoverProvider(selector, new HoverProvider()),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
-    vscode.languages.registerCompletionItemProvider(selector, new CompletionItemProvider(), ':', '"'),
+    vscode.languages.registerCompletionItemProvider(
+      selector,
+      new CompletionItemProvider(),
+      ":",
+      '"',
+    ),
     // Structure of the file for the Outline view, breadcrumbs and
     // "Go to Symbol in Editor" (AST-based, works without a loaded schema).
-    vscode.languages.registerDocumentSymbolProvider(selector, new DocumentSymbolProvider())
+    vscode.languages.registerDocumentSymbolProvider(
+      selector,
+      new DocumentSymbolProvider(),
+    ),
   );
 
   // Validate documents that were already open before activation.
   vscode.workspace.textDocuments.forEach(diagnosticProvider.validateDocument);
 }
 
-/** 
+/**
  * Extension entry point when deactivated: does nothing.
  */
-export function deactivate(): void { }
+export function deactivate(): void {}
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.

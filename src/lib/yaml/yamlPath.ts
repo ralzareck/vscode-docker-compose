@@ -2,9 +2,9 @@
  * YAML AST path walking: find the key path under a cursor offset in a
  * document parsed by the `yaml` package. Pure logic, no vscode dependency.
  */
-import * as YAML from 'yaml';
-import { isAlias, isScalar, YAMLMap, YAMLSeq } from 'yaml';
-import type { ParsedNode } from 'yaml';
+import * as YAML from "yaml";
+import { isAlias, isScalar, YAMLMap, YAMLSeq } from "yaml";
+import type { ParsedNode } from "yaml";
 
 /** Path segments identifying a node: map keys as strings, sequence items as indices. */
 export type PathSegments = Array<string | number>;
@@ -16,7 +16,11 @@ export type PathSegments = Array<string | number>;
  * @returns True if the offset is within the node's range.
  */
 function inRange(node: ParsedNode | null | undefined, offset: number): boolean {
-  return Array.isArray(node?.range) && offset >= node.range[0] && offset <= node.range[node.range.length - 1];
+  return (
+    Array.isArray(node?.range) &&
+    offset >= node.range[0] &&
+    offset <= node.range[node.range.length - 1]
+  );
 }
 
 /**
@@ -29,7 +33,9 @@ export function keyValue(key: ParsedNode | null | undefined): string | null {
     return null;
   } else {
     if (isScalar(key)) {
-      return key.value !== null && key.value !== undefined ? String(key.value) : key.source;
+      return key.value !== null && key.value !== undefined
+        ? String(key.value)
+        : key.source;
     } else if (isAlias(key)) {
       return key.source;
     } else {
@@ -48,7 +54,10 @@ export function keyValue(key: ParsedNode | null | undefined): string | null {
  * @param offset The offset to find the path for.
  * @returns The path segments or null if the offset is outside the document.
  */
-export function pathAtOffset(yamlDoc: YAML.Document.Parsed, offset: number): PathSegments | null {
+export function pathAtOffset(
+  yamlDoc: YAML.Document.Parsed,
+  offset: number,
+): PathSegments | null {
   const path: PathSegments = [];
   let node: ParsedNode | null | undefined = yamlDoc.contents;
   if (!node || !inRange(node, offset)) {

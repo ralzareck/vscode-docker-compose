@@ -1,10 +1,10 @@
 /**
- * 
+ *
  */
-import * as vscode from 'vscode';
-import * as YAML from 'yaml';
+import * as vscode from "vscode";
+import * as YAML from "yaml";
 
-import { isTooLarge } from '@src/lib/config';
+import { isTooLarge } from "@src/lib/config";
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
@@ -33,7 +33,9 @@ export function invalidateYamlDoc(document: vscode.TextDocument): void {
  * @param document The document to parse.
  * @returns The parsed YAML document, or null on parse failure or oversized file.
  */
-export function getYamlDoc(document: vscode.TextDocument): YAML.Document.Parsed | null {
+export function getYamlDoc(
+  document: vscode.TextDocument,
+): YAML.Document.Parsed | null {
   const key = document.uri.toString();
   const cached = yamlDocCache.get(key);
   if (cached && cached.version === document.version) {

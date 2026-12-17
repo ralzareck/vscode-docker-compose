@@ -3,7 +3,7 @@
  */
 
 /** Key under context.globalState where a user-downloaded schema is cached. */
-export const SCHEMA_STATE_KEY = 'dockerComposeSyntax.customSchema';
+export const SCHEMA_STATE_KEY = "dockerComposeSyntax.customSchema";
 
 /** Files larger than this (bytes) are skipped to keep the extension responsive. */
 export const MAX_FILE_BYTES = 2000000;
@@ -23,15 +23,20 @@ export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
  * composer.yaml or composes.yaml do not match. Deliberately .yaml-only —
  * .yml files are not claimed.
  */
-export const COMPOSE_FILENAME_PATTERN = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yaml(?:\.j2)?$/i;
+export const COMPOSE_FILENAME_PATTERN =
+  /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yaml(?:\.j2)?$/i;
 
 /**
  * Glob equivalents of COMPOSE_FILENAME_PATTERN, used for the plain-`yaml`
  * document selector of the hover and completion providers. Keep in sync with
  * `filenamePatterns` in package.json (which cannot import this file).
  */
-export const COMPOSE_FILE_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
-  [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].flatMap(name => [`**/${name}`, `**/${name}.j2`])
+export const COMPOSE_FILE_GLOBS = ["compose", "docker-compose"].flatMap(
+  (base) =>
+    [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].flatMap((name) => [
+      `**/${name}`,
+      `**/${name}.j2`,
+    ]),
 );
 
 /**
@@ -39,11 +44,12 @@ export const COMPOSE_FILE_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
  * `dockerComposeSyntax.includeYml` setting is on: `.yml` names are shared with
  * other tools (and claimed by other extensions), so they are opt-in.
  */
-export const COMPOSE_YML_FILENAME_PATTERN = /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yml$/i;
+export const COMPOSE_YML_FILENAME_PATTERN =
+  /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yml$/i;
 
 /** Glob equivalents of COMPOSE_YML_FILENAME_PATTERN (document selector). */
-export const COMPOSE_YML_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
-  [`${base}.yml`, `${base}.*.yml`, `${base}-*.yml`].map(name => `**/${name}`)
+export const COMPOSE_YML_GLOBS = ["compose", "docker-compose"].flatMap((base) =>
+  [`${base}.yml`, `${base}.*.yml`, `${base}-*.yml`].map((name) => `**/${name}`),
 );
 
 /**
@@ -51,8 +57,12 @@ export const COMPOSE_YML_GLOBS = ['compose', 'docker-compose'].flatMap(base =>
  * allErrors reports every violation, strict: false tolerates the spec's
  * informal keywords, allowUnionTypes accepts array "type" values.
  */
-export const AJV_OPTIONS = { allErrors: true, strict: false, allowUnionTypes: true };
+export const AJV_OPTIONS = {
+  allErrors: true,
+  strict: false,
+  allowUnionTypes: true,
+};
 
 /** Default source the "Update Compose Schema" command downloads from. */
 export const DEFAULT_SCHEMA_URL =
-  'https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json';
+  "https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json";

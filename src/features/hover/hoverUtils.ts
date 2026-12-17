@@ -4,12 +4,16 @@
  * values themselves are extracted in ./nodeLookup. Pure logic; debug logging
  * goes through ./logging (the only vscode dependency, via the output channel).
  */
-import { DEFAULT_SCHEMA_URL } from '@src/lib/constants';
-import { PathSegments } from '@src/lib/yaml/yamlPath';
-import { SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
-import { getNodeTypes, getNodeDescription, getNodeAllowedValues } from '@src/lib/nodeLookup';
+import { DEFAULT_SCHEMA_URL } from "@src/lib/constants";
+import { PathSegments } from "@src/lib/yaml/yamlPath";
+import { SchemaNode, SchemaRoot } from "@src/lib/schemaLookup";
+import {
+  getNodeTypes,
+  getNodeDescription,
+  getNodeAllowedValues,
+} from "@src/lib/nodeLookup";
 
-import { Logger } from '@src/lib/logger/logProvider';
+import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
 
 /**
@@ -26,7 +30,7 @@ export function buildHoverText(
   schemaNode: SchemaNode,
   segments: PathSegments,
   root: SchemaRoot,
-  sourceUrl: string = DEFAULT_SCHEMA_URL
+  sourceUrl: string = DEFAULT_SCHEMA_URL,
 ): string | null {
   if (!schemaNode) {
     return null;
@@ -35,7 +39,7 @@ export function buildHoverText(
   const lines: string[] = [];
   // An all-numeric path (hovering a sequence item itself) has no string
   // segment to show as title.
-  const displayPath = segments.filter(s => typeof s === 'string');
+  const displayPath = segments.filter((s) => typeof s === "string");
   const title: string | undefined = displayPath[displayPath.length - 1];
   if (title !== undefined) {
     lines.push(`**\`${title}\`**`);
@@ -47,16 +51,20 @@ export function buildHoverText(
   }
   const types = getNodeTypes(schemaNode, root);
   if (types.length > 0) {
-    lines.push(`*Type*: ${types.map(v => '`' + v + '`').join(' | ')}`);
+    lines.push(`*Type*: ${types.map((v) => "`" + v + "`").join(" | ")}`);
   }
   const values = getNodeAllowedValues(schemaNode);
   if (values.length > 0) {
-    lines.push(`*Allowed values*: ${values.map(v => '`' + v + '`').join(', ')}`);
+    lines.push(
+      `*Allowed values*: ${values.map((v) => "`" + v + "`").join(", ")}`,
+    );
   }
   lines.push(`*Source*: [compose-spec.json](${sourceUrl})`);
 
   // Per-hover trace at DEBUG level only; the payload (a serialized schema
   // node) is only built when DEBUG is actually enabled.
-  logger.debug(`buildHoverText[${title ?? ''}]: ${lines.join(' / ')} | schemaNode=${JSON.stringify(schemaNode)}`);
-  return lines.join('\n\n');
+  logger.debug(
+    `buildHoverText[${title ?? ""}]: ${lines.join(" / ")} | schemaNode=${JSON.stringify(schemaNode)}`,
+  );
+  return lines.join("\n\n");
 }

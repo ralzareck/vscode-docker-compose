@@ -2,7 +2,6 @@
  * Constants for Diagnostic Provider.
  */
 
-
 /**
  * Characters that mark a real regex pattern. Used to filter
  * `patternProperties`: only literal patterns (like `^x-`) become
@@ -15,7 +14,8 @@ export const REGEX_SPECIAL = /[\](){}+*|?\\]/;
  * (possibly quoted) key followed by ':'. The key is captured in one of the
  * three groups (double-quoted, single-quoted, bare).
  */
-export const KEY_LINE_PATTERN = /^[\t ]*(?:-\s+)?(?:"([^"]+)"|'([^']+)'|([^\s:#]+)):/;
+export const KEY_LINE_PATTERN =
+  /^[\t ]*(?:-\s+)?(?:"([^"]+)"|'([^']+)'|([^\s:#]+)):/;
 
 /**
  * Word characters of a partial key the user may be typing; used to strip the

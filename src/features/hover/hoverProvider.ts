@@ -6,17 +6,21 @@
  * cursor path resolution (./lib/yamlPath), schema lookup (./lib/schemaLookup)
  * and Markdown rendering (./lib/hover). The active schema comes from ./schema.
  */
-import * as vscode from 'vscode';
+import * as vscode from "vscode";
 
-import { pathAtOffset } from '@src/lib/yaml/yamlPath';
-import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
-import { lookupSchemaPath } from '@src/lib/schemaLookup';
-import { buildHoverText } from '@src/features/hover/hoverUtils';
-import { getSchema } from '@src/schema';
-import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL } from '@src/lib/constants';
-import { getConfig, isComposeDocument } from '@src/lib/config';
+import { pathAtOffset } from "@src/lib/yaml/yamlPath";
+import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
+import { lookupSchemaPath } from "@src/lib/schemaLookup";
+import { buildHoverText } from "@src/features/hover/hoverUtils";
+import { getSchema } from "@src/schema";
+import {
+  COMPOSE_FILE_GLOBS,
+  COMPOSE_YML_GLOBS,
+  DEFAULT_SCHEMA_URL,
+} from "@src/lib/constants";
+import { getConfig, isComposeDocument } from "@src/lib/config";
 
-import { Logger } from '@src/lib/logger/logProvider';
+import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
 
 /**
@@ -27,10 +31,15 @@ const logger = Logger.getInstance();
  * time: the providers re-check isComposeDocument() on every request.
  */
 export function composeSelector(): vscode.DocumentSelector {
-  logger.info(`Documents selected: ${JSON.stringify([...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS])}`);
+  logger.info(
+    `Documents selected: ${JSON.stringify([...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS])}`,
+  );
   return [
-    { language: 'docker-compose' },
-    ...[...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS].map(pattern => ({ language: 'yaml', pattern }))
+    { language: "docker-compose" },
+    ...[...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS].map((pattern) => ({
+      language: "yaml",
+      pattern,
+    })),
   ];
 }
 
@@ -39,7 +48,10 @@ export class HoverProvider implements vscode.HoverProvider {
    * Hover provider: resolve the key path under the cursor, look it up in the
    * schema, and render path + description + type + allowed values as Markdown.
    */
-  public provideHover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | null {
+  public provideHover(
+    document: vscode.TextDocument,
+    position: vscode.Position,
+  ): vscode.Hover | null {
     const schema = getSchema();
     if (!schema || !isComposeDocument(document)) {
       return null;
@@ -52,8 +64,13 @@ export class HoverProvider implements vscode.HoverProvider {
     if (!segments || segments.length === 0) {
       return null;
     }
-    const sourceUrl = getConfig('schemaUrl', DEFAULT_SCHEMA_URL);
-    const text = buildHoverText(lookupSchemaPath(schema, segments), segments, schema, sourceUrl);
+    const sourceUrl = getConfig("schemaUrl", DEFAULT_SCHEMA_URL);
+    const text = buildHoverText(
+      lookupSchemaPath(schema, segments),
+      segments,
+      schema,
+      sourceUrl,
+    );
     if (!text) {
       return null;
     }

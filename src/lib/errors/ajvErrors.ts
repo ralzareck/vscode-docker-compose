@@ -4,7 +4,7 @@
  * objects.
  */
 
-import type { ErrorObject } from 'ajv';
+import type { ErrorObject } from "ajv";
 
 /**
  * The offending key of an additionalProperties / unevaluatedProperties
@@ -13,7 +13,10 @@ import type { ErrorObject } from 'ajv';
  * @returns The extra property name, or undefined.
  */
 export function extraPropertyOf(error: ErrorObject): string | undefined {
-  if (error.keyword !== 'additionalProperties' && error.keyword !== 'unevaluatedProperties') {
+  if (
+    error.keyword !== "additionalProperties" &&
+    error.keyword !== "unevaluatedProperties"
+  ) {
     return undefined;
   }
   return error.params?.additionalProperty ?? error.params?.unevaluatedProperty;
@@ -50,19 +53,29 @@ export function filterAjvErrors(errors: ErrorObject[]): ErrorObject[] {
  * @returns The errors without composition noise.
  */
 function dropOneOfNoise(errors: ErrorObject[]): ErrorObject[] {
-  const isParent = (error: ErrorObject): boolean => error.keyword === 'oneOf' || error.keyword === 'anyOf';
-  const parentPaths = new Set(errors.filter(isParent).map(error => String(error.instancePath || '')));
-  return errors.filter(error => {
-    const path = String(error.instancePath || '');
+  const isParent = (error: ErrorObject): boolean =>
+    error.keyword === "oneOf" || error.keyword === "anyOf";
+  const parentPaths = new Set(
+    errors.filter(isParent).map((error) => String(error.instancePath || "")),
+  );
+  return errors.filter((error) => {
+    const path = String(error.instancePath || "");
     const below = `${path}/`;
     if (isParent(error)) {
-      return !errors.some(other => {
-        const otherPath = String(other.instancePath || '');
-        return !isParent(other) && (otherPath === path || otherPath.startsWith(below));
+      return !errors.some((other) => {
+        const otherPath = String(other.instancePath || "");
+        return (
+          !isParent(other) &&
+          (otherPath === path || otherPath.startsWith(below))
+        );
       });
     }
-    if (error.keyword === 'type' && parentPaths.has(path)) {
-      return !errors.some(other => !isParent(other) && String(other.instancePath || '').startsWith(below));
+    if (error.keyword === "type" && parentPaths.has(path)) {
+      return !errors.some(
+        (other) =>
+          !isParent(other) &&
+          String(other.instancePath || "").startsWith(below),
+      );
     }
     return true;
   });
@@ -75,12 +88,15 @@ function dropOneOfNoise(errors: ErrorObject[]): ErrorObject[] {
  */
 function dropUnevaluatedCascade(errors: ErrorObject[]): ErrorObject[] {
   return errors.filter((error, index) => {
-    if (error.keyword !== 'unevaluatedProperties') {
+    if (error.keyword !== "unevaluatedProperties") {
       return true;
     }
-    const path = `${error.instancePath || ''}/`;
-    return !errors.some((other, otherIndex) =>
-      otherIndex !== index && String(other.instancePath || '').startsWith(path));
+    const path = `${error.instancePath || ""}/`;
+    return !errors.some(
+      (other, otherIndex) =>
+        otherIndex !== index &&
+        String(other.instancePath || "").startsWith(path),
+    );
   });
 }
 
@@ -93,14 +109,14 @@ function dropUnevaluatedCascade(errors: ErrorObject[]): ErrorObject[] {
  * @returns A human-readable message.
  */
 export function describeAjvError(error: ErrorObject): string {
-  const base = error.message || error.keyword || 'schema validation failed';
+  const base = error.message || error.keyword || "schema validation failed";
   const extraProperty = extraPropertyOf(error);
   if (extraProperty !== undefined) {
     return `${base}: '${extraProperty}'`;
   }
   const allowedValues = error.params?.allowedValues;
-  if (error.keyword === 'enum' && Array.isArray(allowedValues)) {
-    return `${base} (${allowedValues.map((value: unknown) => JSON.stringify(value)).join(', ')})`;
+  if (error.keyword === "enum" && Array.isArray(allowedValues)) {
+    return `${base} (${allowedValues.map((value: unknown) => JSON.stringify(value)).join(", ")})`;
   }
   return base;
 }

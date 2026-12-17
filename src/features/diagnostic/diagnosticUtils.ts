@@ -2,15 +2,19 @@
  * Utility functions for Diagnostic Provider.
  */
 
-import * as vscode from 'vscode';
-import * as YAML from 'yaml';
-import { isNode } from 'yaml';
-import type { Node } from 'yaml';
-import type { ErrorObject } from 'ajv';
+import * as vscode from "vscode";
+import * as YAML from "yaml";
+import { isNode } from "yaml";
+import type { Node } from "yaml";
+import type { ErrorObject } from "ajv";
 
-
-import { extraPropertyOf } from '@src/lib/errors/ajvErrors';
-import { getNode, keyRangeAt, nodeRange, pointerKeys } from '@src/lib/yaml/yamlAst';
+import { extraPropertyOf } from "@src/lib/errors/ajvErrors";
+import {
+  getNode,
+  keyRangeAt,
+  nodeRange,
+  pointerKeys,
+} from "@src/lib/yaml/yamlAst";
 
 /**
  * Compose merges files with the custom YAML tags `!reset` (remove the value
@@ -27,17 +31,19 @@ export function stripComposeTags(yamlDoc: YAML.Document.Parsed): void {
   YAML.visit(yamlDoc, {
     Pair(_key, pair) {
       const value = pair.value;
-      return isNode(value) && value.tag === '!reset' ? YAML.visit.REMOVE : undefined;
+      return isNode(value) && value.tag === "!reset"
+        ? YAML.visit.REMOVE
+        : undefined;
     },
     Node(_key, node: Node) {
-      if (node.tag === '!reset') {
+      if (node.tag === "!reset") {
         return YAML.visit.REMOVE; // an item of a sequence
       }
-      if (node.tag === '!override') {
+      if (node.tag === "!override") {
         node.tag = undefined;
       }
       return undefined;
-    }
+    },
   });
 }
 
@@ -54,10 +60,18 @@ export function stripComposeTags(yamlDoc: YAML.Document.Parsed): void {
  * @param error The AJV validation error.
  * @returns The range to underline for the error.
  */
-export function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, error: ErrorObject): vscode.Range {
-  const keys = pointerKeys(error.instancePath || '');
+export function rangeForError(
+  document: vscode.TextDocument,
+  yamlDoc: YAML.Document.Parsed,
+  error: ErrorObject,
+): vscode.Range {
+  const keys = pointerKeys(error.instancePath || "");
 
-  if (error.keyword === 'required' && error.params && error.params.missingProperty) {
+  if (
+    error.keyword === "required" &&
+    error.params &&
+    error.params.missingProperty
+  ) {
     keys.push(error.params.missingProperty);
   }
   const extraProperty = extraPropertyOf(error);
@@ -79,7 +93,11 @@ export function rangeForError(document: vscode.TextDocument, yamlDoc: YAML.Docum
   // An empty value (`key:` with nothing after it) is a zero-width scalar:
   // underline its KEY instead, otherwise the range collapses to the
   // document start and the squiggle points at the wrong place entirely.
-  if (node && Array.isArray(node.range) && node.range[0] === node.range[node.range.length - 1]) {
+  if (
+    node &&
+    Array.isArray(node.range) &&
+    node.range[0] === node.range[node.range.length - 1]
+  ) {
     const keyRange = keyRangeAt(document, yamlDoc, keys);
     if (keyRange) {
       return keyRange;

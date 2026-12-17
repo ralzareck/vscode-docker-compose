@@ -22,7 +22,9 @@ export type SchemaNode = SchemaRoot | null | undefined;
  * @returns The value as a schema node, or undefined.
  */
 function asSchemaNode(value: unknown): SchemaNode {
-  return value !== null && value !== undefined ? value as SchemaNode : undefined;
+  return value !== null && value !== undefined
+    ? (value as SchemaNode)
+    : undefined;
 }
 
 /**
@@ -34,15 +36,19 @@ function asSchemaNode(value: unknown): SchemaNode {
  * @param depth The current recursion depth (for cycle detection).
  * @returns The resolved schema node or null if it cannot be resolved.
  */
-export function resolveRef(node: SchemaNode, root: SchemaRoot, depth = 0): SchemaNode {
+export function resolveRef(
+  node: SchemaNode,
+  root: SchemaRoot,
+  depth = 0,
+): SchemaNode {
   while (node && depth < MAX_SCHEMA_DEPTH) {
     const ref = node.$ref;
-    if (typeof ref !== 'string' || !ref.startsWith('#/')) {
+    if (typeof ref !== "string" || !ref.startsWith("#/")) {
       break;
     }
     let target: SchemaNode = root;
-    for (const raw of ref.slice(2).split('/')) {
-      const segment = raw.replace(/~1/g, '/').replace(/~0/g, '~');
+    for (const raw of ref.slice(2).split("/")) {
+      const segment = raw.replace(/~1/g, "/").replace(/~0/g, "~");
       target = target ? asSchemaNode(target[segment]) : undefined;
     }
     node = target;
@@ -61,7 +67,11 @@ export function resolveRef(node: SchemaNode, root: SchemaRoot, depth = 0): Schem
  * @param depth The current recursion depth (for cycle detection).
  * @returns An array of all reachable schema nodes.
  */
-export function branchesOf(node: SchemaNode, root: SchemaRoot, depth = 0): SchemaRoot[] {
+export function branchesOf(
+  node: SchemaNode,
+  root: SchemaRoot,
+  depth = 0,
+): SchemaRoot[] {
   const out: SchemaRoot[] = [];
   const walk = (current: SchemaNode, d: number): void => {
     const resolved = resolveRef(current, root);
@@ -69,7 +79,7 @@ export function branchesOf(node: SchemaNode, root: SchemaRoot, depth = 0): Schem
       return;
     }
     out.push(resolved);
-    for (const key of ['allOf', 'oneOf', 'anyOf'] as const) {
+    for (const key of ["allOf", "oneOf", "anyOf"] as const) {
       const composed: unknown = resolved[key];
       if (Array.isArray(composed)) {
         for (const branch of composed) {
@@ -93,13 +103,19 @@ export function branchesOf(node: SchemaNode, root: SchemaRoot, depth = 0): Schem
 function matchProperty(branches: SchemaRoot[], segment: string): SchemaNode {
   for (const branch of branches) {
     const properties: unknown = branch.properties;
-    if (properties && typeof properties === 'object' && !Array.isArray(properties)
-      && Object.prototype.hasOwnProperty.call(properties, segment)) {
+    if (
+      properties &&
+      typeof properties === "object" &&
+      !Array.isArray(properties) &&
+      Object.prototype.hasOwnProperty.call(properties, segment)
+    ) {
       return asSchemaNode((properties as SchemaRoot)[segment]);
     }
     const patterns: unknown = branch.patternProperties;
-    if (patterns && typeof patterns === 'object' && !Array.isArray(patterns)) {
-      for (const [pattern, subSchema] of Object.entries(patterns as SchemaRoot)) {
+    if (patterns && typeof patterns === "object" && !Array.isArray(patterns)) {
+      for (const [pattern, subSchema] of Object.entries(
+        patterns as SchemaRoot,
+      )) {
         try {
           if (new RegExp(pattern).test(segment)) {
             return asSchemaNode(subSchema);
@@ -112,7 +128,7 @@ function matchProperty(branches: SchemaRoot[], segment: string): SchemaNode {
   }
   for (const branch of branches) {
     const additional: unknown = branch.additionalProperties;
-    if (additional && typeof additional === 'object') {
+    if (additional && typeof additional === "object") {
       return asSchemaNode(additional);
     }
   }
@@ -130,10 +146,13 @@ function matchProperty(branches: SchemaRoot[], segment: string): SchemaNode {
  * @param segments The path segments to resolve.
  * @returns The resolved schema node or null if not found.
  */
-export function lookupSchemaPath(schema: SchemaRoot, segments: Array<string | number>): SchemaNode {
+export function lookupSchemaPath(
+  schema: SchemaRoot,
+  segments: Array<string | number>,
+): SchemaNode {
   let node: SchemaNode = schema;
   for (const segment of segments) {
-    if (typeof segment === 'number') {
+    if (typeof segment === "number") {
       const resolved = resolveRef(node, schema);
       if (!resolved || !resolved.items) {
         return null;

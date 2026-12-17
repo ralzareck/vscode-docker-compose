@@ -1,8 +1,8 @@
 /**
- * 
+ *
  */
-import * as vscode from 'vscode';
-import type { ParsedNode } from 'yaml';
+import * as vscode from "vscode";
+import type { ParsedNode } from "yaml";
 
 /**
  * Convert source offsets into a VS Code range. The `yaml` package emits
@@ -12,7 +12,11 @@ import type { ParsedNode } from 'yaml';
  * @param end The ending offset.
  * @returns The range.
  */
-export function rangeOfOffsets(document: vscode.TextDocument, start: number, end: number): vscode.Range {
+export function rangeOfOffsets(
+  document: vscode.TextDocument,
+  start: number,
+  end: number,
+): vscode.Range {
   return new vscode.Range(document.positionAt(start), document.positionAt(end));
 }
 
@@ -22,6 +26,9 @@ export function rangeOfOffsets(document: vscode.TextDocument, start: number, end
  * @param node The AST node.
  * @returns The range of the node.
  */
-export function rangeOf(document: vscode.TextDocument, node: ParsedNode | null | undefined): vscode.Range {
+export function rangeOf(
+  document: vscode.TextDocument,
+  node: ParsedNode | null | undefined,
+): vscode.Range {
   return rangeOfOffsets(document, node?.range?.[0] ?? 0, node?.range?.[1] ?? 0);
 }
