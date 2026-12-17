@@ -30,7 +30,7 @@ jobs:
         run: |
           unzip -Z1 docker-compose-syntax.vsix > vsix-files.txt
           cat vsix-files.txt
-          grep -qx 'extension/dist/bundle/extension.js' vsix-files.txt
+          grep -qx 'extension/dist/extension.js' vsix-files.txt
           grep -qx 'extension/schemas/compose-spec.json' vsix-files.txt
           if grep -qE '^extension/(node_modules|src|dist/test)/' vsix-files.txt; then
             echo "unexpected files in the package" >&2

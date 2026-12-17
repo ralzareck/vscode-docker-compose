@@ -1,8 +1,6 @@
 .vscode/**
 .github/**
 src/**
-dist/**
-!dist/bundle/**
 node_modules/**
 tsconfig.json
 samples/**

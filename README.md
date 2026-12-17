@@ -10,13 +10,13 @@ The highlighting works the same way the [Ansible extension](https://marketplace.
 
 ## What gets highlighted
 
-| Content | Example | Scope |
-| --- | --- | --- |
-| Top-level keys | `services`, `networks`, `volumes`, `configs`, `secrets`, `name`, `include`, `x-*` | `keyword.control.docker-compose` |
-| Second-level elements | Names associated to elements of top-level keys | `entity.name.type.docker-compose` |
-| Property keys (services, build, deploy, healthcheck, networks, volumes, ...) | `image`, `build`, `ports`, `environment`, `depends_on`, `context`, `target`, ... | `entity.name.function.docker-compose` |
-| Well-known enum values | `restart: always`, `condition: service_healthy` | `constant.character.set.regexp.docker-compose` |
-| Variable interpolation | `${VAR:-default}`, `$HOME` | `variable.other.docker-compose` |
+| Content                                                                      | Example                                                                           | Scope                                          |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Top-level keys                                                               | `services`, `networks`, `volumes`, `configs`, `secrets`, `name`, `include`, `x-*` | `keyword.control.docker-compose`               |
+| Second-level elements                                                        | Names associated to elements of top-level keys                                    | `entity.name.type.docker-compose`              |
+| Property keys (services, build, deploy, healthcheck, networks, volumes, ...) | `image`, `build`, `ports`, `environment`, `depends_on`, `context`, `target`, ...  | `entity.name.function.docker-compose`          |
+| Well-known enum values                                                       | `restart: always`, `condition: service_healthy`                                   | `constant.character.set.regexp.docker-compose` |
+| Variable interpolation                                                       | `${VAR:-default}`, `$HOME`                                                        | `variable.other.docker-compose`                |
 
 The injection scopes all start with a **standard TextMate scope prefix** (`support.type`, `entity.name.function`, `entity.other.attribute-name`, `constant.language`, `variable.other`). This is what makes the tokens pick up colors from existing themes: themes match scopes by prefix, so a fully custom scope name like `top.keys.docker-compose` would fall through every theme rule and render in the default foreground color. To re-color each layer, target the standard prefixes (optionally with the `.docker-compose` suffix) in `editor.tokenColorCustomizations`:
 
@@ -75,7 +75,7 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 ## Development
 
-- Open this folder in VS Code and press `F5` to launch an Extension Development Host (the `build` task compiles with `tsc`, then bundles `dist/bundle/extension.js`, the extension's entry point).
+- Open this folder in VS Code and press `F5` to launch an Extension Development Host (the `build` task compiles with `tsc`, then bundles `dist/extension.js`, the extension's entry point).
 - The extension is written in **TypeScript**: sources live in `src/`, `npm test` compiles them to `dist/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
 - Run the test suite with:
   ```sh
@@ -96,7 +96,7 @@ The `vscode` API is stubbed for the suites by `src/test/stub.ts`; `src/test/samp
   npm install
   npm run package
   ```
-  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/bundle/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `npm run bundle` fetches esbuild with `npx` at a pinned version, so bundling needs network access; `npm run local:bundle` uses the local `esbuild` dev dependency instead. CI checks the package content (bundle present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
+  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `npm run bundle` fetches esbuild with `npx` at a pinned version, so bundling needs network access; `npm run local:bundle` uses the local `esbuild` dev dependency instead. CI checks the package content (bundle present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
