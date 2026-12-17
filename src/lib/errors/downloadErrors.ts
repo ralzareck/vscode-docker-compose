@@ -94,7 +94,7 @@ export function getDownloadError(error: Error): DownloadErrorCodes {
   if (Object.values(DownloadErrorCodes).includes(code as DownloadErrorCodes)) {
     return (code as DownloadErrorCodes);
   } else if (/^HPE_|^E(CONNRESET|TIMEDOUT|CONNREFUSED|AI_AGAIN|PIPE)/.test(code) ||
-    /^Parse Error/.test(String((error as Error).message))) {
+    /^Parse Error/.test(String(error.message))) {
     // Node surfaces HTTP-parser failures as `Parse Error: <reason>`; in the
     // VS Code extension host (whose http stack is patched by @vscode/proxy-agent)
     // these commonly appear as "Parse Error: JS Exception". Timeouts carry the
