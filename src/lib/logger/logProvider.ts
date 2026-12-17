@@ -8,13 +8,17 @@
  * setting take effect without a reload. Messages with a level below the
  * configured minimum are dropped.
  */
-import * as vscode from 'vscode';
-import { getConfig } from '@src/lib/config';
-import { LogLevel } from '@src/lib/logger/logTypes';
-import { fromString, toString, StringLogLevels } from '@src/lib/logger/logLevels';
+import * as vscode from "vscode";
+import { getConfig } from "@src/lib/config";
+import { LogLevel } from "@src/lib/logger/logTypes";
+import {
+  fromString,
+  toString,
+  StringLogLevels,
+} from "@src/lib/logger/logLevels";
 
 /**
- * 
+ *
  */
 export class Logger {
   private static _instance: Logger | undefined;
@@ -23,15 +27,17 @@ export class Logger {
   private outputChannel: vscode.LogOutputChannel;
 
   constructor(name: string, level: LogLevel = LogLevel.Info) {
-    this.name = name || 'Extension';
-    this.level = fromString(getConfig('logLevel', toString(level)));
-    this.outputChannel = vscode.window.createOutputChannel(this.name, { log: true });
-    this.info(`Logger started, log level: ${toString(this.level)}`)
+    this.name = name || "Extension";
+    this.level = fromString(getConfig("logLevel", toString(level)));
+    this.outputChannel = vscode.window.createOutputChannel(this.name, {
+      log: true,
+    });
+    this.info(`Logger started, log level: ${toString(this.level)}`);
   }
 
   public static getInstance(): Logger {
     if (!Logger._instance) {
-      Logger._instance = new Logger('Docker Compose Syntax');
+      Logger._instance = new Logger("Docker Compose Syntax");
     }
     return Logger._instance;
   }
@@ -80,7 +86,7 @@ export class Logger {
    */
   setLevelFromString(level: StringLogLevels): void {
     this.level = fromString(level);
-    this.info(`Log level changed: ${toString(this.level)}`)
+    this.info(`Log level changed: ${toString(this.level)}`);
   }
 
   /**
@@ -89,9 +95,9 @@ export class Logger {
    * @param configKey - The configuration key for log level (default: 'logLevel')
    * @param defaultLevel - Default level if config is not found (default: 'info')
    */
-  setLevelFromConfig(defaultLevel: StringLogLevels = 'INFO'): void {
+  setLevelFromConfig(defaultLevel: StringLogLevels = "INFO"): void {
     try {
-      const logLevelSetting = getConfig('logLevel', defaultLevel);
+      const logLevelSetting = getConfig("logLevel", defaultLevel);
       this.setLevelFromString(logLevelSetting);
     } catch {
       // If VS Code is not available or config fails, use default

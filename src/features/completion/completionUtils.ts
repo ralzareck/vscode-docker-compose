@@ -2,10 +2,10 @@
  * Utility functions for Completion Provider.
  */
 
-import * as vscode from 'vscode';
+import * as vscode from "vscode";
 
-import { resolveRef, SchemaNode, SchemaRoot } from '@src/lib/schemaLookup';
-import { getNodeTypes, getNodeDescription } from '@src/lib/nodeLookup';
+import { resolveRef, SchemaNode, SchemaRoot } from "@src/lib/schemaLookup";
+import { getNodeTypes, getNodeDescription } from "@src/lib/nodeLookup";
 
 /**
  * Build one key suggestion with documentation from the schema: expected
@@ -15,8 +15,15 @@ import { getNodeTypes, getNodeDescription } from '@src/lib/nodeLookup';
  * @param schema The root of the schema document, used to resolve $refs.
  * @returns The completion item.
  */
-export function keyItem(name: string, subSchema: unknown, schema: SchemaRoot): vscode.CompletionItem {
-  const item = new vscode.CompletionItem(name, vscode.CompletionItemKind.Property);
+export function keyItem(
+  name: string,
+  subSchema: unknown,
+  schema: SchemaRoot,
+): vscode.CompletionItem {
+  const item = new vscode.CompletionItem(
+    name,
+    vscode.CompletionItemKind.Property,
+  );
   // Accepting a key suggestion inserts the colon (and a space) right away,
   // ready for the value to be typed.
   item.insertText = `${name}: `;
@@ -26,7 +33,7 @@ export function keyItem(name: string, subSchema: unknown, schema: SchemaRoot): v
   if (node) {
     const types = getNodeTypes(node, schema);
     if (types.length > 0) {
-      item.detail = types.join(' | ');
+      item.detail = types.join(" | ");
     }
     const description = getNodeDescription(node);
     if (description) {

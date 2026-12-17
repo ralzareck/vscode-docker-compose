@@ -10,16 +10,16 @@
  * port entry would be noise. Reuses the per-document YAML AST cache from
  * ./hoverProvider, so no extra parsing happens.
  */
-import * as vscode from 'vscode';
-import { YAMLMap } from 'yaml';
-import type { ParsedNode } from 'yaml';
+import * as vscode from "vscode";
+import { YAMLMap } from "yaml";
+import type { ParsedNode } from "yaml";
 
-import { rangeOfOffsets, rangeOf } from '@src/features/symbol/symbolUtils';
-import { MAX_SYMBOL_DEPTH } from '@src/features/symbol/symbolConstants';
+import { rangeOfOffsets, rangeOf } from "@src/features/symbol/symbolUtils";
+import { MAX_SYMBOL_DEPTH } from "@src/features/symbol/symbolConstants";
 
-import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
-import { keyValue } from '@src/lib/yaml/yamlPath';
-import { isComposeDocument } from '@src/lib/config';
+import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
+import { keyValue } from "@src/lib/yaml/yamlPath";
+import { isComposeDocument } from "@src/lib/config";
 
 export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
   /**
@@ -31,7 +31,9 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
    * @returns The document symbols, empty when the document is not a compose
    *   file or cannot be parsed.
    */
-  public provideDocumentSymbols(document: vscode.TextDocument): vscode.DocumentSymbol[] {
+  public provideDocumentSymbols(
+    document: vscode.TextDocument,
+  ): vscode.DocumentSymbol[] {
     if (!isComposeDocument(document)) {
       return [];
     }
@@ -53,7 +55,11 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
    * @param depth Current nesting depth (stack guard).
    * @returns The symbols of this node.
    */
-  private symbolsOf(document: vscode.TextDocument, node: ParsedNode | null | undefined, depth: number): vscode.DocumentSymbol[] {
+  private symbolsOf(
+    document: vscode.TextDocument,
+    node: ParsedNode | null | undefined,
+    depth: number,
+  ): vscode.DocumentSymbol[] {
     if (!(node instanceof YAMLMap) || depth > MAX_SYMBOL_DEPTH) {
       return [];
     }
@@ -63,7 +69,10 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
       if (name === null) {
         continue;
       }
-      const kind = pair.value instanceof YAMLMap ? vscode.SymbolKind.Object : vscode.SymbolKind.Property;
+      const kind =
+        pair.value instanceof YAMLMap
+          ? vscode.SymbolKind.Object
+          : vscode.SymbolKind.Property;
       const keyRange = rangeOf(document, pair.key);
       // The full range spans key and value; an empty value (`key:`) contributes
       // nothing, so the key's own range is used.
@@ -71,12 +80,16 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
       const valueOffsets = pair.value?.range ?? keyOffsets;
       const symbol = new vscode.DocumentSymbol(
         name,
-        '',
+        "",
         kind,
-        rangeOfOffsets(document, Math.min(keyOffsets[0], valueOffsets[0]), Math.max(keyOffsets[1], valueOffsets[1])),
-        keyRange
+        rangeOfOffsets(
+          document,
+          Math.min(keyOffsets[0], valueOffsets[0]),
+          Math.max(keyOffsets[1], valueOffsets[1]),
+        ),
+        keyRange,
       );
-      console.log(symbol)
+      console.log(symbol);
       symbol.children = this.symbolsOf(document, pair.value, depth + 1);
       symbols.push(symbol);
     }

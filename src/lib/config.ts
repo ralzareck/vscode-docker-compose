@@ -2,12 +2,16 @@
  * Access to the extension settings: every read goes through getConfig() so
  * the configuration section name lives in exactly one place.
  */
-import * as vscode from 'vscode';
+import * as vscode from "vscode";
 
-import { COMPOSE_FILENAME_PATTERN, COMPOSE_YML_FILENAME_PATTERN, MAX_FILE_BYTES } from '@src/lib/constants';
+import {
+  COMPOSE_FILENAME_PATTERN,
+  COMPOSE_YML_FILENAME_PATTERN,
+  MAX_FILE_BYTES,
+} from "@src/lib/constants";
 
 /** The extension's configuration section in package.json. */
-const CONFIG_SECTION = 'dockerComposeSyntax';
+const CONFIG_SECTION = "dockerComposeSyntax";
 
 /**
  * True when a bare file name is a compose file name.
@@ -16,7 +20,10 @@ const CONFIG_SECTION = 'dockerComposeSyntax';
  * @returns True for names such as compose.yaml, docker-compose.override.yaml, or (with includeYml) compose.yml.
  */
 function isComposeFileName(fileName: string, includeYml: boolean): boolean {
-  return COMPOSE_FILENAME_PATTERN.test(fileName) || (includeYml && COMPOSE_YML_FILENAME_PATTERN.test(fileName));
+  return (
+    COMPOSE_FILENAME_PATTERN.test(fileName) ||
+    (includeYml && COMPOSE_YML_FILENAME_PATTERN.test(fileName))
+  );
 }
 
 /**
@@ -28,12 +35,16 @@ function isComposeFileName(fileName: string, includeYml: boolean): boolean {
  * @param document The document to check.
  * @returns A string describing why the document is a compose file, or null.
  */
-export function isComposeDocument(document: vscode.TextDocument): string | null {
-  if (document.languageId === 'docker-compose') {
-    return 'language mode docker-compose selected';
+export function isComposeDocument(
+  document: vscode.TextDocument,
+): string | null {
+  if (document.languageId === "docker-compose") {
+    return "language mode docker-compose selected";
   }
-  const fileName = String(document.fileName || '').split(/[\\/]/).pop();
-  const includeYml = getConfig<boolean>('includeYml', false) === true;
+  const fileName = String(document.fileName || "")
+    .split(/[\\/]/)
+    .pop();
+  const includeYml = getConfig<boolean>("includeYml", false) === true;
   if (fileName && isComposeFileName(fileName, includeYml)) {
     return `file name match (${fileName})`;
   }
@@ -47,7 +58,7 @@ export function isComposeDocument(document: vscode.TextDocument): string | null 
  * @returns True if the text is too large to parse or validate.
  */
 export function isTooLarge(text: string): boolean {
-  return Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES;
+  return Buffer.byteLength(text, "utf8") > MAX_FILE_BYTES;
 }
 
 /**
@@ -57,5 +68,7 @@ export function isTooLarge(text: string): boolean {
  * @returns The configured value, or the default.
  */
 export function getConfig<T>(key: string, defaultValue: T): T {
-  return vscode.workspace.getConfiguration(CONFIG_SECTION).get<T>(key, defaultValue);
+  return vscode.workspace
+    .getConfiguration(CONFIG_SECTION)
+    .get<T>(key, defaultValue);
 }

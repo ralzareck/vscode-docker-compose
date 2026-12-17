@@ -6,13 +6,13 @@
  * unsaved buffers and remote windows. Read-only views (git diffs, merge
  * editors, extension output) are skipped so their diagnostics do not
  * duplicate the ones on the underlying file. */
-export const VALID_URI_SCHEMES = ['file', 'untitled', 'vscode-remote'];
+export const VALID_URI_SCHEMES = ["file", "untitled", "vscode-remote"];
 
 /** Jinja2 templates: highlighted, but not valid YAML, so never validated. */
 export const TEMPLATE_SUFFIX = /\.j2$/i;
 
 /** Source name shown next to diagnostics in the Problems panel. */
-export const DIAGNOSTIC_SOURCE = 'docker-compose-syntax';
+export const DIAGNOSTIC_SOURCE = "docker-compose-syntax";
 
 /**
  * Alias-expansion budget for YAML -> JS conversion (the `yaml` package's

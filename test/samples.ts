@@ -1,5 +1,4 @@
-
-/* 
+/*
  * Sample covering every injection rule and the base YAML constructs.
  * Note the escaped \${HOME} so the template literal keeps the literal ${...} text.
  */
@@ -47,8 +46,8 @@ volumes:
     external: true
 `;
 
-/* 
- * Sample with version covering every injection rule and the base YAML constructs. 
+/*
+ * Sample with version covering every injection rule and the base YAML constructs.
  * Note the escaped \${HOME} so the template literal keeps the literal ${...} text.
  */
 export const SAMPLE_GRAMMAR_TEST = `# docker-compose syntax test
@@ -117,7 +116,6 @@ networks:
   frontend:
     driver: bridge
 `;
-
 
 export const SAMPLE_SYMBOL = `name: my-stack
 services:

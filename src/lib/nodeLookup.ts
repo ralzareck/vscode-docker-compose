@@ -5,7 +5,7 @@
  * (the `enum`, or the list parsed out of an "Options include:" description).
  * Pure logic, no vscode dependency; the Markdown assembly lives in ./hover.
  */
-import { resolveRef, SchemaRoot } from '@src/lib/schemaLookup';
+import { resolveRef, SchemaRoot } from "@src/lib/schemaLookup";
 
 /** Longest schema description shown in a hover, in characters. */
 const MAX_DESCRIPTION_LENGTH = 800;
@@ -17,7 +17,6 @@ const MAX_DESCRIPTION_LENGTH = 800;
  */
 const OPTIONS_INCLUDE_PATTERN = /^(.+) Options include: (.+?)\.$/s;
 
-
 /**
  * Trim a description to `max` characters, ending truncated text with an ellipsis.
  * @param text The text to truncate.
@@ -26,7 +25,7 @@ const OPTIONS_INCLUDE_PATTERN = /^(.+) Options include: (.+?)\.$/s;
  */
 function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
   const clean = String(text).trim();
-  return clean.length <= max ? clean : clean.slice(0, max - 1).trimEnd() + '…';
+  return clean.length <= max ? clean : clean.slice(0, max - 1).trimEnd() + "…";
 }
 
 /**
@@ -36,9 +35,11 @@ function truncate(text: unknown, max = MAX_DESCRIPTION_LENGTH): string {
  */
 export function getNodeDescription(schemaNode: SchemaRoot): string {
   if (!schemaNode.description) {
-    return '';
+    return "";
   }
-  const descMatch = String(schemaNode.description).match(OPTIONS_INCLUDE_PATTERN);
+  const descMatch = String(schemaNode.description).match(
+    OPTIONS_INCLUDE_PATTERN,
+  );
   return truncate(descMatch ? descMatch[1] : schemaNode.description);
 }
 
@@ -52,7 +53,7 @@ export function getNodeDescription(schemaNode: SchemaRoot): string {
 export function getNodeAllowedValues(schemaNode: SchemaRoot): Array<string> {
   const enumValues: unknown = schemaNode.enum;
   if (Array.isArray(enumValues) && enumValues.length > 0) {
-    return enumValues.map(value => String(value));
+    return enumValues.map((value) => String(value));
   }
   const descMatch = schemaNode.description
     ? String(schemaNode.description).match(OPTIONS_INCLUDE_PATTERN)
@@ -60,7 +61,9 @@ export function getNodeAllowedValues(schemaNode: SchemaRoot): Array<string> {
   if (!descMatch) {
     return [];
   }
-  return descMatch[2].split(',').map((s: string) => s.trim().replace(/^(and )?'|'$/g, ''));
+  return descMatch[2]
+    .split(",")
+    .map((s: string) => s.trim().replace(/^(and )?'|'$/g, ""));
 }
 
 /**
@@ -73,12 +76,15 @@ export function getNodeAllowedValues(schemaNode: SchemaRoot): Array<string> {
  * @param root Root of the schema document, used to resolve `$ref` branches.
  * @returns An array of types for the schema node, or an empty array if no type is defined.
  */
-export function getNodeTypes(schemaNode: SchemaRoot, root: SchemaRoot): Array<string> {
+export function getNodeTypes(
+  schemaNode: SchemaRoot,
+  root: SchemaRoot,
+): Array<string> {
   const types: Array<string> = [];
   const push = (value: unknown): void => {
     if (Array.isArray(value)) {
       value.forEach(push);
-    } else if (typeof value === 'string' && !types.includes(value)) {
+    } else if (typeof value === "string" && !types.includes(value)) {
       types.push(value);
     }
   };

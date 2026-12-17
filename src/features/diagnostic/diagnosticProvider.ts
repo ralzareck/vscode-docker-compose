@@ -4,18 +4,27 @@
  * diagnostics. The compiled validator comes from ./schema.
  */
 
-import * as vscode from 'vscode';
-import * as YAML from 'yaml';
+import * as vscode from "vscode";
+import * as YAML from "yaml";
 
-import { getValidator } from '@src/schema';
-import { isComposeDocument, isTooLarge, getConfig } from '@src/lib/config';
-import { describeAjvError, filterAjvErrors } from '@src/lib/errors/ajvErrors';
-import { keyRangeAt, rangeFromOffsets } from '@src/lib/yaml/yamlAst';
+import { getValidator } from "@src/schema";
+import { isComposeDocument, isTooLarge, getConfig } from "@src/lib/config";
+import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
+import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
 
-import { VALID_URI_SCHEMES, TEMPLATE_SUFFIX, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS } from '@src/features/diagnostic/diagnosticConstants';
-import { stripComposeTags, rangeForError } from '@src/features/diagnostic/diagnosticUtils';
+import {
+  VALID_URI_SCHEMES,
+  TEMPLATE_SUFFIX,
+  DIAGNOSTIC_SOURCE,
+  MAX_ALIAS_COUNT,
+  MAX_DIAGNOSTICS,
+} from "@src/features/diagnostic/diagnosticConstants";
+import {
+  stripComposeTags,
+  rangeForError,
+} from "@src/features/diagnostic/diagnosticUtils";
 
-import { Logger } from '@src/lib/logger/logProvider';
+import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
 
 export class DiagnosticProvider {
@@ -23,7 +32,8 @@ export class DiagnosticProvider {
   private diagnostics: vscode.DiagnosticCollection;
 
   constructor() {
-    this.diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
+    this.diagnostics =
+      vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   }
 
   public static getInstance(): DiagnosticProvider {
@@ -38,7 +48,7 @@ export class DiagnosticProvider {
   }
 
   public deleteDiagnostic(uri: vscode.Uri): void {
-    this.diagnostics.delete(uri)
+    this.diagnostics.delete(uri);
   }
 
   /**
@@ -57,13 +67,17 @@ export class DiagnosticProvider {
     }
     // Jinja templates are not valid YAML: highlighting still applies, but any
     // {% ... %} / {{ ... }} block would only produce false schema errors.
-    if (TEMPLATE_SUFFIX.test(document.fileName || '')) {
-      logger.info(`${document.uri.fsPath}: skipped validation (Jinja template)`);
+    if (TEMPLATE_SUFFIX.test(document.fileName || "")) {
+      logger.info(
+        `${document.uri.fsPath}: skipped validation (Jinja template)`,
+      );
       this.diagnostics.delete(document.uri);
       return;
     }
     if (isTooLarge(document.getText())) {
-      logger.info(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+      logger.info(
+        `${document.uri.fsPath}: skipped validation (file larger than 2 MB)`,
+      );
       // Drop diagnostics from before the file grew: stale errors must not
       // linger once validation is skipped.
       this.diagnostics.delete(document.uri);
@@ -80,7 +94,9 @@ export class DiagnosticProvider {
       this.diagnostics.delete(document.uri);
       return;
     }
-    logger.debug(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
+    logger.debug(
+      `${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`,
+    );
     this.diagnostics.set(document.uri, result);
   }
 
@@ -102,18 +118,33 @@ export class DiagnosticProvider {
       // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
       // commonly use to share configuration; under YAML 1.2 they would
       // otherwise surface as an ordinary "<<" key and fail schema validation.
-      yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true, merge: true });
+      yamlDoc = YAML.parseDocument(document.getText(), {
+        keepSourceTokens: true,
+        merge: true,
+      });
     } catch (error) {
       return [
-        this.makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error instanceof Error ? error.message : String(error)}`)
+        this.makeDiagnostic(
+          document,
+          new vscode.Range(0, 0, 1, 0),
+          `Invalid YAML: ${error instanceof Error ? error.message : String(error)}`,
+        ),
       ];
     }
 
     const result: vscode.Diagnostic[] = [];
     for (const error of yamlDoc.errors.slice(0, MAX_DIAGNOSTICS)) {
-      const range = rangeFromOffsets(document, error.pos && error.pos[0], error.pos && error.pos[1]);
-      result.push(this.
-        makeDiagnostic(document, range, `Invalid YAML: ${error.message.split('\n')[0]}`)
+      const range = rangeFromOffsets(
+        document,
+        error.pos && error.pos[0],
+        error.pos && error.pos[1],
+      );
+      result.push(
+        this.makeDiagnostic(
+          document,
+          range,
+          `Invalid YAML: ${error.message.split("\n")[0]}`,
+        ),
       );
     }
     if (yamlDoc.errors.length > 0) {
@@ -138,13 +169,23 @@ export class DiagnosticProvider {
       // e.g. "Excessive alias count": report it instead of letting validation
       // die silently with stale diagnostics left on screen.
       return [
-        this.makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Cannot validate: ${error instanceof Error ? error.message : String(error)}`)
+        this.makeDiagnostic(
+          document,
+          new vscode.Range(0, 0, 1, 0),
+          `Cannot validate: ${error instanceof Error ? error.message : String(error)}`,
+        ),
       ];
     }
     if (!currentValidator.validate(instance)) {
-      for (const error of filterAjvErrors(currentValidator.validate.errors || [])) {
+      for (const error of filterAjvErrors(
+        currentValidator.validate.errors || [],
+      )) {
         result.push(
-          this.makeDiagnostic(document, rangeForError(document, yamlDoc, error), describeAjvError(error))
+          this.makeDiagnostic(
+            document,
+            rangeForError(document, yamlDoc, error),
+            describeAjvError(error),
+          ),
         );
         if (result.length >= MAX_DIAGNOSTICS) {
           break;
@@ -163,19 +204,27 @@ export class DiagnosticProvider {
    * @param yamlDoc The parsed YAML document.
    * @returns A warning on the `version` key, or null.
    */
-  obsoleteVersionDiagnostic(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed): vscode.Diagnostic | null {
-    const enabled = getConfig<boolean>('warnObsoleteVersion', true);
-    if (enabled === false || !YAML.isMap(yamlDoc.contents) || !yamlDoc.has('version')) {
+  obsoleteVersionDiagnostic(
+    document: vscode.TextDocument,
+    yamlDoc: YAML.Document.Parsed,
+  ): vscode.Diagnostic | null {
+    const enabled = getConfig<boolean>("warnObsoleteVersion", true);
+    if (
+      enabled === false ||
+      !YAML.isMap(yamlDoc.contents) ||
+      !yamlDoc.has("version")
+    ) {
       return null;
     }
-    const range = keyRangeAt(document, yamlDoc, ['version']);
+    const range = keyRangeAt(document, yamlDoc, ["version"]);
     if (!range) {
       return null;
     }
     const diagnostic = this.makeDiagnostic(
-      document, range,
+      document,
+      range,
       "'version' is obsolete: Docker Compose ignores it and prints a warning. Remove it.",
-      vscode.DiagnosticSeverity.Warning
+      vscode.DiagnosticSeverity.Warning,
     );
     diagnostic.tags = [vscode.DiagnosticTag.Deprecated];
     return diagnostic;
@@ -193,7 +242,7 @@ export class DiagnosticProvider {
     document: vscode.TextDocument,
     range: vscode.Range,
     message: string,
-    severity: vscode.DiagnosticSeverity = vscode.DiagnosticSeverity.Error
+    severity: vscode.DiagnosticSeverity = vscode.DiagnosticSeverity.Error,
   ): vscode.Diagnostic {
     const diagnostic = new vscode.Diagnostic(range, message, severity);
     diagnostic.source = DIAGNOSTIC_SOURCE;

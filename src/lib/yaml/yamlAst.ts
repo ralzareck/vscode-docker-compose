@@ -3,10 +3,10 @@
  * key paths (with the ~1/~0 unescaping), node lookup and node/source ranges.
  * Used by ./validation.
  */
-import * as vscode from 'vscode';
-import * as YAML from 'yaml';
-import { isMap, isScalar } from 'yaml';
-import type { ParsedNode } from 'yaml';
+import * as vscode from "vscode";
+import * as YAML from "yaml";
+import { isMap, isScalar } from "yaml";
+import type { ParsedNode } from "yaml";
 
 /**
  * Convert a JSON Pointer segment to a map key: numeric segments become array indices.
@@ -24,10 +24,12 @@ export function toKey(segment: string): string | number {
  * @returns The list of key segments.
  */
 export function pointerKeys(instancePath: string): Array<string | number> {
-  return (instancePath || '')
-    .split('/')
+  return (instancePath || "")
+    .split("/")
     .filter(Boolean)
-    .map((segment: string) => toKey(segment.replace(/~1/g, '/').replace(/~0/g, '~')));
+    .map((segment: string) =>
+      toKey(segment.replace(/~1/g, "/").replace(/~0/g, "~")),
+    );
 }
 
 /**
@@ -36,7 +38,10 @@ export function pointerKeys(instancePath: string): Array<string | number> {
  * @param keys The key path to the node.
  * @returns The node or null.
  */
-export function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): ParsedNode | null {
+export function getNode(
+  yamlDoc: YAML.Document.Parsed,
+  keys: Array<string | number>,
+): ParsedNode | null {
   try {
     return (yamlDoc.getIn(keys, true) ?? null) as ParsedNode | null;
   } catch {
@@ -50,9 +55,16 @@ export function getNode(yamlDoc: YAML.Document.Parsed, keys: Array<string | numb
  * @param node The YAML AST node.
  * @returns The range of the node or null.
  */
-export function nodeRange(document: vscode.TextDocument, node: ParsedNode | null | undefined): vscode.Range | null {
+export function nodeRange(
+  document: vscode.TextDocument,
+  node: ParsedNode | null | undefined,
+): vscode.Range | null {
   return node && Array.isArray(node.range)
-    ? rangeFromOffsets(document, node.range[0], node.range[node.range.length - 1])
+    ? rangeFromOffsets(
+        document,
+        node.range[0],
+        node.range[node.range.length - 1],
+      )
     : null;
 }
 
@@ -64,16 +76,23 @@ export function nodeRange(document: vscode.TextDocument, node: ParsedNode | null
  * @param keys The key path whose last segment names the key.
  * @returns The range of the key node, or null.
  */
-export function keyRangeAt(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed, keys: Array<string | number>): vscode.Range | null {
+export function keyRangeAt(
+  document: vscode.TextDocument,
+  yamlDoc: YAML.Document.Parsed,
+  keys: Array<string | number>,
+): vscode.Range | null {
   const lastKey = keys[keys.length - 1];
-  if (typeof lastKey !== 'string') {
+  if (typeof lastKey !== "string") {
     return null;
   }
   const parent = getNode(yamlDoc, keys.slice(0, -1));
   if (!isMap(parent)) {
     return null;
   }
-  const pair = parent.items.find(item => item.key && isScalar(item.key) && String(item.key.value) === lastKey);
+  const pair = parent.items.find(
+    (item) =>
+      item.key && isScalar(item.key) && String(item.key.value) === lastKey,
+  );
   return pair?.key ? nodeRange(document, pair.key) : null;
 }
 
@@ -84,8 +103,12 @@ export function keyRangeAt(document: vscode.TextDocument, yamlDoc: YAML.Document
  * @param end The ending offset.
  * @returns The range of the node or null.
  */
-export function rangeFromOffsets(document: vscode.TextDocument, start: unknown, end: unknown): vscode.Range {
-  if (typeof start !== 'number' || typeof end !== 'number' || start >= end) {
+export function rangeFromOffsets(
+  document: vscode.TextDocument,
+  start: unknown,
+  end: unknown,
+): vscode.Range {
+  if (typeof start !== "number" || typeof end !== "number" || start >= end) {
     return new vscode.Range(0, 0, 0, 1);
   }
   return new vscode.Range(document.positionAt(start), document.positionAt(end));

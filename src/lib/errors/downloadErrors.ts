@@ -13,32 +13,32 @@
  * with its trailing dot, or IPv6-mapped forms) — do NOT "fix" this by
  * widening it into a prefix/regex match, an allow-list must be an allow-list.
  */
-const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
 /**
  * Enumeration of error codes that are used by the downloader.
  */
 export enum DownloadErrorCodes {
   /** Error code carried by the error raised when the user cancels a download. */
-  CANCELLED = 'CANCELLED',
+  CANCELLED = "CANCELLED",
   /** Error code carried by the error raised when the URL is invalid. */
-  INVALID = 'INVALID',
+  INVALID = "INVALID",
   /** Error code carried by the error raised when the Redirection URL is invalid. */
-  REDIRECT = 'REDIRECT',
+  REDIRECT = "REDIRECT",
   /** Error code carried by the error raised when the download policy is not respected. */
-  POLICY = 'POLICY',
+  POLICY = "POLICY",
   /** Error code carried by the error raised when the response code is not valid. */
-  RESPONSE = 'RESPONSE',
+  RESPONSE = "RESPONSE",
   /** Error code carried by the error raised when the file is too large */
-  SIZE = 'SIZE',
+  SIZE = "SIZE",
   /** Error code carried by the error raised when a connexion is broken by a proxy or VPN. */
-  TRANSPORT = 'TRANSPORT',
+  TRANSPORT = "TRANSPORT",
   /** Other error codes. */
-  OTHER = 'OTHER'
+  OTHER = "OTHER",
 }
 
 /**
- * Download error. Extends the basic Error by adding a code 
+ * Download error. Extends the basic Error by adding a code
  * which value represents the error encountered.
  */
 export class DownloadError extends Error {
@@ -59,7 +59,10 @@ export class DownloadError extends Error {
  * @returns The cancellation error.
  */
 export function cancelledError(): Error {
-  return new DownloadError('schema download cancelled', DownloadErrorCodes.CANCELLED);
+  return new DownloadError(
+    "schema download cancelled",
+    DownloadErrorCodes.CANCELLED,
+  );
 }
 
 /**
@@ -72,36 +75,44 @@ export function cancelledError(): Error {
  * @returns An error message when the URL is refused, or null.
  */
 export function urlPolicyError(target: URL, from?: URL): DownloadError | null {
-  if (from && from.protocol === 'https:' && target.protocol !== 'https:') {
-    return new DownloadError(`refusing redirect from https to ${target.protocol} (${target.toString()})`, DownloadErrorCodes.POLICY);
+  if (from && from.protocol === "https:" && target.protocol !== "https:") {
+    return new DownloadError(
+      `refusing redirect from https to ${target.protocol} (${target.toString()})`,
+      DownloadErrorCodes.POLICY,
+    );
   }
-  if (target.protocol === 'https:') {
+  if (target.protocol === "https:") {
     return null;
   }
-  if (target.protocol === 'http:' && LOOPBACK_HOSTS.includes(target.hostname)) {
+  if (target.protocol === "http:" && LOOPBACK_HOSTS.includes(target.hostname)) {
     return null;
   }
-  return new DownloadError(`refusing to download the schema over ${target.protocol} from ${target.host}: use https`, DownloadErrorCodes.POLICY);
+  return new DownloadError(
+    `refusing to download the schema over ${target.protocol} from ${target.host}: use https`,
+    DownloadErrorCodes.POLICY,
+  );
 }
 
 /**
- * This function identifies the type of errors that can be encountered during 
+ * This function identifies the type of errors that can be encountered during
  * a download and that should be handled.
- * 
+ *
  * This concernes only errors that describe a broken connection or an unparseable
- * HTTP response (as opposed to a definitive answer like "HTTP 404" or invalid JSON): 
- * these are worth retrying once, and typically point at a proxy, VPN or 
+ * HTTP response (as opposed to a definitive answer like "HTTP 404" or invalid JSON):
+ * these are worth retrying once, and typically point at a proxy, VPN or
  * TLS-inspecting antivirus on the user's machine.
  * @param error The error to classify.
  * @returns A diagnostic of the error (type, message & code).
  */
 export function getDownloadError(error: Error): DownloadErrorCodes {
   // const code: string = (error as NodeJS.ErrnoException).code || '';
-  const code: string = error instanceof DownloadError ? error.code : '';
+  const code: string = error instanceof DownloadError ? error.code : "";
   if (Object.values(DownloadErrorCodes).includes(code as DownloadErrorCodes)) {
-    return (code as DownloadErrorCodes);
-  } else if (/^HPE_|^E(CONNRESET|TIMEDOUT|CONNREFUSED|AI_AGAIN|PIPE)/.test(code) ||
-    /^Parse Error/.test(String(error.message))) {
+    return code as DownloadErrorCodes;
+  } else if (
+    /^HPE_|^E(CONNRESET|TIMEDOUT|CONNREFUSED|AI_AGAIN|PIPE)/.test(code) ||
+    /^Parse Error/.test(String(error.message))
+  ) {
     // Node surfaces HTTP-parser failures as `Parse Error: <reason>`; in the
     // VS Code extension host (whose http stack is patched by @vscode/proxy-agent)
     // these commonly appear as "Parse Error: JS Exception". Timeouts carry the

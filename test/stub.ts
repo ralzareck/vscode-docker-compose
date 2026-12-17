@@ -3,7 +3,7 @@
  * the extension and providers use, including a real offset -> line/character
  * conversion (positionAt) so diagnostics can be checked against exact lines.
  */
-import type { TextDocument } from 'vscode';
+import type { TextDocument } from "vscode";
 
 /** Minimal stand-in for vscode.Uri with the members the code reads. */
 export interface FakeUri {
@@ -19,7 +19,7 @@ export interface FakeUri {
  * @param scheme The URI scheme (default `file`).
  * @returns A fake Uri.
  */
-export function fileUri(fsPath: string, scheme = 'file'): FakeUri {
+export function fileUri(fsPath: string, scheme = "file"): FakeUri {
   return { fsPath, scheme, toString: () => `file://${fsPath}` };
 }
 
@@ -31,24 +31,35 @@ export function fileUri(fsPath: string, scheme = 'file'): FakeUri {
  * @param overrides Optional properties to override the defaults.
  * @returns A fake TextDocument.
  */
-export function fakeDoc(text: string, overrides: Record<string, unknown> = {}): TextDocument {
-  const lines = text.split('\n');
+export function fakeDoc(
+  text: string,
+  overrides: Record<string, unknown> = {},
+): TextDocument {
+  const lines = text.split("\n");
   const lineStarts: number[] = [];
   let pos = 0;
-  for (const line of lines) { lineStarts.push(pos); pos += line.length + 1; }
-  return Object.assign({
-    languageId: 'docker-compose',
-    fileName: '/proj/compose.yaml',
-    uri: fileUri('/proj/compose.yaml'),
-    version: 1,
-    getText: () => text,
-    positionAt(offset: number) {
-      let lo = 0, hi = lineStarts.length - 1;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (lineStarts[mid] <= offset) lo = mid; else hi = mid - 1;
-      }
-      return { line: lo, character: offset - lineStarts[lo] };
-    }
-  }, overrides) as unknown as TextDocument;
+  for (const line of lines) {
+    lineStarts.push(pos);
+    pos += line.length + 1;
+  }
+  return Object.assign(
+    {
+      languageId: "docker-compose",
+      fileName: "/proj/compose.yaml",
+      uri: fileUri("/proj/compose.yaml"),
+      version: 1,
+      getText: () => text,
+      positionAt(offset: number) {
+        let lo = 0,
+          hi = lineStarts.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (lineStarts[mid] <= offset) lo = mid;
+          else hi = mid - 1;
+        }
+        return { line: lo, character: offset - lineStarts[lo] };
+      },
+    },
+    overrides,
+  ) as unknown as TextDocument;
 }

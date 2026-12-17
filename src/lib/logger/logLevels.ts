@@ -2,10 +2,10 @@
  * Utility functions for LogLevel enum
  */
 
-import { LogLevel } from '@src/lib/logger/logTypes';
+import { LogLevel } from "@src/lib/logger/logTypes";
 
 /** Supported levels, ordered from most to least verbose. */
-const LOG_LEVELS = ['OFF', 'DEBUG', 'TRACE', 'INFO', 'WARN', 'ERROR'] as const;
+const LOG_LEVELS = ["OFF", "DEBUG", "TRACE", "INFO", "WARN", "ERROR"] as const;
 
 export type StringLogLevels = (typeof LOG_LEVELS)[number];
 
@@ -16,17 +16,17 @@ export type StringLogLevels = (typeof LOG_LEVELS)[number];
  */
 export function fromString(level: StringLogLevels): LogLevel {
   switch (level) {
-    case 'OFF':
+    case "OFF":
       return LogLevel.Off;
-    case 'ERROR':
+    case "ERROR":
       return LogLevel.Error;
-    case 'WARN':
+    case "WARN":
       return LogLevel.Warn;
-    case 'INFO':
+    case "INFO":
       return LogLevel.Info;
-    case 'DEBUG':
+    case "DEBUG":
       return LogLevel.Debug;
-    case 'TRACE':
+    case "TRACE":
       return LogLevel.Trace;
     default:
       return LogLevel.Info; // Default fallback
@@ -41,19 +41,19 @@ export function fromString(level: StringLogLevels): LogLevel {
 export function toString(level: LogLevel): StringLogLevels {
   switch (level) {
     case LogLevel.Off:
-      return 'OFF';
+      return "OFF";
     case LogLevel.Error:
-      return 'ERROR';
+      return "ERROR";
     case LogLevel.Warn:
-      return 'WARN';
+      return "WARN";
     case LogLevel.Info:
-      return 'INFO';
+      return "INFO";
     case LogLevel.Debug:
-      return 'DEBUG';
+      return "DEBUG";
     case LogLevel.Trace:
-      return 'TRACE';
+      return "TRACE";
     default:
-      return 'INFO';
+      return "INFO";
   }
 }
 
