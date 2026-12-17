@@ -12,9 +12,8 @@ import { pathAtOffset } from '@src/lib/yamlPath';
 import { lookupSchemaPath } from '@src/lib/schemaLookup';
 import { buildHoverText } from '@src/lib/hover';
 import { getSchema } from '@src/schema';
-import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL, isTooLarge } from '@src/lib/config';
-import { getConfig } from '@src/lib/config';
-import { isComposeDocument } from '@src/validation';
+import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL } from '@src/lib/constants';
+import { getConfig, isComposeDocument, isTooLarge } from '@src/lib/config';
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {

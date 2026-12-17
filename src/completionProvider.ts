@@ -22,7 +22,7 @@ import { branchesOf, lookupSchemaPath, resolveRef, SchemaNode, SchemaRoot } from
 import { getNodeTypes, getNodeAllowedValues, getNodeDescription } from '@src/lib/nodeLookup';
 import { getYamlDoc } from '@src/hoverProvider';
 import { getSchema } from '@src/schema';
-import { isComposeDocument } from '@src/validation';
+import { isComposeDocument } from '@src/lib/config';
 
 /**
  * Characters that mark a real regex pattern. Used to filter

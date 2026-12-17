@@ -1,0 +1,201 @@
+/**
+ * Schema validation of compose files: decide which documents to validate,
+ * run YAML parsing + ajv schema validation, and report errors as
+ * diagnostics. The compiled validator comes from ./schema.
+ */
+
+import * as vscode from 'vscode';
+import * as YAML from 'yaml';
+
+import { getValidator } from '@src/schema';
+import { isComposeDocument, isTooLarge, getConfig } from '@src/lib/config';
+import { describeAjvError, filterAjvErrors } from '@src/lib/errors/ajvErrors';
+import { keyRangeAt, rangeFromOffsets } from '@src/lib/yamlAst';
+
+import { VALID_URI_SCHEMES, TEMPLATE_SUFFIX, DIAGNOSTIC_SOURCE, MAX_ALIAS_COUNT, MAX_DIAGNOSTICS } from '@src/features/diagnostic/constants';
+import { stripComposeTags, rangeForError } from '@src/features/diagnostic/utils';
+
+import { getLogger } from '@src/lib/logger';
+const logger = getLogger();
+
+class DiagnosticProvider {
+  private diagnostics: vscode.DiagnosticCollection;
+
+  constructor() {
+    this.diagnostics = vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
+  }
+
+  public getDiagnostics(): vscode.DiagnosticCollection {
+    return this.diagnostics;
+  }
+
+  public deleteDiagnostic(uri: vscode.Uri): void {
+    this.diagnostics.delete(uri)
+  }
+
+  /**
+   * Validate one document if it is a compose file, replacing its diagnostics.
+   * @param document The document to validate.
+   */
+  public validateDocument(document: vscode.TextDocument): void {
+    const reason = isComposeDocument(document);
+    if (!reason || !this.diagnostics) {
+      return;
+    }
+    // Read-only views of compose files (git diff, merge editor, ...): skip so
+    // the Problems panel does not list the same errors twice.
+    if (!VALID_URI_SCHEMES.includes(document.uri.scheme)) {
+      return;
+    }
+    // Jinja templates are not valid YAML: highlighting still applies, but any
+    // {% ... %} / {{ ... }} block would only produce false schema errors.
+    if (TEMPLATE_SUFFIX.test(document.fileName || '')) {
+      logger.info(`${document.uri.fsPath}: skipped validation (Jinja template)`);
+      this.diagnostics.delete(document.uri);
+      return;
+    }
+    if (isTooLarge(document.getText())) {
+      logger.info(`${document.uri.fsPath}: skipped validation (file larger than 2 MB)`);
+      // Drop diagnostics from before the file grew: stale errors must not
+      // linger once validation is skipped.
+      this.diagnostics.delete(document.uri);
+      return;
+    }
+    let result: vscode.Diagnostic[];
+    try {
+      result = this.validateText(document);
+    } catch (error) {
+      // An unexpected failure must neither escape into the VS Code event
+      // dispatcher nor leave diagnostics from an older version of the text.
+      const detail = error instanceof Error ? error.message : String(error);
+      logger.error(`${document.uri.fsPath}: validation failed: ${detail}`);
+      this.diagnostics.delete(document.uri);
+      return;
+    }
+    logger.debug(`${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`);
+    this.diagnostics.set(document.uri, result);
+  }
+
+  /**
+   * Core validation: parse the text with the `yaml` package (keeping source
+   * tokens so node ranges are available), report YAML syntax errors first, and
+   * only run the ajv schema validation once the document is syntactically valid
+   * — ajv errors on a broken AST would be misleading.
+   * @param document The document to validate.
+   * @returns An array of diagnostics, empty when the document is valid.
+   */
+  public validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
+    const currentValidator = getValidator();
+    if (!currentValidator) {
+      return [];
+    }
+    let yamlDoc: YAML.Document.Parsed;
+    try {
+      // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
+      // commonly use to share configuration; under YAML 1.2 they would
+      // otherwise surface as an ordinary "<<" key and fail schema validation.
+      yamlDoc = YAML.parseDocument(document.getText(), { keepSourceTokens: true, merge: true });
+    } catch (error) {
+      return [
+        this.makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Invalid YAML: ${error instanceof Error ? error.message : String(error)}`)
+      ];
+    }
+
+    const result: vscode.Diagnostic[] = [];
+    for (const error of yamlDoc.errors.slice(0, MAX_DIAGNOSTICS)) {
+      const range = rangeFromOffsets(document, error.pos && error.pos[0], error.pos && error.pos[1]);
+      result.push(this.
+        makeDiagnostic(document, range, `Invalid YAML: ${error.message.split('\n')[0]}`)
+      );
+    }
+    if (yamlDoc.errors.length > 0) {
+      return result;
+    }
+    // An empty or comment-only file is not an error worth reporting.
+    if (yamlDoc.contents === null) {
+      return result;
+    }
+
+    // Warnings first, so they survive the MAX_DIAGNOSTICS cut-off below.
+    const obsoleteVersion = this.obsoleteVersionDiagnostic(document, yamlDoc);
+    if (obsoleteVersion) {
+      result.push(obsoleteVersion);
+    }
+
+    stripComposeTags(yamlDoc);
+    let instance: unknown;
+    try {
+      instance = yamlDoc.toJS({ maxAliasCount: MAX_ALIAS_COUNT });
+    } catch (error) {
+      // e.g. "Excessive alias count": report it instead of letting validation
+      // die silently with stale diagnostics left on screen.
+      return [
+        this.makeDiagnostic(document, new vscode.Range(0, 0, 1, 0), `Cannot validate: ${error instanceof Error ? error.message : String(error)}`)
+      ];
+    }
+    if (!currentValidator.validate(instance)) {
+      for (const error of filterAjvErrors(currentValidator.validate.errors || [])) {
+        result.push(
+          this.makeDiagnostic(document, rangeForError(document, yamlDoc, error), describeAjvError(error))
+        );
+        if (result.length >= MAX_DIAGNOSTICS) {
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The top-level `version:` key is obsolete: the Compose Specification ignores
+   * it and `docker compose` prints a warning for it. The schema still accepts it
+   * (old files stay valid), so this is a warning, struck through as deprecated,
+   * and can be switched off with `dockerComposeSyntax.warnObsoleteVersion`.
+   * @param document The document containing the YAML.
+   * @param yamlDoc The parsed YAML document.
+   * @returns A warning on the `version` key, or null.
+   */
+  obsoleteVersionDiagnostic(document: vscode.TextDocument, yamlDoc: YAML.Document.Parsed): vscode.Diagnostic | null {
+    const enabled = getConfig<boolean>('warnObsoleteVersion', true);
+    if (enabled === false || !YAML.isMap(yamlDoc.contents) || !yamlDoc.has('version')) {
+      return null;
+    }
+    const range = keyRangeAt(document, yamlDoc, ['version']);
+    if (!range) {
+      return null;
+    }
+    const diagnostic = this.makeDiagnostic(
+      document, range,
+      "'version' is obsolete: Docker Compose ignores it and prints a warning. Remove it.",
+      vscode.DiagnosticSeverity.Warning
+    );
+    diagnostic.tags = [vscode.DiagnosticTag.Deprecated];
+    return diagnostic;
+  }
+
+  /**
+   * Build a diagnostic (error severity by default) stamped with this extension's source.
+   * @param document The document containing the YAML.
+   * @param range The range to underline.
+   * @param message The message.
+   * @param severity The severity (default Error).
+   * @returns The diagnostic.
+   */
+  makeDiagnostic(
+    document: vscode.TextDocument,
+    range: vscode.Range,
+    message: string,
+    severity: vscode.DiagnosticSeverity = vscode.DiagnosticSeverity.Error
+  ): vscode.Diagnostic {
+    const diagnostic = new vscode.Diagnostic(range, message, severity);
+    diagnostic.source = DIAGNOSTIC_SOURCE;
+    return diagnostic;
+  }
+}
+
+let diagnosticProvider: DiagnosticProvider | null = null;
+
+export function getDiagnosticProvider(): DiagnosticProvider {
+  diagnosticProvider ??= new DiagnosticProvider();
+  return diagnosticProvider;
+}
