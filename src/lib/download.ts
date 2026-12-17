@@ -11,8 +11,8 @@ import { MAX_DOWNLOAD_BYTES } from '@src/lib/constants';
 import { getDownloadError, cancelledError, urlPolicyError, DownloadErrorCodes, DownloadError } from '@src/lib/errors/downloadErrors';
 import { SchemaRoot } from '@src/lib/schemaLookup';
 
-import { getLogger } from '@src/lib/logger/logProvider';
-const logger = getLogger();
+import { Logger } from '@src/lib/logger/logProvider';
+const logger = Logger.getInstance();
 
 /**
  * Fetch a JSON document, following up to 3 redirects and retrying once on

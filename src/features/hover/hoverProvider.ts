@@ -11,10 +11,13 @@ import * as vscode from 'vscode';
 import { pathAtOffset } from '@src/lib/yaml/yamlPath';
 import { getYamlDoc } from '@src/lib/yaml/yamlDocs';
 import { lookupSchemaPath } from '@src/lib/schemaLookup';
-import { buildHoverText } from '@src/lib/hover';
+import { buildHoverText } from '@src/features/hover/hoverUtils';
 import { getSchema } from '@src/schema';
 import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS, DEFAULT_SCHEMA_URL } from '@src/lib/constants';
 import { getConfig, isComposeDocument } from '@src/lib/config';
+
+import { Logger } from '@src/lib/logger/logProvider';
+const logger = Logger.getInstance();
 
 /**
  * Document selector for the hover and completion providers: dedicated-language
@@ -24,6 +27,7 @@ import { getConfig, isComposeDocument } from '@src/lib/config';
  * time: the providers re-check isComposeDocument() on every request.
  */
 export function composeSelector(): vscode.DocumentSelector {
+  logger.info(`Documents selected: ${JSON.stringify([...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS])}`);
   return [
     { language: 'docker-compose' },
     ...[...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS].map(pattern => ({ language: 'yaml', pattern }))
