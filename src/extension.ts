@@ -10,9 +10,9 @@
  * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from 'vscode';
-import { COMPOSE_FILE_GLOBS } from '@src/lib/config';
+import { COMPOSE_FILE_GLOBS } from '@src/lib/constants';
+import { isComposeDocument } from '@src/lib/config';
 import { getValidator, loadValidator, updateSchema } from '@src/schema';
-import { initDiagnostics, isComposeDocument, validateDocument, validateText } from '@src/validation';
 import { composeSelector, invalidateYamlDoc, provideHover } from '@src/hoverProvider';
 import { provideCompletionItems } from '@src/completionProvider';
 import { provideDocumentSymbols } from '@src/symbolProvider';

@@ -7,7 +7,7 @@
 import * as http from 'http';
 import * as https from 'https';
 import * as vscode from 'vscode';
-import { MAX_DOWNLOAD_BYTES } from '@src/lib/config';
+import { MAX_DOWNLOAD_BYTES } from '@src/lib/constants';
 import { getDownloadError, cancelledError, urlPolicyError, DownloadErrorCodes, DownloadError } from '@src/lib/errors/downloadErrors';
 import { SchemaRoot } from '@src/lib/schemaLookup';
 

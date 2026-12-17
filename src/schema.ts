@@ -11,7 +11,7 @@
 import * as fs from 'fs';
 import * as vscode from 'vscode';
 import { Ajv2020 } from 'ajv/dist/2020';
-import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from '@src/lib/config';
+import { AJV_OPTIONS, DEFAULT_SCHEMA_URL, SCHEMA_STATE_KEY } from '@src/lib/constants';
 import { SchemaRoot } from '@src/lib/schemaLookup';
 import { fetchJson } from '@src/lib/download';
 import { getDownloadError, DownloadErrorCodes } from '@src/lib/errors/downloadErrors';

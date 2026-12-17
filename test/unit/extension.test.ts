@@ -15,7 +15,7 @@ import { activate, isComposeDocument } from '@src/extension';
 import { getDiagnosticProvider } from '@src/features/diagnostic/diagnosticProvider';
 import { getSchema, getValidator, loadValidator } from '@src/schema';
 import { composeSelector, provideHover } from '@src/hoverProvider';
-import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/config';
+import { COMPOSE_FILE_GLOBS, COMPOSE_FILENAME_PATTERN } from '@src/lib/constants';
 import { SAMPLE_EXTENSION } from '@test/samples';
 import { fakeDoc, fileUri } from '@test/stub';
 import manifest from '@root/package.json';
