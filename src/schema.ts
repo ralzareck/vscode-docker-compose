@@ -1,21 +1,16 @@
 /**
- * Schema management: build and cache the compiled ajv validator, and
+ * Schema management orchestration: wire the cache provider (SchemaCache), the
+ * schema (Schema) and the compiled validator (ValidatorService) together, and
  * implement the "Update Compose Schema" command.
  *
- * State lives in this module; other modules access it through getValidator()
- * and getSchema(). updateSchema() deliberately does not trigger
- * re-validation or show the success message itself — the command wiring in
- * extension.ts does that — so this module has no dependency on the
+ * State lives in the three collaborating classes; other modules access it
+ * through getValidator() and getSchema(). updateSchema() deliberately does not
+ * trigger re-validation or show the success message itself — the command
+ * wiring in extension.ts does that — so this module has no dependency on the
  * validation module. The network download itself lives in ./lib/download.
  */
-import * as fs from "fs";
 import * as vscode from "vscode";
-import { Ajv2020 } from "ajv/dist/2020";
-import {
-  AJV_OPTIONS,
-  DEFAULT_SCHEMA_URL,
-  SCHEMA_STATE_KEY,
-} from "@src/lib/constants";
+import { DEFAULT_SCHEMA_URL } from "@src/lib/constants";
 import { SchemaRoot } from "@src/lib/schemaLookup";
 import { fetchJson } from "@src/lib/download";
 import {
@@ -25,24 +20,23 @@ import {
 import { getConfig } from "@src/lib/config";
 
 import { Logger } from "@src/lib/logger/logProvider";
+import { SchemaCache } from "@src/lib/schemaCache";
+import { Schema } from "@src/lib/schema";
+import { ValidatorService } from "@src/lib/validator";
+
 const logger = Logger.getInstance();
 
-/** Compiled ajv validator, or null if loading/compilation failed. */
-interface Validator {
-  validate: ReturnType<Ajv2020["compile"]>;
-  version: string;
-}
-
-let validator: Validator | null = null;
-/** The currently active schema object (also used by the hover provider). */
-let schema: SchemaRoot | null = null;
+// Composition root: one instance of each collaborator for the extension
+// lifetime; getValidator() / getSchema() expose their state to the providers.
+const schemaStore = new Schema();
+const validatorService = new ValidatorService();
 
 /**
  * The compiled validator, or null when no schema is loaded.
  * @returns The compiled validator or null.
  */
-export function getValidator(): Validator | null {
-  return validator;
+export function getValidator(): ReturnType<ValidatorService["get"]> {
+  return validatorService.get();
 }
 
 /**
@@ -50,82 +44,13 @@ export function getValidator(): Validator | null {
  * @returns The active schema object or null.
  */
 export function getSchema(): SchemaRoot | null {
-  return schema;
-}
-
-/**
- * Parse a JSON string, returning null on anything that is not valid JSON.
- * @param text The JSON string to parse.
- * @returns The parsed object or null.
- */
-function parseSchemaJson(text: string | undefined | null): SchemaRoot | null {
-  // No text at all (e.g. nothing cached because "Update Compose Schema" was
-  // never run) is the normal case, not worth a warning.
-  if (typeof text !== "string") {
-    return null;
-  } else {
-    try {
-      const parsed = JSON.parse(text) as SchemaRoot;
-      logger.debug("Schema text parsed as JSON");
-      return parsed;
-    } catch {
-      logger.warn("Schema text is not valid JSON");
-      return null;
-    }
-  }
-}
-
-/**
- * Compile a schema with Ajv2020, which also acts as a sanity check on the
- * schema itself. Returns null (and logs why) when it does not compile.
- * @param candidate The parsed schema.
- * @param label Where the schema comes from, for the log message.
- * @returns The compiled validator, or null.
- */
-function compileSchema(candidate: SchemaRoot, label: string): Validator | null {
-  try {
-    const compiled: Validator = {
-      validate: new Ajv2020(AJV_OPTIONS).compile(candidate),
-      version:
-        typeof candidate.$id === "string" ? candidate.$id : "compose_spec.json",
-    };
-    logger.debug(`Compiled ${label} schema (${compiled.version})`);
-    return compiled;
-  } catch (error) {
-    logger.error(
-      `Cannot compile ${label} schema: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return null;
-  }
-}
-
-/**
- * Read and parse the schema bundled with the extension.
- * @param context The extension context provided by VSCode.
- * @returns The parsed schema, or null when it cannot be read or parsed.
- */
-function readBundledSchema(
-  context: vscode.ExtensionContext,
-): SchemaRoot | null {
-  try {
-    return parseSchemaJson(
-      fs.readFileSync(
-        context.asAbsolutePath("schemas/compose-spec.json"),
-        "utf8",
-      ),
-    );
-  } catch (error) {
-    logger.error(
-      `Cannot load bundled schema: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return null;
-  }
+  return schemaStore.get();
 }
 
 /**
  * Build the schema validator: prefer a schema previously downloaded with the
- * "Update Compose Schema" command (cached in globalState), fall back to the
- * bundled schemas/compose-spec.json (only read when needed).
+ * "Update Compose Schema" command (restored through the SchemaCache), fall
+ * back to the bundled schemas/compose-spec.json (only read when needed).
  *
  * A cached schema that no longer compiles (e.g. after an ajv upgrade) is
  * dropped from globalState and the user is warned once, instead of being
@@ -136,28 +61,31 @@ function readBundledSchema(
  * @param context The extension context provided by VSCode.
  */
 export function loadValidator(context: vscode.ExtensionContext): void {
+  const cache = new SchemaCache(context.globalState);
+
   // Parse the schema given by the context SCHEMA_STATE_KEY
-  const cached = parseSchemaJson(
-    context.globalState.get<string>(SCHEMA_STATE_KEY),
-  );
+  const cached = schemaStore.parse(cache.getText());
   if (cached) {
-    const compiled = compileSchema(cached, "cached");
+    const compiled = validatorService.compile(cached, "cached");
     if (compiled) {
-      validator = compiled;
-      schema = cached;
+      validatorService.set(compiled);
+      schemaStore.set(cached);
       logger.info("Using the downloaded (cached) schema");
       return;
     }
-    void context.globalState.update(SCHEMA_STATE_KEY, undefined);
+    void cache.remove();
     void vscode.window.showWarningMessage(
       "Docker Compose Syntax: the downloaded schema no longer compiles and was discarded; using the bundled schema.",
     );
   }
 
-  const bundled = readBundledSchema(context);
-  validator = bundled ? compileSchema(bundled, "bundled") : null;
-  schema = validator ? bundled : null;
-  if (validator) {
+  const bundled = schemaStore.readBundled(context);
+  const compiled = bundled
+    ? validatorService.compile(bundled, "bundled")
+    : null;
+  validatorService.set(compiled);
+  schemaStore.set(compiled ? bundled : null);
+  if (compiled) {
     logger.info("Using the bundled schema");
   } else {
     logger.error(
@@ -169,8 +97,8 @@ export function loadValidator(context: vscode.ExtensionContext): void {
 /**
  * "Update Compose Schema" command: fetch the schema from the configured URL
  * and verify it compiles before replacing the working copy, then persist it
- * in globalState and activate it. Returns the version of the newly loaded
- * schema, or null when the download or compilation failed (the user is
+ * through the SchemaCache and activate it. Returns the version of the newly
+ * loaded schema, or null when the download or compilation failed (the user is
  * shown an error message in that case).
  * @param context The extension context provided by VSCode.
  * @returns The version of the newly loaded schema, or null on failure.
@@ -220,7 +148,7 @@ export async function updateSchema(
   }
 
   // Compiled once: the result becomes the active validator directly.
-  const compiled = compileSchema(downloaded, "downloaded");
+  const compiled = validatorService.compile(downloaded, "downloaded");
   if (!compiled) {
     await vscode.window.showErrorMessage(
       "Docker Compose Syntax: downloaded schema is not valid (see the output log).",
@@ -228,11 +156,9 @@ export async function updateSchema(
     return null;
   }
 
-  await context.globalState.update(
-    SCHEMA_STATE_KEY,
-    JSON.stringify(downloaded),
-  );
-  validator = compiled;
-  schema = downloaded;
+  const cache = new SchemaCache(context.globalState);
+  await cache.save(JSON.stringify(downloaded));
+  validatorService.set(compiled);
+  schemaStore.set(downloaded);
   return compiled.version;
 }
