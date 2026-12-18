@@ -87,8 +87,8 @@ vi.mock("vscode", () => {
         error(message: string) {
           logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
         },
-        show() { },
-        dispose() { },
+        show() {},
+        dispose() {},
       }),
     },
   };

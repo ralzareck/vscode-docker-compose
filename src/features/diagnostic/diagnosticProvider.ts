@@ -109,7 +109,7 @@ export class DiagnosticProvider {
    * @returns An array of diagnostics, empty when the document is valid.
    */
   public validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
-    const currentValidator = SchemaProvider.getInstance().getValidator();;
+    const currentValidator = SchemaProvider.getInstance().getValidator();
     if (!currentValidator) {
       return [];
     }

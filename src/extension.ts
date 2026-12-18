@@ -132,7 +132,7 @@ export function activate(context: vscode.ExtensionContext): void {
 /**
  * Extension entry point when deactivated: does nothing.
  */
-export function deactivate(): void { }
+export function deactivate(): void {}
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.

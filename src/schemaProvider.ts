@@ -60,18 +60,18 @@ export class SchemaProvider {
   }
 
   /**
- * Build the schema validator: prefer a schema previously downloaded with the
- * "Update Compose Schema" command (restored through the SchemaCache), fall
- * back to the bundled schemas/compose-spec.json (only read when needed).
- *
- * A cached schema that no longer compiles (e.g. after an ajv upgrade) is
- * dropped from globalState and the user is warned once, instead of being
- * recompiled and failing silently at every activation.
- *
- * When nothing compiles, both the validator and the schema are cleared so
- * hover and completion never use a schema validation rejects.
- * @param context The extension context provided by VSCode.
- */
+   * Build the schema validator: prefer a schema previously downloaded with the
+   * "Update Compose Schema" command (restored through the SchemaCache), fall
+   * back to the bundled schemas/compose-spec.json (only read when needed).
+   *
+   * A cached schema that no longer compiles (e.g. after an ajv upgrade) is
+   * dropped from globalState and the user is warned once, instead of being
+   * recompiled and failing silently at every activation.
+   *
+   * When nothing compiles, both the validator and the schema are cleared so
+   * hover and completion never use a schema validation rejects.
+   * @param context The extension context provided by VSCode.
+   */
   public loadValidator(context: vscode.ExtensionContext): void {
     const cache = new SchemaCache(context.globalState);
 
