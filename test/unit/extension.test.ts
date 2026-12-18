@@ -88,6 +88,12 @@ const h = vi.hoisted(() => {
       this.value = value;
     }
   }
+  interface Extension<T> {
+    packageJSON: {
+      id: string,
+      displayName: string
+    }
+  }
   const stubVscode: Record<string, unknown> = {
     Position,
     Range,
@@ -103,29 +109,42 @@ const h = vi.hoisted(() => {
         delete: (uri: { fsPath?: string } | null) =>
           storedDiagnostics.delete(uri?.fsPath ?? ""),
       }),
-      registerHoverProvider: () => ({ dispose() {} }),
-      registerCompletionItemProvider: () => ({ dispose() {} }),
-      registerDocumentSymbolProvider: () => ({ dispose() {} }),
+      registerHoverProvider: () => ({ dispose() { } }),
+      registerCompletionItemProvider: () => ({ dispose() { } }),
+      registerDocumentSymbolProvider: () => ({ dispose() { } }),
     },
     workspace: {
-      onDidOpenTextDocument: () => ({ dispose() {} }),
-      onDidChangeTextDocument: () => ({ dispose() {} }),
-      onDidCloseTextDocument: () => ({ dispose() {} }),
+      onDidOpenTextDocument: () => ({ dispose() { } }),
+      onDidChangeTextDocument: () => ({ dispose() { } }),
+      onDidCloseTextDocument: () => ({ dispose() { } }),
       onDidChangeConfiguration: (listener: (event: unknown) => void) => {
         configListeners.push(listener);
-        return { dispose() {} };
+        return { dispose() { } };
       },
       textDocuments,
       getConfiguration: () => ({ get: (key: string) => settings[key] }),
     },
-    commands: { registerCommand: () => ({ dispose() {} }) },
+    extensions: {
+      onDidChange: () => ({ dispose() { } }),
+      getExtension: (name: string): Extension<undefined> | undefined => {
+        const testPackages = [{ id: "test", displayName: "Hello World" }];
+        let extension: Extension<undefined> | undefined = undefined;
+        testPackages.forEach((v) => {
+          if (v.id == name) {
+            extension = { packageJSON: v };
+          }
+        });
+        return extension;
+      }
+    },
+    commands: { registerCommand: () => ({ dispose() { } }) },
     window: {
-      showErrorMessage: async () => {},
+      showErrorMessage: async () => { },
       showWarningMessage: (message: string) => {
         warnings.push(message);
         return Promise.resolve();
       },
-      showInformationMessage: async () => {},
+      showInformationMessage: async () => { },
       // LogOutputChannel (createOutputChannel(name, { log: true })): the level
       // methods record in the same "[ts] [LEVEL] message" format lib/logging's
       // appendLine uses, so the log-content assertions see one uniform stream.
@@ -148,8 +167,8 @@ const h = vi.hoisted(() => {
         error(message: string) {
           logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
         },
-        show() {},
-        dispose() {},
+        show() { },
+        dispose() { },
       }),
     },
   };
@@ -197,7 +216,7 @@ const messages = (diags: InstanceType<typeof Diagnostic>[]): string =>
 const context = {
   subscriptions: [] as unknown[],
   asAbsolutePath: (p: string) => path.join(repo, p),
-  globalState: { get: () => undefined, update: async () => {} },
+  globalState: { get: () => undefined, update: async () => { } },
 };
 
 // What activation alone logged (later tests log errors on purpose).
