@@ -11,5 +11,14 @@
             "strings": true
         },
         "editor.autoIndent": "advanced"
-    }
+    },
+    "vsicons.associations.files": [
+        {
+            "icon": "esbuild",
+            "extensions": [
+                "esbuild.config.mts"
+            ],
+            "filename": true
+        }
+    ]
 }

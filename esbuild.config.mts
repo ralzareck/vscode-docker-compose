@@ -1,3 +1,4 @@
+// @ts-check
 import * as esbuild from "esbuild";
 
 // Replaces the esbuild CLI invocation that used to live in the
@@ -11,10 +12,10 @@ const options: esbuild.BuildOptions = {
   bundle: true,
   platform: "node",
   format: "cjs",
-  target: "node16",
+  target: "node22",
   external: ["vscode"],
   sourcemap: "external",
-  outfile: "dist/extension.js",
+  outfile: "dist/extension.cjs",
   logLevel: "info",
   alias: {
     "@src": "./src",
@@ -34,7 +35,7 @@ async function main() {
     if (result.warnings.length > 0) {
       console.warn("[esbuild] warnings:", result.warnings);
     }
-    console.log("\x1b[1;42m DONE \x1b[0m Bundled: dist/extension.js.");
+    console.log(`\x1b[1;42m DONE \x1b[0m Bundled: ${options.outfile}.`);
   }
 }
 

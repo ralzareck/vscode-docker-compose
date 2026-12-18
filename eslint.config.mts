@@ -62,6 +62,9 @@ export default defineConfig(
         "error",
         { argsIgnorePattern: "^_" },
       ],
+
+      // Set prettyer rules to warning.
+      "prettier/prettier": "warn",
     },
   },
   {
