@@ -11,7 +11,7 @@
  */
 import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
-import { getValidator, loadValidator, updateSchema } from "@src/schema";
+import { SchemaProvider } from "@src/schemaProvider";
 import { invalidateYamlDoc } from "@src/lib/yaml/yamlDocs";
 
 import { findConflicts } from "@src/extensionConflicts";
@@ -32,15 +32,15 @@ import { Logger } from "@src/lib/logger/logProvider";
 export function activate(context: vscode.ExtensionContext): void {
   const logger = Logger.getInstance();
   const diagnosticProvider = DiagnosticProvider.getInstance();
+  const schemaProvider = SchemaProvider.getInstance();
   context.subscriptions.push(
     diagnosticProvider.getDiagnostics(),
     logger.getChannel(),
   );
 
-  loadValidator(context);
-  const loaded = getValidator();
+  schemaProvider.loadValidator(context);
   logger.info(
-    `Extension activated, schema: ${loaded ? loaded.version : "NOT LOADED"}`,
+    `Extension activated, schema: ${schemaProvider.getValidator() ? schemaProvider.getValidator()?.version : "NOT LOADED"}`,
   );
 
   findConflicts();
@@ -90,7 +90,7 @@ export function activate(context: vscode.ExtensionContext): void {
       async () => {
         // updateSchema() returns the new schema version, or null on failure
         // (the error is already shown to the user in that case).
-        const version = await updateSchema(context);
+        const version = await schemaProvider.updateSchema(context);
         if (version !== null) {
           vscode.workspace.textDocuments.forEach((document) =>
             diagnosticProvider.validateDocument(document),
@@ -132,7 +132,7 @@ export function activate(context: vscode.ExtensionContext): void {
 /**
  * Extension entry point when deactivated: does nothing.
  */
-export function deactivate(): void {}
+export function deactivate(): void { }
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.

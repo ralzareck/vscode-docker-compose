@@ -13,7 +13,7 @@ import * as path from "path";
 // Plain imports of the TypeScript source — no compiled dist/, no require().
 import { activate, isComposeDocument } from "@src/extension";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
-import { getSchema, getValidator, loadValidator } from "@src/schema";
+import { SchemaProvider } from "@src/schemaProvider";
 import {
   composeSelector,
   HoverProvider,
@@ -88,11 +88,11 @@ const h = vi.hoisted(() => {
       this.value = value;
     }
   }
-  interface Extension<T> {
+  interface Extension {
     packageJSON: {
-      id: string,
-      displayName: string
-    }
+      id: string;
+      displayName: string;
+    };
   }
   const stubVscode: Record<string, unknown> = {
     Position,
@@ -126,16 +126,16 @@ const h = vi.hoisted(() => {
     },
     extensions: {
       onDidChange: () => ({ dispose() { } }),
-      getExtension: (name: string): Extension<undefined> | undefined => {
+      getExtension: (name: string): Extension | undefined => {
         const testPackages = [{ id: "test", displayName: "Hello World" }];
-        let extension: Extension<undefined> | undefined = undefined;
+        let extension: Extension | undefined = undefined;
         testPackages.forEach((v) => {
           if (v.id == name) {
             extension = { packageJSON: v };
           }
         });
         return extension;
-      }
+      },
     },
     commands: { registerCommand: () => ({ dispose() { } }) },
     window: {
@@ -767,7 +767,8 @@ services:
       type: "object",
       properties: { a: { type: "no-such-type" } },
     });
-    loadValidator({
+    const schemaProvider = new SchemaProvider();
+    schemaProvider.loadValidator({
       asAbsolutePath: (p: string) => path.join(repo, p),
       globalState: {
         get: () => cachedSchema,
@@ -776,10 +777,10 @@ services:
           return Promise.resolve();
         },
       },
-    } as unknown as Parameters<typeof loadValidator>[0]);
-    expect(getValidator()).not.toBeNull();
+    } as unknown as Parameters<typeof schemaProvider.loadValidator>[0]);
+    expect(schemaProvider.getValidator()).not.toBeNull();
     expect(
-      (getSchema()?.properties as Record<string, unknown> | undefined)
+      (schemaProvider.getSchema()?.properties as Record<string, unknown> | undefined)
         ?.services,
     ).toBeDefined();
     expect(cachedSchema).toBeUndefined();

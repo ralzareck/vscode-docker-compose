@@ -7,7 +7,7 @@
 import * as vscode from "vscode";
 import * as YAML from "yaml";
 
-import { getValidator } from "@src/schema";
+import { SchemaProvider } from "@src/schemaProvider";
 import { isComposeDocument, isTooLarge, getConfig } from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
@@ -109,7 +109,7 @@ export class DiagnosticProvider {
    * @returns An array of diagnostics, empty when the document is valid.
    */
   public validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
-    const currentValidator = getValidator();
+    const currentValidator = SchemaProvider.getInstance().getValidator();;
     if (!currentValidator) {
       return [];
     }
