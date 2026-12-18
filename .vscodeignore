@@ -6,9 +6,11 @@ tsconfig.json
 samples/**
 .gitignore
 package-lock.json
+fta.json
 npm-shrinkwrap.json
 yarn.lock
 **/*.ts
+**/*.mts
 **/*.map
 scripts/**
 .offline/**
