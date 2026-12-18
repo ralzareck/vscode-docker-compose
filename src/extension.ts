@@ -46,7 +46,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const selector = composeSelector();
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
-    vscode.workspace.onDidOpenTextDocument(diagnosticProvider.validateDocument),
+    vscode.workspace.onDidOpenTextDocument((document) =>
+      diagnosticProvider.validateDocument(document)
+    ),
     // The YAML AST cache detects edits by document version: no invalidation needed here.
     vscode.workspace.onDidChangeTextDocument((event) =>
       diagnosticProvider.validateDocument(event.document),
@@ -71,7 +73,7 @@ export function activate(context: vscode.ExtensionContext): void {
         event.affectsConfiguration("dockerComposeSyntax.warnObsoleteVersion")
       ) {
         vscode.workspace.textDocuments.forEach(
-          diagnosticProvider.validateDocument,
+          (document) => diagnosticProvider.validateDocument(document)
         );
       }
       if (event.affectsConfiguration("dockerComposeSyntax.logLevel")) {
@@ -86,7 +88,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const version = await updateSchema(context);
         if (version !== null) {
           vscode.workspace.textDocuments.forEach(
-            diagnosticProvider.validateDocument,
+            (document) => diagnosticProvider.validateDocument(document),
           );
           await vscode.window.showInformationMessage(
             `Docker Compose Syntax: schema updated (${version})`,
@@ -117,13 +119,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   // Validate documents that were already open before activation.
-  vscode.workspace.textDocuments.forEach(diagnosticProvider.validateDocument);
+  vscode.workspace.textDocuments.forEach(
+    (document) => diagnosticProvider.validateDocument(document),
+  );
 }
 
 /**
  * Extension entry point when deactivated: does nothing.
  */
-export function deactivate(): void {}
+export function deactivate(): void { }
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.
