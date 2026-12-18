@@ -1,0 +1,81 @@
+/**
+ *
+ */
+import type { Extension } from "vscode";
+import { commands, extensions, window } from "vscode";
+
+import { Logger } from "@src/lib/logger/logProvider";
+const logger = Logger.getInstance();
+
+// A set of VSCode extension ID's that conflict with VSCode-YAML
+const conflictingIDs = new Set(["p1c2u.docker-compose"]);
+
+// A set of VSCode extension ID's that are currently uninstalling
+const uninstallingIDs = new Set();
+
+/**
+ * Get all of the installed extensions that currently conflict with VSCode-YAML
+ * @returns A list of extensions that are conflicting.
+ */
+function getConflictingExtensions(): Extension<unknown>[] {
+  const conflictingExtensions: Extension<unknown>[] = [];
+  conflictingIDs.forEach((extension) => {
+    const ext = extensions.getExtension(extension);
+    if (ext && !uninstallingIDs.has(ext.id)) {
+      conflictingExtensions.push(ext);
+    }
+  });
+  return conflictingExtensions;
+}
+
+/**
+ * Display the uninstall conflicting extension notification if there are any conflicting extensions currently installed
+ */
+function showUninstallConflictsNotification(
+  conflictingExts: Extension<unknown>[],
+): void {
+  // Add all available conflicting extensions to the uninstalling IDs map
+  for (const extIndex in conflictingExts) {
+    const ext = conflictingExts[extIndex];
+    uninstallingIDs.add(ext.id);
+  }
+  const uninstallMsg = "Open Extension";
+
+  // Gather all the conflicting display names
+  let conflictMsg: string;
+  if (conflictingExts.length === 1) {
+    conflictMsg = `${conflictingExts[0].packageJSON.displayName} (${conflictingExts[0].packageJSON.id}) extension is incompatible with VSCode-YAML. Please uninstall it.`;
+  } else {
+    const extNames: string[] = [];
+    conflictingExts.forEach((ext) => {
+      extNames.push(`${ext.packageJSON.displayName} (${ext.packageJSON.id})`);
+    });
+    conflictMsg = `The ${extNames.join(", ")} extensions are incompatible with VSCode-YAML. Please uninstall them.`;
+  }
+
+  if (conflictingExts.length > 0) {
+    window
+      .showWarningMessage(conflictMsg, uninstallMsg)
+      .then((clickedMsg) => {
+        logger.debug(JSON.stringify(clickedMsg));
+        if (clickedMsg === uninstallMsg) {
+          conflictingExts.forEach((ext) => {
+            commands.executeCommand("extension.open", ext.id);
+            uninstallingIDs.delete(ext.id);
+          });
+        }
+      });
+  }
+}
+
+/**
+ * Finds extensions that conflict with VSCode-YAML.
+ * If one or more conflicts are found then show an uninstall notification
+ * If no conflicts are found then do nothing
+ */
+export function findConflicts(): void {
+  const conflictingExtensions = getConflictingExtensions();
+  if (conflictingExtensions.length > 0) {
+    showUninstallConflictsNotification(conflictingExtensions);
+  }
+}

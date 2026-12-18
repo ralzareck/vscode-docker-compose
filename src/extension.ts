@@ -14,6 +14,7 @@ import { isComposeDocument } from "@src/lib/config";
 import { getValidator, loadValidator, updateSchema } from "@src/schema";
 import { invalidateYamlDoc } from "@src/lib/yaml/yamlDocs";
 
+import { findConflicts } from "@src/extensionConflicts";
 import {
   composeSelector,
   HoverProvider,
@@ -42,12 +43,13 @@ export function activate(context: vscode.ExtensionContext): void {
     `Extension activated, schema: ${loaded ? loaded.version : "NOT LOADED"}`,
   );
 
+  findConflicts();
   // One selector for both providers, computed once (it builds the glob list).
   const selector = composeSelector();
   context.subscriptions.push(
     // Validate every compose document as soon as it is opened or edited.
     vscode.workspace.onDidOpenTextDocument((document) =>
-      diagnosticProvider.validateDocument(document)
+      diagnosticProvider.validateDocument(document),
     ),
     // The YAML AST cache detects edits by document version: no invalidation needed here.
     vscode.workspace.onDidChangeTextDocument((event) =>
@@ -56,6 +58,9 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidCloseTextDocument((document) => {
       diagnosticProvider.deleteDiagnostic(document.uri);
       invalidateYamlDoc(document);
+    }),
+    vscode.extensions.onDidChange(() => {
+      findConflicts();
     }),
     // Turning includeYml on or off changes which open documents are compose
     // files: validate the new ones, drop the diagnostics of the others.
@@ -72,8 +77,8 @@ export function activate(context: vscode.ExtensionContext): void {
       if (
         event.affectsConfiguration("dockerComposeSyntax.warnObsoleteVersion")
       ) {
-        vscode.workspace.textDocuments.forEach(
-          (document) => diagnosticProvider.validateDocument(document)
+        vscode.workspace.textDocuments.forEach((document) =>
+          diagnosticProvider.validateDocument(document),
         );
       }
       if (event.affectsConfiguration("dockerComposeSyntax.logLevel")) {
@@ -87,8 +92,8 @@ export function activate(context: vscode.ExtensionContext): void {
         // (the error is already shown to the user in that case).
         const version = await updateSchema(context);
         if (version !== null) {
-          vscode.workspace.textDocuments.forEach(
-            (document) => diagnosticProvider.validateDocument(document),
+          vscode.workspace.textDocuments.forEach((document) =>
+            diagnosticProvider.validateDocument(document),
           );
           await vscode.window.showInformationMessage(
             `Docker Compose Syntax: schema updated (${version})`,
@@ -119,15 +124,15 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   // Validate documents that were already open before activation.
-  vscode.workspace.textDocuments.forEach(
-    (document) => diagnosticProvider.validateDocument(document),
+  vscode.workspace.textDocuments.forEach((document) =>
+    diagnosticProvider.validateDocument(document),
   );
 }
 
 /**
  * Extension entry point when deactivated: does nothing.
  */
-export function deactivate(): void { }
+export function deactivate(): void {}
 
 // Re-exported so the test suite (which loads this compiled entry point and
 // stubs the vscode API) can exercise the validation logic directly.
