@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.2]
+
+### Added
+- **Convert test to vitest Framework**: full test framework rewrite from custom tests to the vitest framework.
+- **Add eslint for Typescript validation**: linter added in order to check for issues in typescript code.
+- **Update logger and refactor code**: Logger updated to use the vscode Log Console.
+
+### Changed
+- **Refactors**: Multiple refactors of files for better code managment.
+
 ## [0.6.1]
 
 ### Changed
