@@ -1,7 +1,7 @@
 /**
  * Schema validation of compose files: decide which documents to validate,
  * run YAML parsing + ajv schema validation, and report errors as
- * diagnostics. The compiled validator comes from ./schema.
+ * diagnostics. The compiled validator comes from @src/schemaProvider.
  */
 
 import * as vscode from "vscode";

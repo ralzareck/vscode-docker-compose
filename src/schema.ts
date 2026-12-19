@@ -5,7 +5,7 @@
  *
  * It deliberately knows nothing about ajv (compilation lives in the
  * ValidatorService) or about the globalState cache (persistence lives in the
- * SchemaCache); orchestration of the three lives in @src/schema.
+ * SchemaCache); orchestration of the three lives in @src/schemaProvider.
  */
 import * as fs from "fs";
 import * as vscode from "vscode";

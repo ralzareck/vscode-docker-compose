@@ -5,7 +5,7 @@
  *
  * It deliberately knows nothing about where a candidate schema comes from
  * (bundled file or cache) or how it is persisted; orchestration of that lives
- * in @src/schema.
+ * in @src/schemaProvider.
  */
 import { Ajv2020 } from "ajv/dist/2020";
 import { AJV_OPTIONS } from "@src/lib/constants";

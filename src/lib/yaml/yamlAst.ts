@@ -1,7 +1,7 @@
 /**
  * YAML AST helpers used to place ajv errors on the right node: JSON Pointer
  * key paths (with the ~1/~0 unescaping), node lookup and node/source ranges.
- * Used by ./validation.
+ * Used by @src/features/diagnostic.
  */
 import * as vscode from "vscode";
 import * as YAML from "yaml";
@@ -61,10 +61,10 @@ export function nodeRange(
 ): vscode.Range | null {
   return node && Array.isArray(node.range)
     ? rangeFromOffsets(
-        document,
-        node.range[0],
-        node.range[node.range.length - 1],
-      )
+      document,
+      node.range[0],
+      node.range[node.range.length - 1],
+    )
     : null;
 }
 

@@ -4,7 +4,7 @@
  * implement the "Update Compose Schema" command.
  *
  * State lives in the three collaborating classes; other modules access it
- * through getValidator() and getSchema(). updateSchema() deliberately does not
+ * through SchemaProvider.getInstance(). updateSchema() deliberately does not
  * trigger re-validation or show the success message itself — the command
  * wiring in extension.ts does that — so this module has no dependency on the
  * validation module. The network download itself lives in ./lib/download.
