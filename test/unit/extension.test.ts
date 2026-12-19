@@ -12,12 +12,10 @@ import * as path from "path";
 
 // Plain imports of the TypeScript source — no compiled dist/, no require().
 import { activate, isComposeDocument } from "@src/extension";
+import { composeSelector } from "@src/lib/documentSelector";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
 import { SchemaProvider } from "@src/schema/schemaProvider";
-import {
-  composeSelector,
-  HoverProvider,
-} from "@src/features/hover/hoverProvider";
+import { HoverProvider } from "@src/features/hover/hoverProvider";
 import {
   COMPOSE_FILE_GLOBS,
   COMPOSE_FILENAME_PATTERN,

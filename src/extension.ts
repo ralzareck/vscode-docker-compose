@@ -16,12 +16,10 @@ import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
 import { SchemaProvider } from "@src/schema/schemaProvider";
 import { invalidateYamlDoc } from "@src/lib/yaml/yamlDocs";
+import { composeSelector } from "@src/lib/documentSelector";
 
 import { findConflicts } from "@src/extensionConflicts";
-import {
-  composeSelector,
-  HoverProvider,
-} from "@src/features/hover/hoverProvider";
+import { HoverProvider } from "@src/features/hover/hoverProvider";
 import { CompletionItemProvider } from "@src/features/completion/completionProvider";
 import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
