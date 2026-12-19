@@ -23,7 +23,7 @@ import {
   rangeForError,
 } from "@src/features/diagnostic/diagnosticUtils";
 
-import { SchemaProvider } from "@src/schemaProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 const schemaProvider = SchemaProvider.getInstance();
 
 import { Logger } from "@src/lib/logger/logProvider";

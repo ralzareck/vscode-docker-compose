@@ -13,7 +13,7 @@ import * as path from "path";
 // Plain imports of the TypeScript source — no compiled dist/, no require().
 import { activate, isComposeDocument } from "@src/extension";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
-import { SchemaProvider } from "@src/schemaProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 import {
   composeSelector,
   HoverProvider,

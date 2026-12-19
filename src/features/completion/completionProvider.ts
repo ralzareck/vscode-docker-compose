@@ -33,7 +33,7 @@ import { getNodeTypes, getNodeAllowedValues } from "@src/lib/nodeLookup";
 import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
 import { isComposeDocument } from "@src/lib/config";
 
-import { SchemaProvider } from "@src/schemaProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 
 export class CompletionItemProvider implements vscode.CompletionItemProvider {
   /**

@@ -10,7 +10,7 @@
 import { describe, test, expect, vi } from "vitest";
 import * as path from "path";
 
-import { SchemaProvider } from "@src/schemaProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 import { CompletionItemProvider } from "@src/features/completion/completionProvider";
 
 const repo = path.join(__dirname, "..", "..");

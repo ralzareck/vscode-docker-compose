@@ -14,7 +14,7 @@
  */
 import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
-import { SchemaProvider } from "@src/schemaProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 import { invalidateYamlDoc } from "@src/lib/yaml/yamlDocs";
 
 import { findConflicts } from "@src/extensionConflicts";

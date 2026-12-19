@@ -20,7 +20,7 @@ import {
 } from "@src/lib/constants";
 import { getConfig, isComposeDocument } from "@src/lib/config";
 
-import { SchemaProvider } from "@src/schemaProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();

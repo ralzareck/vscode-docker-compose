@@ -20,9 +20,9 @@ import {
 import { getConfig } from "@src/lib/config";
 
 import { Logger } from "@src/lib/logger/logProvider";
-import { SchemaCache } from "@src/schemaCache";
-import { Schema } from "@src/schema";
-import { ValidatorService, CompiledValidator } from "@src/validator";
+import { SchemaCache } from "@src/schema/schemaCache";
+import { Schema } from "@src/schema/schema";
+import { ValidatorService, CompiledValidator } from "@src/schema/validator";
 
 const logger = Logger.getInstance();
 
