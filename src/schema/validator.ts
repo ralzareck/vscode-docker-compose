@@ -63,9 +63,7 @@ export class ValidatorService {
       logger.debug(`Compiled ${label} schema (${compiled.version})`);
       return compiled;
     } catch (error) {
-      logger.error(
-        `Cannot compile ${label} schema: ${describeError(error)}`,
-      );
+      logger.error(`Cannot compile ${label} schema: ${describeError(error)}`);
       return null;
     }
   }

@@ -1,5 +1,5 @@
 // test/unit/describeError.test.ts (or inside an existing lib-focused suite)
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect } from "vitest";
 import { describeError } from "@src/lib/errors/describeError";
 
 describe("describeError", () => {

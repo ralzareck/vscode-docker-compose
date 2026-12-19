@@ -71,9 +71,7 @@ export class Schema {
         ),
       );
     } catch (error) {
-      logger.error(
-        `Cannot load bundled schema: ${describeError(error)}`,
-      );
+      logger.error(`Cannot load bundled schema: ${describeError(error)}`);
       return null;
     }
   }
