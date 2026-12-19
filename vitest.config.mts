@@ -11,7 +11,7 @@ export default defineConfig({
     },
   },
   test: {
-    // Only the TypeScript suites in src/test — never stray compiled copies
+    // Only the unit suites in test/unit — never stray compiled copies
     // (a stale dist/test from an older build must never be picked up).
     include: ["test/unit/**/*.test.ts"],
 

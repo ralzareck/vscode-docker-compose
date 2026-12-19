@@ -75,28 +75,29 @@ The extension validates compose files against the official [compose-spec JSON sc
 
 ## Development
 
-- Open this folder in VS Code and press `F5` to launch an Extension Development Host (the `build` task compiles with `tsc`, then bundles `dist/extension.js`, the extension's entry point).
-- The extension is written in **TypeScript**: sources live in `src/`, `npm test` compiles them to `dist/` with `tsc` (`npm run compile` to build, `npm run watch` for incremental builds).
+- Open this folder in VS Code and press `F5` to launch an Extension Development Host (the `build` task compiles with `tsc`, then bundles `dist/extension.cjs`, the extension's entry point).
+- The extension is written in **TypeScript**: sources live in `src/`. `npm run compile` type-checks and emits to `dist/` (`npm run compile:watch` for incremental builds).
+- Lint with ESLint (`npm run eslint`, auto-fix with `npm run eslint:fix`): flat config in `eslint.config.mts`, with type-aware rules for `src/` and Prettier formatting built in. CI runs it before the tests.
 - Run the test suite with:
   ```sh
   npm install
   npm test
   ```
-The `vscode` API is stubbed for the suites by `src/test/stub.ts`; `src/test/samples.ts` holds the shared sample documents.
+  The tests run with [Vitest](https://vitest.dev) (`npm run test:watch` to watch) directly on the TypeScript sources, no compilation needed. The `vscode` API is stubbed for the suites by `test/stub.ts`; `test/samples.ts` holds the shared sample documents.
 
-  - `src/test/extension.test.ts` runs the compiled extension against the stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
-  - `src/test/download.test.ts` exercises the schema download against local HTTP servers (redirects, HTTP errors, unparseable responses, cancellation) and the download URL policy.
-  - `src/test/grammar.test.ts` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
-  - `src/test/hover.test.ts` checks hover path resolution against the real bundled schema (`$ref`/`oneOf` composition, list indices, allowed values) and the rendered Markdown.
-  - `src/test/completion.test.ts` checks schema-driven completions: key suggestions (including between existing keys), value suggestions (enums, booleans) and the inserted `key: ` text.
-  - `src/test/symbol.test.ts` checks the document symbol provider: outline shape, symbol kinds and selection ranges.
+  - `test/unit/extension.test.ts` activates the extension against the stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at), the schema lifecycle (cached vs bundled schema, stale-cache discard), logging and the extension-conflict detection.
+  - `test/unit/download.test.ts` exercises the schema download against local HTTP servers (redirects, HTTP errors, unparseable responses, cancellation) and the download URL policy.
+  - `test/unit/grammar.test.ts` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
+  - `test/unit/hover.test.ts` checks hover path resolution against the real bundled schema (`$ref`/`oneOf` composition, list indices, allowed values) and the rendered Markdown.
+  - `test/unit/completion.test.ts` checks schema-driven completions: key suggestions (including between existing keys), value suggestions (enums, booleans) and the inserted `key: ` text.
+  - `test/unit/symbol.test.ts` checks the document symbol provider: outline shape, symbol kinds and selection ranges.
 - Open a `compose.yaml` sample and check the scopes with the built-in inspector: `Developer: Inspect Editor Tokens and Scopes`.
 - Package a `.vsix` with:
   ```sh
   npm install
-  npm run package
+  npm run vscode:package
   ```
-  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/extension.js` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. `npm run bundle` fetches esbuild with `npx` at a pinned version, so bundling needs network access; `npm run local:bundle` uses the local `esbuild` dev dependency instead. CI checks the package content (bundle present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
+  The runtime dependencies (`ajv`, `yaml`) are bundled into `dist/extension.cjs` by [esbuild](https://esbuild.github.io/) (`npm run bundle`, run automatically by `vsce` through `vscode:prepublish`), so the `.vsix` does not ship `node_modules`: it is smaller and loads faster. esbuild is a dev dependency, so bundling needs no network access. CI checks the package content (bundle and bundled schema present, no `node_modules`, `src` or tests). Check [VSCode: Bundling Extensions](https://code.visualstudio.com/api/working-with-extensions/bundling-extension) for more information.
 
 The extension is ready to package with publisher `ralzareck`. Update the copyright holder in `LICENSE` to your name before publishing.
 
@@ -126,9 +127,11 @@ If validation does not run on your compose files:
 
 ## CI & Publishing
 
-Two GitHub Actions workflows ship with the repository:
+Four GitHub Actions workflows ship with the repository:
 
-- **CI** (`.github/workflows/ci.yml`) — on every push to `main` and every pull request: installs dependencies, runs `npm test`, packages the extension and uploads the `.vsix` as a workflow artifact.
+- **Pre-Commit Tests** (`.github/workflows/pre-commit-test.yml`) — on every push to `main` and every pull request: installs dependencies, runs the linter (`npm run eslint`), runs `npm test`, packages the extension as a smoke test, checks the `.vsix` content (bundle and bundled schema present, no `node_modules`, `src` or tests) and uploads the `.vsix` as a workflow artifact.
+- **PR title validation** (`.github/workflows/pr-title.yml`) — enforces [Conventional Commit](https://www.conventionalcommits.org) titles (`feat:`, `fix:`, `refactor:`, ...) with an uppercase subject on every pull request.
+- **Release Drafter** (`.github/workflows/release-drafter.yml`) — keeps a draft release with categorized changelog entries up to date on every push to `main`.
 - **Release** (`.github/workflows/release.yml`) — on tags named `v*` (e.g. `v0.2.0`):
   1. runs the test suite,
   2. verifies the tag matches the `version` in `package.json`,
@@ -155,25 +158,39 @@ git push --follow-tags
 
 ```
 ├── src/
-│   ├── extension.ts                   # entry point: wires the sub-modules together
-│   ├── schema.ts                      # ajv validator lifecycle + "Update Compose Schema" command
-│   ├── validation.ts                  # compose-file recognition and schema diagnostics
-│   ├── hoverProvider.ts               # editor hover provider (document cache, selector)
-│   ├── completionProvider.ts          # editor completion provider (schema-driven IntelliSense)
-│   ├── symbolProvider.ts              # document symbol provider (Outline, breadcrumbs, Go to Symbol)
-│   ├── lib/                           # shared logic and infrastructure
-│   │   ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
-│   │   ├── config.ts                  # `dockerComposeSyntax.*` settings access
-│   │   ├── logging.ts                 # output-channel logging
-│   │   ├── download.ts                # schema download over HTTP(S): URL policy, retry, cancellation
-│   │   ├── yamlAst.ts                 # YAML AST helpers (JSON Pointer paths, node lookup and ranges)
-│   │   ├── yamlPath.ts                # YAML AST walking (key path under the cursor)
-│   │   ├── schemaLookup.ts            # resolves a document path inside the schema ($ref, allOf/oneOf)
-│   │   ├── nodeLookup.ts              # extracts description / type / allowed values from a schema node
-│   │   ├── hover.ts                   # renders the hover Markdown
-│   │   └── ajvErrors.ts               # filters and describes ajv validation errors
-│   └── test/                          # test suite (one file per area), compiled and run by `npm test`
-├── dist/                              # compiled JavaScript (tsc output, generated)
+│   ├── extension.ts                   # entry point: composition root — resolves the singletons,
+│   │                                  # injects the SchemaProvider, wires everything together
+│   ├── extensionConflicts.ts          # detects conflicting extensions (Docker, vscode-yaml, ...)
+│   ├── schemaProvider.ts              # SchemaProvider: schema lifecycle orchestration
+│   │                                  # + "Update Compose Schema" command
+│   ├── schema.ts                      # Schema class: parse schema JSON, read the bundled copy,
+│   │                                  # hold the active schema object
+│   ├── schemaCache.ts                 # SchemaCache class: downloaded schema persisted in globalState
+│   ├── validator.ts                   # ValidatorService class: Ajv2020 compilation + active validator
+│   ├── features/                      # VS Code-facing feature providers
+│   │   ├── completion/                # schema-driven IntelliSense (provider, constants, utils)
+│   │   ├── diagnostic/                # compose-file recognition + schema diagnostics
+│   │   ├── hover/                     # hover documentation (provider + Markdown rendering)
+│   │   └── symbol/                    # document symbols for Outline/breadcrumbs
+│   └── lib/                           # shared logic and infrastructure
+│       ├── config.ts                  # `dockerComposeSyntax.*` settings access
+│       ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
+│       ├── download.ts                # schema download over HTTP(S): URL policy, retry, cancellation
+│       ├── nodeLookup.ts              # extracts description / type / allowed values from a schema node
+│       ├── schemaLookup.ts            # resolves a document path inside the schema ($ref, allOf/oneOf)
+│       ├── errors/                    # ajvErrors.ts (filter/describe ajv errors), downloadErrors.ts
+│       ├── logger/                    # LogOutputChannel-based logging (provider, levels, types)
+│       └── yaml/                      # yamlAst.ts (node/range helpers), yamlDocs.ts (per-document
+│                                      # AST cache), yamlPath.ts (key path under the cursor)
+├── test/                              # Vitest suite, runs on the TypeScript sources directly
+│   ├── stub.ts                        # fake vscode.Uri / TextDocument doubles
+│   ├── samples.ts                     # shared sample documents
+│   └── unit/                          # one file per area: extension, download, grammar,
+│                                      # hover, completion, symbol
+├── dist/                              # compiled JavaScript (tsc + esbuild output, generated)
+├── esbuild.config.mts                 # bundle script (dist/extension.cjs)
+├── eslint.config.mts                  # ESLint flat config (+ Prettier)
+├── vitest.config.mts                  # Vitest config (path aliases, node environment)
 ├── language-configuration.json        # comments, brackets, folding, indentation for the language
 ├── schemas/
 │   └── compose-spec.json              # bundled copy of the official Compose spec schema

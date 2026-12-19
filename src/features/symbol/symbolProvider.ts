@@ -8,7 +8,7 @@
  * (services, then each service, then each service attribute, ...); sequence
  * items are deliberately not emitted, since enumerating every `- "8080:80"`
  * port entry would be noise. Reuses the per-document YAML AST cache from
- * ./hoverProvider, so no extra parsing happens.
+ * @src/lib/yaml/yamlDocs, so no extra parsing happens.
  */
 import * as vscode from "vscode";
 import { YAMLMap } from "yaml";

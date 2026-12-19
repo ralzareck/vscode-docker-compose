@@ -1,13 +1,16 @@
 /**
  * Docker Compose Syntax — extension entry point.
  *
- * This file only wires the sub-modules together; the features live in:
- * - ./schema              ajv validator lifecycle + "Update Compose Schema" command
- * - ./validation          compose-file recognition and schema diagnostics
- * - ./hoverProvider       editor hover provider (pure logic in ./lib: path
- *                         walking, schema lookup, Markdown rendering)
- * - ./completionProvider  editor completion provider (IntelliSense from the schema)
- * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
+ * This file is the composition root: it resolves the singletons, injects the
+ * SchemaProvider into the feature providers and wires everything together.
+ * The features live in:
+ * - @src/schemaProvider       schema lifecycle (cache, schema, validator) plus
+ *                             the "Update Compose Schema" command
+ * - @src/features/diagnostic  compose-file recognition and schema diagnostics
+ * - @src/features/hover       editor hover provider (pure logic in @src/lib:
+ *                             path walking, schema lookup, Markdown rendering)
+ * - @src/features/completion  editor completion provider (IntelliSense from the schema)
+ * - @src/features/symbol      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
