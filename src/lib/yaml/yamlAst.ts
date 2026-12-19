@@ -61,10 +61,10 @@ export function nodeRange(
 ): vscode.Range | null {
   return node && Array.isArray(node.range)
     ? rangeFromOffsets(
-      document,
-      node.range[0],
-      node.range[node.range.length - 1],
-    )
+        document,
+        node.range[0],
+        node.range[node.range.length - 1],
+      )
     : null;
 }
 

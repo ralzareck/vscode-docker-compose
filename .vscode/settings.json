@@ -1,5 +1,4 @@
 {
-    "editor.formatOnSave": true,
     "[typescript]": {
         "editor.detectIndentation": false,
         "editor.insertSpaces": true,
