@@ -16,7 +16,8 @@ import { CompletionItemProvider } from "@src/features/completion/completionProvi
 const repo = path.join(__dirname, "..", "..");
 
 // src/completionProvider pulls in ./logging and ./hover, which read the
-// vscode configuration: a vscode stub must be installed BEFORE loading.
+// vscode configuration: the shared mock (get -> "INFO") is installed by the
+// hoisted vi.mock factory, BEFORE the modules load.
 /** Shape of the fake CompletionItem instances the mock produces. */
 interface FakeCompletionItem {
   label: string;
@@ -25,73 +26,10 @@ interface FakeCompletionItem {
   documentation?: string;
   insertText?: string;
 }
-interface PositionLike {
-  line: number;
-  character: number;
-}
 
-vi.mock("vscode", () => {
-  // Lines written to the output channel (activation / logging tests).
-  const logLines: string[] = [];
-  class CompletionItem {
-    label: string;
-    kind?: number;
-    detail?: string;
-    documentation?: string;
-    insertText?: string;
-    constructor(label: string, kind?: number) {
-      this.label = label;
-      this.kind = kind;
-    }
-  }
-  class MarkdownString {
-    value: string;
-    constructor(value: string) {
-      this.value = value;
-    }
-  }
-  class Position implements PositionLike {
-    line: number;
-    character: number;
-    constructor(line: number, character: number) {
-      this.line = line;
-      this.character = character;
-    }
-  }
-  return {
-    CompletionItem,
-    CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
-    MarkdownString,
-    Position,
-    workspace: { getConfiguration: () => ({ get: () => "INFO" }) },
-    window: {
-      // LogOutputChannel (createOutputChannel(name, { log: true })): the level
-      // methods record in the same "[ts] [LEVEL] message" format lib/logging's
-      // appendLine uses, so the log-content assertions see one uniform stream.
-      createOutputChannel: () => ({
-        appendLine(line: string) {
-          logLines.push(line);
-        },
-        trace(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`);
-        },
-        debug(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`);
-        },
-        info(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`);
-        },
-        warn(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`);
-        },
-        error(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
-        },
-        show() {},
-        dispose() {},
-      }),
-    },
-  };
+vi.mock("vscode", async () => {
+  const { createVscodeStub } = await import("@test/mocks/vscode");
+  return createVscodeStub({ get: () => "INFO" });
 });
 
 /**

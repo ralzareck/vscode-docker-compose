@@ -27,41 +27,10 @@ const schema = JSON.parse(
 );
 
 // The hover modules pull in ./logging, which reads the vscode configuration:
-// a minimal vscode stub must be installed BEFORE the modules are loaded.
-vi.mock("vscode", () => {
-  // Lines written to the output channel (activation / logging tests).
-  const logLines: string[] = [];
-  return {
-    logLines,
-    workspace: { getConfiguration: () => ({ get: () => "INFO" }) },
-    window: {
-      // LogOutputChannel (createOutputChannel(name, { log: true })): the level
-      // methods record in the same "[ts] [LEVEL] message" format lib/logging's
-      // appendLine uses, so the log-content assertions see one uniform stream.
-      createOutputChannel: () => ({
-        appendLine(line: string) {
-          logLines.push(line);
-        },
-        trace(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`);
-        },
-        debug(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`);
-        },
-        info(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`);
-        },
-        warn(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`);
-        },
-        error(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
-        },
-        show() {},
-        dispose() {},
-      }),
-    },
-  };
+// the shared mock (get -> "INFO") is installed by the hoisted vi.mock factory.
+vi.mock("vscode", async () => {
+  const { createVscodeStub } = await import("@test/mocks/vscode");
+  return createVscodeStub({ get: () => "INFO" });
 });
 
 /**

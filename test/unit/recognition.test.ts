@@ -1,0 +1,324 @@
+/**
+ * Tests for document recognition: isComposeDocument (language id + file-name
+ * matching), the opt-in dockerComposeSyntax.includeYml mode (.yml files
+ * validated on config change, hover support, diagnostics cleared when the
+ * setting is turned off), the registered document selector and the globs
+ * duplicated in package.json.
+ *
+ * Unlike diagnostic.test.ts, these tests run the real activate() so the
+ * configuration-change listeners and provider registrations are wired up.
+ * The vscode API is stubbed by the shared mock in @test/mocks/vscode.
+ */
+import { beforeAll, describe, expect, test, vi } from "vitest";
+import * as path from "path";
+
+import { activate, isComposeDocument } from "@src/extension";
+import { composeSelector } from "@src/lib/documentSelector";
+import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
+import { SchemaProvider } from "@src/schema/schemaProvider";
+import { HoverProvider } from "@src/features/hover/hoverProvider";
+import {
+  COMPOSE_FILE_GLOBS,
+  COMPOSE_FILENAME_PATTERN,
+} from "@src/lib/constants";
+import { SAMPLE_EXTENSION } from "@test/samples";
+import { fakeDoc, fileUri } from "@test/stub";
+import manifest from "@root/package.json";
+import {
+  Position,
+  configListeners,
+  settings,
+  storedDiagnostics,
+  textDocuments,
+} from "@test/mocks/vscode";
+
+vi.mock("vscode", async () => {
+  const { createVscodeStub } = await import("@test/mocks/vscode");
+  return createVscodeStub();
+});
+
+const repo = path.resolve(__dirname, "..", "..");
+
+const badUnknownProp = "services:\n  web:\n    image: nginx\n    imag: bad\n";
+
+// Activation context good enough for activate() to pick the bundled schema.
+const context = {
+  subscriptions: [] as unknown[],
+  asAbsolutePath: (p: string) => path.join(repo, p),
+  globalState: { get: () => undefined, update: async () => {} },
+};
+
+beforeAll(() => {
+  activate(context as unknown as Parameters<typeof activate>[0]);
+});
+
+// .yml documents (opt-in dockerComposeSyntax.includeYml, off by default).
+const ymlDoc = (text: string, extra: Record<string, unknown> = {}) =>
+  fakeDoc(
+    text,
+    Object.assign(
+      {
+        languageId: "yaml",
+        fileName: "/proj/docker-compose.yml",
+        uri: fileUri("/proj/docker-compose.yml"),
+      },
+      extra,
+    ),
+  );
+// Fire the configuration-change listeners the stub recorded during activate().
+const configChange = (key: string) =>
+  configListeners.forEach((l) =>
+    l({ affectsConfiguration: (k: string) => k === key }),
+  );
+
+describe("recognition", () => {
+  const diagnosticProvider = DiagnosticProvider.getInstance();
+  const hoverProvider = new HoverProvider(SchemaProvider.getInstance());
+
+  test(".yml: not a compose file by default", () => {
+    expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION))).toBeNull();
+  });
+
+  test(".yml: compose file with includeYml", () => {
+    settings.includeYml = true;
+    try {
+      expect(isComposeDocument(ymlDoc(SAMPLE_EXTENSION))).not.toBeNull();
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  test(".yml: compose.prod.yml and docker-compose-dev.yml match with includeYml", () => {
+    settings.includeYml = true;
+    try {
+      const matched = [
+        "/p/compose.prod.yml",
+        "/p/docker-compose-dev.yml",
+        "/p/compose.yml",
+      ].every(
+        (f) =>
+          isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) !== null,
+      );
+      expect(matched).toBe(true);
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  test(".yml: composer.yml and other.yml still rejected", () => {
+    settings.includeYml = true;
+    try {
+      const rejected = [
+        "/p/composer.yml",
+        "/p/other.yml",
+        "/p/composes.yml",
+      ].every(
+        (f) =>
+          isComposeDocument(ymlDoc(SAMPLE_EXTENSION, { fileName: f })) === null,
+      );
+      expect(rejected).toBe(true);
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  test(".yml: validated with includeYml", () => {
+    settings.includeYml = true;
+    try {
+      diagnosticProvider.validateDocument(ymlDoc(badUnknownProp));
+      expect(
+        storedDiagnostics.get("/proj/docker-compose.yml") ?? [],
+      ).not.toHaveLength(0);
+    } finally {
+      delete settings.includeYml;
+      storedDiagnostics.delete("/proj/docker-compose.yml");
+    }
+  });
+
+  test("includeYml on -> open .yml document validated", () => {
+    const openYml = ymlDoc(badUnknownProp);
+    textDocuments.push(openYml);
+    storedDiagnostics.delete("/proj/docker-compose.yml");
+    settings.includeYml = true;
+    configChange("dockerComposeSyntax.includeYml");
+    expect(
+      storedDiagnostics.get("/proj/docker-compose.yml") ?? [],
+    ).not.toHaveLength(0);
+  });
+
+  test("includeYml off -> its diagnostics cleared", () => {
+    settings.includeYml = false;
+    configChange("dockerComposeSyntax.includeYml");
+    expect(storedDiagnostics.has("/proj/docker-compose.yml")).toBe(false);
+    textDocuments.length = 0;
+  });
+
+  test("hover on a .yml file: nothing without includeYml", () => {
+    const hoverText = "services:\n  web:\n    image: nginx\n";
+    const hoverDoc = (extra: Record<string, unknown>) =>
+      ymlDoc(
+        hoverText,
+        Object.assign(
+          { version: 1, offsetAt: () => hoverText.indexOf("image") + 1 },
+          extra,
+        ),
+      );
+    const at = new Position(2, 5);
+    expect(
+      hoverProvider.provideHover(
+        hoverDoc({}),
+        at as unknown as Parameters<typeof hoverProvider.provideHover>[1],
+      ),
+    ).toBeNull();
+  });
+
+  test("hover on a .yml file: works with includeYml", () => {
+    const hoverText = "services:\n  web:\n    image: nginx\n";
+    const hoverDoc = {
+      ...ymlDoc(hoverText, {
+        version: 1,
+        offsetAt: () => hoverText.indexOf("image") + 1,
+      }),
+    };
+    hoverDoc.uri = {
+      fsPath: "/proj/docker-compose.yml",
+      scheme: "file",
+      toString: () => "file:///proj/docker-compose.yml",
+    } as unknown as typeof hoverDoc.uri;
+    settings.includeYml = true;
+    try {
+      expect(
+        hoverProvider.provideHover(
+          hoverDoc,
+          new Position(2, 5) as unknown as Parameters<
+            typeof hoverProvider.provideHover
+          >[1],
+        ),
+      ).not.toBeNull();
+    } finally {
+      delete settings.includeYml;
+    }
+  });
+
+  test("selector lists the .yml globs (language yaml)", () => {
+    const selector = composeSelector() as Array<{
+      language?: string;
+      pattern?: string;
+    }>;
+    expect(
+      selector.some(
+        (e) => e.language === "yaml" && e.pattern === "**/docker-compose.yml",
+      ),
+    ).toBe(true);
+  });
+
+  test("isComposeDocument: docker-compose language id", () => {
+    expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION))).not.toBeNull();
+  });
+
+  test("isComposeDocument: yaml language but compose file name", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "/a/b/docker-compose.override.yaml",
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
+  test("isComposeDocument: yaml language, .j2 template file name", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "/a/b/compose.prod.yaml.j2",
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
+  test("isComposeDocument: .yml files are not matched (yaml-only recognition)", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "/a/b/docker-compose.yml",
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test("isComposeDocument: yaml language, compose.dev.yaml file name", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "compose.dev.yaml",
+        }),
+      ),
+    ).not.toBeNull();
+  });
+
+  test("isComposeDocument: composer.yaml is not a compose file", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "/a/b/composer.yaml",
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test("isComposeDocument: unrelated yaml file rejected", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "/a/b/pipeline.yml",
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test("isComposeDocument: unrelated language and file name rejected", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "json",
+          fileName: "/a/b/data.json",
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  test("package.json filenamePatterns == COMPOSE_FILE_GLOBS", () => {
+    // The globs are duplicated in package.json (which cannot import TS): they
+    // must stay in sync with COMPOSE_FILE_GLOBS.
+    const filenamePatterns: string[] =
+      manifest.contributes.languages[0].filenamePatterns;
+    expect([...filenamePatterns].sort()).toEqual(
+      [...COMPOSE_FILE_GLOBS].sort(),
+    );
+  });
+
+  test("package.json yamlValidation globs == COMPOSE_FILE_GLOBS without .j2", () => {
+    // (templates are not validated)
+    const fileMatch: string[] =
+      manifest.contributes.yamlValidation[0].fileMatch;
+    expect([...fileMatch].sort()).toEqual(
+      COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith(".j2")).sort(),
+    );
+  });
+
+  test("every glob, instantiated, matches COMPOSE_FILENAME_PATTERN", () => {
+    expect(
+      COMPOSE_FILE_GLOBS.every((g: string) =>
+        COMPOSE_FILENAME_PATTERN.test(
+          g.replace("**/", "").replace("*", "prod"),
+        ),
+      ),
+    ).toBe(true);
+  });
+});
