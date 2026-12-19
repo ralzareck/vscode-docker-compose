@@ -4,10 +4,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  workflow_run:
-    workflows: [Release Drafter]
-    types:
-      - completed
 
 jobs:
   release:
@@ -24,6 +20,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run eslint
 
       - name: Run tests
         run: npm test
