@@ -249,7 +249,7 @@ const configChange = (key: string) =>
 describe("extension", () => {
   const schemaProvider = SchemaProvider.getInstance();
   const diagnosticProvider = DiagnosticProvider.getInstance();
-  const hoverProvider = new HoverProvider();
+  const hoverProvider = new HoverProvider(SchemaProvider.getInstance());
 
   test("valid file -> 0 diagnostics", () => {
     const okDiags = diagnosticProvider.validateText(fakeDoc(SAMPLE_EXTENSION));

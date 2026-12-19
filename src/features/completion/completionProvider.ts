@@ -2,9 +2,9 @@
  * VS Code completion provider: schema-driven IntelliSense for Compose files.
  *
  * Reuses the hover infrastructure: the same document selector and the same
- * cached YAML ASTs (./hoverProvider), and the same schema helpers
- * (./lib/yamlPath, ./lib/schemaLookup, ./lib/nodeLookup). Two completion
- * contexts are handled:
+ * cached YAML ASTs (@src/lib/yaml/yamlDocs), and the same schema helpers
+ * (@src/lib/yaml/yamlPath, @src/lib/schemaLookup, @src/lib/nodeLookup). Two
+ * completion contexts are handled:
  *
  * - Key position (no `:` before the cursor): the schema node at the current
  *   path is resolved and its `properties` are suggested (plus simple
@@ -34,9 +34,14 @@ import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
 import { isComposeDocument } from "@src/lib/config";
 
 import { SchemaProvider } from "@src/schemaProvider";
-const schemaProvider = SchemaProvider.getInstance();
 
 export class CompletionItemProvider implements vscode.CompletionItemProvider {
+  /**
+   * @param schemaProvider Source of the active schema, injected by
+   *   extension.ts instead of reaching the global singleton directly.
+   */
+  constructor(private readonly schemaProvider: SchemaProvider) {}
+
   /**
    * Completion provider entry point: decide between key and value position,
    * resolve the matching schema node and build the suggestion list. Returns
@@ -50,7 +55,7 @@ export class CompletionItemProvider implements vscode.CompletionItemProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
   ): vscode.CompletionItem[] | null {
-    const schema = schemaProvider.getSchema();
+    const schema = this.schemaProvider.getSchema();
     if (!schema || !isComposeDocument(document)) {
       return null;
     }

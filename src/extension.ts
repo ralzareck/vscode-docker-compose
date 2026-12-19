@@ -107,12 +107,17 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     // The provider functions have exactly the (document, position) signature
     // the providers call with, so they can be referenced directly.
-    vscode.languages.registerHoverProvider(selector, new HoverProvider()),
+    vscode.languages.registerHoverProvider(
+      selector,
+      // The schema provider is injected so the feature providers never reach
+      // the global singleton themselves (extension.ts is the composition root).
+      new HoverProvider(schemaProvider),
+    ),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
     vscode.languages.registerCompletionItemProvider(
       selector,
-      new CompletionItemProvider(),
+      new CompletionItemProvider(schemaProvider),
       ":",
       '"',
     ),

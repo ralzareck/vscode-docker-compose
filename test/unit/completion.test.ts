@@ -138,7 +138,9 @@ class FakeDocument {
   }
 }
 
-const completionProvider = new CompletionItemProvider();
+const completionProvider = new CompletionItemProvider(
+  SchemaProvider.getInstance(),
+);
 
 /** Shorthand: cursor at end of the last line. */
 function atEnd(text: string): FakeCompletionItem[] | null {

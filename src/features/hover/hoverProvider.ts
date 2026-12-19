@@ -3,8 +3,9 @@
  *
  * Owns the per-document YAML AST cache (hovers fire on every cursor move,
  * so parsed documents are reused) and delegates the pure logic to @src/lib:
- * cursor path resolution (@src/lib/yamlPath), schema lookup (@src/lib/schemaLookup)
- * and Markdown rendering (@src/lib/hover/hoverUtils). The active schema comes from @src/schemaProvider.
+ * cursor path resolution (@src/lib/yaml/yamlPath), schema lookup
+ * (@src/lib/schemaLookup) and Markdown rendering (@src/features/hover/hoverUtils).
+ * The active schema comes from the SchemaProvider injected by extension.ts.
  */
 import * as vscode from "vscode";
 
@@ -20,7 +21,6 @@ import {
 import { getConfig, isComposeDocument } from "@src/lib/config";
 
 import { SchemaProvider } from "@src/schemaProvider";
-const schemaProvider = SchemaProvider.getInstance();
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
@@ -47,6 +47,12 @@ export function composeSelector(): vscode.DocumentSelector {
 
 export class HoverProvider implements vscode.HoverProvider {
   /**
+   * @param schemaProvider Source of the active schema, injected by
+   *   extension.ts instead of reaching the global singleton directly.
+   */
+  constructor(private readonly schemaProvider: SchemaProvider) {}
+
+  /**
    * Hover provider: resolve the key path under the cursor, look it up in the
    * schema, and render path + description + type + allowed values as Markdown.
    */
@@ -54,7 +60,7 @@ export class HoverProvider implements vscode.HoverProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
   ): vscode.Hover | null {
-    const schema = schemaProvider.getSchema();
+    const schema = this.schemaProvider.getSchema();
     if (!schema || !isComposeDocument(document)) {
       return null;
     }
