@@ -1,23 +1,16 @@
-# Copyright 2026 homelab
+#!/bin/sh
+# Test runner used by the npm scripts:
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+#   npm test            run the whole Vitest suite
+#   npm run test:watch  run it in watch mode
 #
-#     https://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# An optional argument is passed through to vitest as a filename filter, so
+# any test-file name works: diagnostic, recognition, extension, completion,
+# download, errors, grammar, hover, symbol, mocks, ...
 
 set -eu
 
-case "${1:-}" in
-    extension|download|grammar|hover|completion|symbol)
-        npx vitest run ${1:-}
-    ;;
+case "${1:-all}" in
     all)
         npx vitest run
     ;;
@@ -25,7 +18,6 @@ case "${1:-}" in
         npx vitest --watch run
     ;;
     *)
-        echo "usage: $0 extension|download|grammar|hover|completion|symbol|all" >&2
-        exit 2
+        npx vitest run "$1"
     ;;
 esac

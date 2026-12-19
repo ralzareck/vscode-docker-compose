@@ -83,9 +83,12 @@ The extension validates compose files against the official [compose-spec JSON sc
   npm install
   npm test
   ```
-  The tests run with [Vitest](https://vitest.dev) (`npm run test:watch` to watch) directly on the TypeScript sources, no compilation needed. The `vscode` API is stubbed for the suites by `test/stub.ts`; `test/samples.ts` holds the shared sample documents.
+  The tests run with [Vitest](https://vitest.dev) (`npm run test:watch` to watch) directly on the TypeScript sources, no compilation needed. The `vscode` API is stubbed for the suites by the shared mock in `test/mocks/vscode.ts`; `test/stub.ts` holds the fake `vscode.Uri` / `TextDocument` doubles and `test/samples.ts` the shared sample documents.
 
-  - `test/unit/extension.test.ts` activates the extension against the stubbed `vscode` API and checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at), the schema lifecycle (cached vs bundled schema, stale-cache discard), logging and the extension-conflict detection.
+  - `test/unit/extension.test.ts` activates the extension and checks what activation logs plus the broken-cached-schema fallback.
+  - `test/unit/diagnostic.test.ts` checks schema-validation diagnostics (valid files, type violations, unknown keys, YAML syntax errors, and the exact line each diagnostic points at).
+  - `test/unit/recognition.test.ts` checks compose-file recognition (language id, file-name patterns, the opt-in `includeYml` mode) and the globs shared with `package.json`.
+  - `test/unit/errors/describeError.test.ts` checks the human-readable formatting of caught errors.
   - `test/unit/download.test.ts` exercises the schema download against local HTTP servers (redirects, HTTP errors, unparseable responses, cancellation) and the download URL policy.
   - `test/unit/grammar.test.ts` tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and checks that the injection scopes land on the right tokens while base YAML scopes are unaffected.
   - `test/unit/hover.test.ts` checks hover path resolution against the real bundled schema (`$ref`/`oneOf` composition, list indices, allowed values) and the rendered Markdown.
@@ -176,18 +179,22 @@ git push --follow-tags
 │   └── lib/                           # shared logic and infrastructure
 │       ├── config.ts                  # `dockerComposeSyntax.*` settings access
 │       ├── constants.ts               # shared configuration values (patterns, limits, ajv options)
+│       ├── documentSelector.ts        # composeSelector(): document selector shared by the providers
 │       ├── download.ts                # schema download over HTTP(S): URL policy, retry, cancellation
 │       ├── nodeLookup.ts              # extracts description / type / allowed values from a schema node
 │       ├── schemaLookup.ts            # resolves a document path inside the schema ($ref, allOf/oneOf)
 │       ├── errors/                    # ajvErrors.ts (filter/describe ajv errors), downloadErrors.ts
+│       │                              # (download error taxonomy), describeError.ts (caught errors)
 │       ├── logger/                    # LogOutputChannel-based logging (provider, levels, types)
 │       └── yaml/                      # yamlAst.ts (node/range helpers), yamlDocs.ts (per-document
 │                                      # AST cache), yamlPath.ts (key path under the cursor)
 ├── test/                              # Vitest suite, runs on the TypeScript sources directly
 │   ├── stub.ts                        # fake vscode.Uri / TextDocument doubles
 │   ├── samples.ts                     # shared sample documents
-│   └── unit/                          # one file per area: extension, download, grammar,
-│                                      # hover, completion, symbol
+│   ├── mocks/                         # vscode.ts: shared vi.mock("vscode") factory + observable state
+│   └── unit/                          # one file per area: extension (activation), diagnostic
+│                                      # (validation), recognition, completion, download, errors,
+│                                      # grammar, hover, symbol
 ├── dist/                              # compiled JavaScript (tsc + esbuild output, generated)
 ├── esbuild.config.mts                 # bundle script (dist/extension.cjs)
 ├── eslint.config.mts                  # ESLint flat config (+ Prettier)

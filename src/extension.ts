@@ -4,7 +4,7 @@
  * This file is the composition root: it resolves the singletons, injects the
  * SchemaProvider into the feature providers and wires everything together.
  * The features live in:
- * - @src/schemaProvider       schema lifecycle (cache, schema, validator) plus
+ * - @src/schema/schemaProvider  schema lifecycle (cache, schema, validator) plus
  *                             the "Update Compose Schema" command
  * - @src/features/diagnostic  compose-file recognition and schema diagnostics
  * - @src/features/hover       editor hover provider (pure logic in @src/lib:
