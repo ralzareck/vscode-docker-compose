@@ -31,8 +31,10 @@ import {
 } from "@src/lib/schemaLookup";
 import { getNodeTypes, getNodeAllowedValues } from "@src/lib/nodeLookup";
 import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
-import { SchemaProvider } from "@src/schemaProvider";
 import { isComposeDocument } from "@src/lib/config";
+
+import { SchemaProvider } from "@src/schemaProvider";
+const schemaProvider = SchemaProvider.getInstance();
 
 export class CompletionItemProvider implements vscode.CompletionItemProvider {
   /**
@@ -48,7 +50,7 @@ export class CompletionItemProvider implements vscode.CompletionItemProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
   ): vscode.CompletionItem[] | null {
-    const schema = SchemaProvider.getInstance().getSchema();
+    const schema = schemaProvider.getSchema();
     if (!schema || !isComposeDocument(document)) {
       return null;
     }

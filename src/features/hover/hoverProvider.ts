@@ -12,13 +12,15 @@ import { pathAtOffset } from "@src/lib/yaml/yamlPath";
 import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
 import { lookupSchemaPath } from "@src/lib/schemaLookup";
 import { buildHoverText } from "@src/features/hover/hoverUtils";
-import { SchemaProvider } from "@src/schemaProvider";
 import {
   COMPOSE_FILE_GLOBS,
   COMPOSE_YML_GLOBS,
   DEFAULT_SCHEMA_URL,
 } from "@src/lib/constants";
 import { getConfig, isComposeDocument } from "@src/lib/config";
+
+import { SchemaProvider } from "@src/schemaProvider";
+const schemaProvider = SchemaProvider.getInstance();
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
@@ -52,7 +54,7 @@ export class HoverProvider implements vscode.HoverProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
   ): vscode.Hover | null {
-    const schema = SchemaProvider.getInstance().getSchema();
+    const schema = schemaProvider.getSchema();
     if (!schema || !isComposeDocument(document)) {
       return null;
     }

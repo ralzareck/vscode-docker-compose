@@ -767,7 +767,7 @@ services:
       type: "object",
       properties: { a: { type: "no-such-type" } },
     });
-    const schemaProvider = new SchemaProvider();
+    const schemaProvider = SchemaProvider.getInstance();
     schemaProvider.loadValidator({
       asAbsolutePath: (p: string) => path.join(repo, p),
       globalState: {
