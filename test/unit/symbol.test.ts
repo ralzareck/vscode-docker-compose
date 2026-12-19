@@ -11,8 +11,9 @@ import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
 import { SAMPLE_SYMBOL } from "@test/samples";
 import { fakeDoc, fileUri } from "@test/stub";
 
-// A fake vscode API exposing just what symbolProvider (and its transitive
-// imports: hoverProvider -> schema -> logging) touch.
+// The vscode API is replaced with the shared mock in @test/mocks/vscode:
+// Vitest hoists the factory above every import, and the mock exposes just
+// what symbolProvider (and its transitive imports) touch.
 /** Minimal position/range shapes matching what the tests assert on. */
 interface PositionLike {
   line: number;
@@ -32,72 +33,9 @@ interface FakeSymbol {
   children: FakeSymbol[];
 }
 
-vi.mock("vscode", () => {
-  const logLines: string[] = [];
-  class DocumentSymbol {
-    name: string;
-    detail: string;
-    kind: number;
-    range: RangeLike;
-    selectionRange: RangeLike;
-    children: FakeSymbol[];
-    constructor(
-      name: string,
-      detail: string,
-      kind: number,
-      range: RangeLike,
-      selectionRange: RangeLike,
-    ) {
-      this.name = name;
-      this.detail = detail;
-      this.kind = kind;
-      this.range = range;
-      this.selectionRange = selectionRange;
-      this.children = [];
-    }
-  }
-  class Range implements RangeLike {
-    start: PositionLike;
-    end: PositionLike;
-    constructor(start: PositionLike, end: PositionLike) {
-      this.start = start;
-      this.end = end;
-    }
-  }
-  return {
-    logLines,
-    SymbolKind: { Object: 18, Property: 6 },
-    DocumentSymbol,
-    Range,
-    workspace: { getConfiguration: () => ({ get: () => undefined }) },
-    window: {
-      // LogOutputChannel (createOutputChannel(name, { log: true })): the level
-      // methods record in the same "[ts] [LEVEL] message" format lib/logging's
-      // appendLine uses, so the log-content assertions see one uniform stream.
-      createOutputChannel: () => ({
-        appendLine(line: string) {
-          logLines.push(line);
-        },
-        trace(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`);
-        },
-        debug(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`);
-        },
-        info(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`);
-        },
-        warn(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`);
-        },
-        error(message: string) {
-          logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
-        },
-        show() {},
-        dispose() {},
-      }),
-    },
-  };
+vi.mock("vscode", async () => {
+  const { createVscodeStub } = await import("@test/mocks/vscode");
+  return createVscodeStub();
 });
 
 const composeDoc = () =>

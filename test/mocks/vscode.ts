@@ -1,0 +1,221 @@
+/**
+ * Shared vi.mock("vscode") stub: exactly the subset of the vscode API the
+ * extension and its providers touch, plus the observable state (log lines,
+ * recorded diagnostics, warnings, settings) each suite can import directly.
+ *
+ * Usage in a test file — the factory is hoisted above every import, so it
+ * loads this module dynamically; the static imports below give the test the
+ * SAME state instances the stubbed vscode module writes into:
+ *
+ *   vi.mock("vscode", async () => {
+ *     const { createVscodeStub } = await import("@test/mocks/vscode");
+ *     return createVscodeStub({ get: () => "INFO" });
+ *   });
+ *
+ * `options.get` replaces the workspace.getConfiguration() reader (defaults to
+ * the shared `settings` record, which tests can mutate per test). Vitest gives
+ * every test file its own module registry, so the state never leaks between
+ * files; within one file it persists across tests (activate/loadValidator in
+ * beforeAll, then assertions on what they recorded).
+ */
+
+// --- Observable state -------------------------------------------------------
+
+/** Lines written to the output channel, in "[ts] [LEVEL] message" format. */
+export const logLines: string[] = [];
+/** Diagnostics recorded by the stubbed collection, keyed by uri.fsPath. */
+export const storedDiagnostics = new Map<string, Diagnostic[]>();
+/** Warning messages shown to the user (schema fallback tests). */
+export const warnings: string[] = [];
+/** Values served by the stubbed workspace.getConfiguration(). */
+export const settings: Record<string, unknown> = {};
+/** Listeners registered with workspace.onDidChangeConfiguration(). */
+export const configListeners: Array<(event: unknown) => void> = [];
+/** The fake workspace's open documents (driven by configuration tests). */
+export const textDocuments: unknown[] = [];
+
+// --- Minimal stand-ins for the vscode classes the source code constructs ----
+
+export class Position {
+  line: number;
+  character: number;
+  constructor(line: number, character: number) {
+    this.line = line;
+    this.character = character;
+  }
+}
+
+export class Range {
+  start: Position;
+  end: Position;
+  constructor(a: Position, b: Position) {
+    this.start = a;
+    this.end = b;
+  }
+}
+
+export class Diagnostic {
+  range: Range;
+  message: string;
+  severity?: number;
+  tags?: number[];
+  // severity is optional, as in the real vscode API.
+  constructor(range: Range, message: string, severity?: number) {
+    this.range = range;
+    this.message = message;
+    this.severity = severity;
+  }
+}
+
+export class Hover {
+  contents: unknown;
+  constructor(contents: unknown) {
+    this.contents = contents;
+  }
+}
+
+export class MarkdownString {
+  value: string;
+  constructor(value: string) {
+    this.value = value;
+  }
+}
+
+export class CompletionItem {
+  label: string;
+  kind?: number;
+  detail?: string;
+  documentation?: string;
+  insertText?: string;
+  constructor(label: string, kind?: number) {
+    this.label = label;
+    this.kind = kind;
+  }
+}
+
+export class DocumentSymbol {
+  name: string;
+  detail: string;
+  kind: number;
+  range: Range;
+  selectionRange: Range;
+  children: DocumentSymbol[];
+  constructor(
+    name: string,
+    detail: string,
+    kind: number,
+    range: Range,
+    selectionRange: Range,
+  ) {
+    this.name = name;
+    this.detail = detail;
+    this.kind = kind;
+    this.range = range;
+    this.selectionRange = selectionRange;
+    this.children = [];
+  }
+}
+
+// --- The stub itself --------------------------------------------------------
+
+/** LogOutputChannel look-alike: level methods record in one uniform stream. */
+function createOutputChannel() {
+  return {
+    appendLine(line: string) {
+      logLines.push(line);
+    },
+    trace(message: string) {
+      logLines.push(`[${new Date().toISOString()}] [TRACE] ${message}`);
+    },
+    debug(message: string) {
+      logLines.push(`[${new Date().toISOString()}] [DEBUG] ${message}`);
+    },
+    info(message: string) {
+      logLines.push(`[${new Date().toISOString()}] [INFO] ${message}`);
+    },
+    warn(message: string) {
+      logLines.push(`[${new Date().toISOString()}] [WARN] ${message}`);
+    },
+    error(message: string) {
+      logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
+    },
+    show() {},
+    dispose() {},
+  };
+}
+
+/**
+ * Build the vscode stub. Call from a vi.mock("vscode") factory (see the file
+ * header); every call within one test file shares the state exported above.
+ * @param options.get Replaces the workspace.getConfiguration() value reader.
+ * @returns The object vi.mock("vscode") should return.
+ */
+export function createVscodeStub(
+  options: { get?: (key: string) => unknown } = {},
+): Record<string, unknown> {
+  interface Extension {
+    packageJSON: {
+      id: string;
+      displayName: string;
+    };
+  }
+  const get = options.get ?? ((key: string) => settings[key]);
+  return {
+    Position,
+    Range,
+    Diagnostic,
+    Hover,
+    MarkdownString,
+    CompletionItem,
+    DocumentSymbol,
+    DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
+    DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
+    CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
+    SymbolKind: { Object: 18, Property: 6 },
+    languages: {
+      createDiagnosticCollection: () => ({
+        set: (uri: { fsPath?: string } | null, diags: Diagnostic[]) =>
+          storedDiagnostics.set(uri?.fsPath ?? "", diags),
+        delete: (uri: { fsPath?: string } | null) =>
+          storedDiagnostics.delete(uri?.fsPath ?? ""),
+      }),
+      registerHoverProvider: () => ({ dispose() {} }),
+      registerCompletionItemProvider: () => ({ dispose() {} }),
+      registerDocumentSymbolProvider: () => ({ dispose() {} }),
+    },
+    workspace: {
+      onDidOpenTextDocument: () => ({ dispose() {} }),
+      onDidChangeTextDocument: () => ({ dispose() {} }),
+      onDidCloseTextDocument: () => ({ dispose() {} }),
+      onDidChangeConfiguration: (listener: (event: unknown) => void) => {
+        configListeners.push(listener);
+        return { dispose() {} };
+      },
+      textDocuments,
+      getConfiguration: () => ({ get }),
+    },
+    extensions: {
+      onDidChange: () => ({ dispose() {} }),
+      getExtension: (name: string): Extension | undefined => {
+        const testPackages = [{ id: "test", displayName: "Hello World" }];
+        let extension: Extension | undefined = undefined;
+        testPackages.forEach((v) => {
+          if (v.id == name) {
+            extension = { packageJSON: v };
+          }
+        });
+        return extension;
+      },
+    },
+    commands: { registerCommand: () => ({ dispose() {} }) },
+    window: {
+      showErrorMessage: async () => {},
+      showWarningMessage: (message: string) => {
+        warnings.push(message);
+        return Promise.resolve();
+      },
+      showInformationMessage: async () => {},
+      createOutputChannel,
+    },
+  };
+}
