@@ -10,7 +10,7 @@
 import { describe, test, expect, vi } from "vitest";
 import * as path from "path";
 
-import { loadValidator, getSchema } from "@src/schema";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 import { CompletionItemProvider } from "@src/features/completion/completionProvider";
 
 const repo = path.join(__dirname, "..", "..");
@@ -94,13 +94,6 @@ vi.mock("vscode", () => {
   };
 });
 
-// Load the REAL bundled schema (same path resolution as in the extension:
-// context.asAbsolutePath('schemas/compose-spec.json')).
-loadValidator({
-  globalState: { get: () => undefined, update: () => Promise.resolve() },
-  asAbsolutePath: (relative: string) => path.join(repo, relative),
-} as unknown as Parameters<typeof loadValidator>[0]);
-
 /**
  * Minimal TextDocument stand-in: the completion provider only uses getText(),
  * offsetAt() and (transitively) the URI-keyed YAML AST cache. `version` can be
@@ -145,7 +138,9 @@ class FakeDocument {
   }
 }
 
-const completionProvider = new CompletionItemProvider();
+const completionProvider = new CompletionItemProvider(
+  SchemaProvider.getInstance(),
+);
 
 /** Shorthand: cursor at end of the last line. */
 function atEnd(text: string): FakeCompletionItem[] | null {
@@ -185,9 +180,17 @@ function labels(items: FakeCompletionItem[] | null): string[] {
 }
 
 describe("Test completion", () => {
+  const schemaProvider = SchemaProvider.getInstance();
+  // Load the REAL bundled schema (same path resolution as in the extension:
+  // context.asAbsolutePath('schemas/compose-spec.json')).
+  schemaProvider.loadValidator({
+    globalState: { get: () => undefined, update: () => Promise.resolve() },
+    asAbsolutePath: (relative: string) => path.join(repo, relative),
+  } as unknown as Parameters<typeof schemaProvider.loadValidator>[0]);
+
   const rootDoc = "serv";
   test("real bundled schema loaded for the test", () => {
-    const schema = getSchema();
+    const schema = schemaProvider.getSchema();
     expect(schema).not.toBeNull();
     expect(schema?.$id).toBeTypeOf("string");
   });

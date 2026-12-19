@@ -1,5 +1,8 @@
 /**
- *
+ * Per-document YAML AST cache shared by validation, hover and completion:
+ * those fire on every cursor move, so each document keeps ONE parsed document
+ * (keyed by URI, replaced when the document version changes, removed when the
+ * document closes) instead of being re-parsed on every request.
  */
 import * as vscode from "vscode";
 import * as YAML from "yaml";
@@ -48,7 +51,8 @@ export function getYamlDoc(
   }
   let yamlDoc: YAML.Document.Parsed | null;
   try {
-    // merge: true keeps the AST consistent with validation (see validation.ts).
+    // merge: true keeps the AST consistent with validation (see
+    // @src/features/diagnostic/diagnosticProvider).
     yamlDoc = YAML.parseDocument(text, { keepSourceTokens: true, merge: true });
   } catch {
     yamlDoc = null;

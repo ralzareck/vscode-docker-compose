@@ -2,9 +2,10 @@
  * VS Code hover provider: shows documentation for Compose keys and values.
  *
  * Owns the per-document YAML AST cache (hovers fire on every cursor move,
- * so parsed documents are reused) and delegates the pure logic to ./lib:
- * cursor path resolution (./lib/yamlPath), schema lookup (./lib/schemaLookup)
- * and Markdown rendering (./lib/hover). The active schema comes from ./schema.
+ * so parsed documents are reused) and delegates the pure logic to @src/lib:
+ * cursor path resolution (@src/lib/yaml/yamlPath), schema lookup
+ * (@src/lib/schemaLookup) and Markdown rendering (@src/features/hover/hoverUtils).
+ * The active schema comes from the SchemaProvider injected by extension.ts.
  */
 import * as vscode from "vscode";
 
@@ -12,13 +13,14 @@ import { pathAtOffset } from "@src/lib/yaml/yamlPath";
 import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
 import { lookupSchemaPath } from "@src/lib/schemaLookup";
 import { buildHoverText } from "@src/features/hover/hoverUtils";
-import { getSchema } from "@src/schema";
 import {
   COMPOSE_FILE_GLOBS,
   COMPOSE_YML_GLOBS,
   DEFAULT_SCHEMA_URL,
 } from "@src/lib/constants";
 import { getConfig, isComposeDocument } from "@src/lib/config";
+
+import { SchemaProvider } from "@src/schema/schemaProvider";
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
@@ -45,6 +47,12 @@ export function composeSelector(): vscode.DocumentSelector {
 
 export class HoverProvider implements vscode.HoverProvider {
   /**
+   * @param schemaProvider Source of the active schema, injected by
+   *   extension.ts instead of reaching the global singleton directly.
+   */
+  constructor(private readonly schemaProvider: SchemaProvider) {}
+
+  /**
    * Hover provider: resolve the key path under the cursor, look it up in the
    * schema, and render path + description + type + allowed values as Markdown.
    */
@@ -52,7 +60,7 @@ export class HoverProvider implements vscode.HoverProvider {
     document: vscode.TextDocument,
     position: vscode.Position,
   ): vscode.Hover | null {
-    const schema = getSchema();
+    const schema = this.schemaProvider.getSchema();
     if (!schema || !isComposeDocument(document)) {
       return null;
     }

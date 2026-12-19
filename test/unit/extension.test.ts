@@ -13,7 +13,7 @@ import * as path from "path";
 // Plain imports of the TypeScript source — no compiled dist/, no require().
 import { activate, isComposeDocument } from "@src/extension";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
-import { getSchema, getValidator, loadValidator } from "@src/schema";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 import {
   composeSelector,
   HoverProvider,
@@ -88,11 +88,11 @@ const h = vi.hoisted(() => {
       this.value = value;
     }
   }
-  interface Extension<T> {
+  interface Extension {
     packageJSON: {
-      id: string,
-      displayName: string
-    }
+      id: string;
+      displayName: string;
+    };
   }
   const stubVscode: Record<string, unknown> = {
     Position,
@@ -109,42 +109,42 @@ const h = vi.hoisted(() => {
         delete: (uri: { fsPath?: string } | null) =>
           storedDiagnostics.delete(uri?.fsPath ?? ""),
       }),
-      registerHoverProvider: () => ({ dispose() { } }),
-      registerCompletionItemProvider: () => ({ dispose() { } }),
-      registerDocumentSymbolProvider: () => ({ dispose() { } }),
+      registerHoverProvider: () => ({ dispose() {} }),
+      registerCompletionItemProvider: () => ({ dispose() {} }),
+      registerDocumentSymbolProvider: () => ({ dispose() {} }),
     },
     workspace: {
-      onDidOpenTextDocument: () => ({ dispose() { } }),
-      onDidChangeTextDocument: () => ({ dispose() { } }),
-      onDidCloseTextDocument: () => ({ dispose() { } }),
+      onDidOpenTextDocument: () => ({ dispose() {} }),
+      onDidChangeTextDocument: () => ({ dispose() {} }),
+      onDidCloseTextDocument: () => ({ dispose() {} }),
       onDidChangeConfiguration: (listener: (event: unknown) => void) => {
         configListeners.push(listener);
-        return { dispose() { } };
+        return { dispose() {} };
       },
       textDocuments,
       getConfiguration: () => ({ get: (key: string) => settings[key] }),
     },
     extensions: {
-      onDidChange: () => ({ dispose() { } }),
-      getExtension: (name: string): Extension<undefined> | undefined => {
+      onDidChange: () => ({ dispose() {} }),
+      getExtension: (name: string): Extension | undefined => {
         const testPackages = [{ id: "test", displayName: "Hello World" }];
-        let extension: Extension<undefined> | undefined = undefined;
+        let extension: Extension | undefined = undefined;
         testPackages.forEach((v) => {
           if (v.id == name) {
             extension = { packageJSON: v };
           }
         });
         return extension;
-      }
+      },
     },
-    commands: { registerCommand: () => ({ dispose() { } }) },
+    commands: { registerCommand: () => ({ dispose() {} }) },
     window: {
-      showErrorMessage: async () => { },
+      showErrorMessage: async () => {},
       showWarningMessage: (message: string) => {
         warnings.push(message);
         return Promise.resolve();
       },
-      showInformationMessage: async () => { },
+      showInformationMessage: async () => {},
       // LogOutputChannel (createOutputChannel(name, { log: true })): the level
       // methods record in the same "[ts] [LEVEL] message" format lib/logging's
       // appendLine uses, so the log-content assertions see one uniform stream.
@@ -167,8 +167,8 @@ const h = vi.hoisted(() => {
         error(message: string) {
           logLines.push(`[${new Date().toISOString()}] [ERROR] ${message}`);
         },
-        show() { },
-        dispose() { },
+        show() {},
+        dispose() {},
       }),
     },
   };
@@ -216,7 +216,7 @@ const messages = (diags: InstanceType<typeof Diagnostic>[]): string =>
 const context = {
   subscriptions: [] as unknown[],
   asAbsolutePath: (p: string) => path.join(repo, p),
-  globalState: { get: () => undefined, update: async () => { } },
+  globalState: { get: () => undefined, update: async () => {} },
 };
 
 // What activation alone logged (later tests log errors on purpose).
@@ -247,8 +247,9 @@ const configChange = (key: string) =>
   );
 
 describe("extension", () => {
+  const schemaProvider = SchemaProvider.getInstance();
   const diagnosticProvider = DiagnosticProvider.getInstance();
-  const hoverProvider = new HoverProvider();
+  const hoverProvider = new HoverProvider(SchemaProvider.getInstance());
 
   test("valid file -> 0 diagnostics", () => {
     const okDiags = diagnosticProvider.validateText(fakeDoc(SAMPLE_EXTENSION));
@@ -767,7 +768,8 @@ services:
       type: "object",
       properties: { a: { type: "no-such-type" } },
     });
-    loadValidator({
+
+    schemaProvider.loadValidator({
       asAbsolutePath: (p: string) => path.join(repo, p),
       globalState: {
         get: () => cachedSchema,
@@ -776,11 +778,13 @@ services:
           return Promise.resolve();
         },
       },
-    } as unknown as Parameters<typeof loadValidator>[0]);
-    expect(getValidator()).not.toBeNull();
+    } as unknown as Parameters<typeof schemaProvider.loadValidator>[0]);
+    expect(schemaProvider.getValidator()).not.toBeNull();
     expect(
-      (getSchema()?.properties as Record<string, unknown> | undefined)
-        ?.services,
+      (
+        schemaProvider.getSchema()?.properties as
+          Record<string, unknown> | undefined
+      )?.services,
     ).toBeDefined();
     expect(cachedSchema).toBeUndefined();
     expect(warnings).toHaveLength(1);

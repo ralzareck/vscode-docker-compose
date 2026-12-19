@@ -1,13 +1,12 @@
 /**
  * Schema validation of compose files: decide which documents to validate,
  * run YAML parsing + ajv schema validation, and report errors as
- * diagnostics. The compiled validator comes from ./schema.
+ * diagnostics. The compiled validator comes from @src/schemaProvider.
  */
 
 import * as vscode from "vscode";
 import * as YAML from "yaml";
 
-import { getValidator } from "@src/schema";
 import { isComposeDocument, isTooLarge, getConfig } from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
@@ -24,14 +23,17 @@ import {
   rangeForError,
 } from "@src/features/diagnostic/diagnosticUtils";
 
+import { SchemaProvider } from "@src/schema/schemaProvider";
+const schemaProvider = SchemaProvider.getInstance();
+
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
 
 export class DiagnosticProvider {
   private static _instance: DiagnosticProvider | undefined;
-  private diagnostics: vscode.DiagnosticCollection;
+  private readonly diagnostics: vscode.DiagnosticCollection;
 
-  constructor() {
+  private constructor() {
     this.diagnostics =
       vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   }
@@ -109,7 +111,7 @@ export class DiagnosticProvider {
    * @returns An array of diagnostics, empty when the document is valid.
    */
   public validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
-    const currentValidator = getValidator();
+    const currentValidator = schemaProvider.getValidator();
     if (!currentValidator) {
       return [];
     }

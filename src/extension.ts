@@ -1,17 +1,20 @@
 /**
  * Docker Compose Syntax — extension entry point.
  *
- * This file only wires the sub-modules together; the features live in:
- * - ./schema              ajv validator lifecycle + "Update Compose Schema" command
- * - ./validation          compose-file recognition and schema diagnostics
- * - ./hoverProvider       editor hover provider (pure logic in ./lib: path
- *                         walking, schema lookup, Markdown rendering)
- * - ./completionProvider  editor completion provider (IntelliSense from the schema)
- * - ./symbolProvider      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
+ * This file is the composition root: it resolves the singletons, injects the
+ * SchemaProvider into the feature providers and wires everything together.
+ * The features live in:
+ * - @src/schemaProvider       schema lifecycle (cache, schema, validator) plus
+ *                             the "Update Compose Schema" command
+ * - @src/features/diagnostic  compose-file recognition and schema diagnostics
+ * - @src/features/hover       editor hover provider (pure logic in @src/lib:
+ *                             path walking, schema lookup, Markdown rendering)
+ * - @src/features/completion  editor completion provider (IntelliSense from the schema)
+ * - @src/features/symbol      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  */
 import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
-import { getValidator, loadValidator, updateSchema } from "@src/schema";
+import { SchemaProvider } from "@src/schema/schemaProvider";
 import { invalidateYamlDoc } from "@src/lib/yaml/yamlDocs";
 
 import { findConflicts } from "@src/extensionConflicts";
@@ -32,15 +35,16 @@ import { Logger } from "@src/lib/logger/logProvider";
 export function activate(context: vscode.ExtensionContext): void {
   const logger = Logger.getInstance();
   const diagnosticProvider = DiagnosticProvider.getInstance();
+  const schemaProvider = SchemaProvider.getInstance();
   context.subscriptions.push(
     diagnosticProvider.getDiagnostics(),
     logger.getChannel(),
   );
 
-  loadValidator(context);
-  const loaded = getValidator();
+  schemaProvider.loadValidator(context);
+  const loadedValidator = schemaProvider.getValidator();
   logger.info(
-    `Extension activated, schema: ${loaded ? loaded.version : "NOT LOADED"}`,
+    `Extension activated, schema: ${loadedValidator ? loadedValidator.version : "NOT LOADED"}`,
   );
 
   findConflicts();
@@ -90,7 +94,7 @@ export function activate(context: vscode.ExtensionContext): void {
       async () => {
         // updateSchema() returns the new schema version, or null on failure
         // (the error is already shown to the user in that case).
-        const version = await updateSchema(context);
+        const version = await schemaProvider.updateSchema(context);
         if (version !== null) {
           vscode.workspace.textDocuments.forEach((document) =>
             diagnosticProvider.validateDocument(document),
@@ -106,12 +110,17 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     // The provider functions have exactly the (document, position) signature
     // the providers call with, so they can be referenced directly.
-    vscode.languages.registerHoverProvider(selector, new HoverProvider()),
+    vscode.languages.registerHoverProvider(
+      selector,
+      // The schema provider is injected so the feature providers never reach
+      // the global singleton themselves (extension.ts is the composition root).
+      new HoverProvider(schemaProvider),
+    ),
     // Schema-driven completions: ':' and '"' re-trigger the popup when a
     // value is being typed after a key.
     vscode.languages.registerCompletionItemProvider(
       selector,
-      new CompletionItemProvider(),
+      new CompletionItemProvider(schemaProvider),
       ":",
       '"',
     ),
