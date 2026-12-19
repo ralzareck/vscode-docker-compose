@@ -161,12 +161,13 @@ git push --follow-tags
 │   ├── extension.ts                   # entry point: composition root — resolves the singletons,
 │   │                                  # injects the SchemaProvider, wires everything together
 │   ├── extensionConflicts.ts          # detects conflicting extensions (Docker, vscode-yaml, ...)
-│   ├── schemaProvider.ts              # SchemaProvider: schema lifecycle orchestration
+│   ├── schema/                        # VS schema handler
+│   │   ├── schemaCache.ts             # SchemaCache class: downloaded schema persisted in globalState
+│   │   ├── schema.ts                  # Schema class: parse schema JSON, read the bundled copy,
+│   │   │                              # hold the active schema object
+│   │   ├── validator.ts               # ValidatorService class: Ajv2020 compilation + active validator
+│   │   └── schemaProvider.ts          # SchemaProvider: schema lifecycle orchestration
 │   │                                  # + "Update Compose Schema" command
-│   ├── schema.ts                      # Schema class: parse schema JSON, read the bundled copy,
-│   │                                  # hold the active schema object
-│   ├── schemaCache.ts                 # SchemaCache class: downloaded schema persisted in globalState
-│   ├── validator.ts                   # ValidatorService class: Ajv2020 compilation + active validator
 │   ├── features/                      # VS Code-facing feature providers
 │   │   ├── completion/                # schema-driven IntelliSense (provider, constants, utils)
 │   │   ├── diagnostic/                # compose-file recognition + schema diagnostics
