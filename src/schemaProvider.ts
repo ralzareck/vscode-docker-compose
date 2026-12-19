@@ -22,7 +22,7 @@ import { getConfig } from "@src/lib/config";
 import { Logger } from "@src/lib/logger/logProvider";
 import { SchemaCache } from "@src/schemaCache";
 import { Schema } from "@src/schema";
-import { ValidatorService } from "@src/validator";
+import { ValidatorService, CompiledValidator } from "@src/validator";
 
 const logger = Logger.getInstance();
 
@@ -47,7 +47,7 @@ export class SchemaProvider {
    * The compiled validator, or null when no schema is loaded.
    * @returns The compiled validator or null.
    */
-  public getValidator(): ReturnType<ValidatorService["get"]> {
+  public getValidator(): CompiledValidator | null {
     return this.validatorService.get();
   }
 
@@ -55,7 +55,7 @@ export class SchemaProvider {
    * The currently active schema object, or null before a successful load.
    * @returns The active schema object or null.
    */
-  public getSchema(): ReturnType<Schema["get"]> {
+  public getSchema(): SchemaRoot | null {
     return this.schemaStore.get();
   }
 
