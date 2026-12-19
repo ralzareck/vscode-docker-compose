@@ -178,8 +178,8 @@
     "analyse:json": "npx fta-cli --config-path ./fta.json --format json ./src",
     "local:get-pkgs": "sh scripts/local-npm.sh get",
     "local:install": "sh scripts/local-npm.sh install",
-    "eslint": "eslint .",
-    "eslint:fix": "eslint . --fix"
+    "eslint": "eslint --max-warnings 0 .",
+    "eslint:fix": "eslint --max-warnings 0 . --fix"
   },
   "dependencies": {
     "ajv": "^8.17.1",
