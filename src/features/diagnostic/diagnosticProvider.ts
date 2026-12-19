@@ -31,7 +31,7 @@ export class DiagnosticProvider {
   private static _instance: DiagnosticProvider | undefined;
   private diagnostics: vscode.DiagnosticCollection;
 
-  constructor() {
+  private constructor() {
     this.diagnostics =
       vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   }

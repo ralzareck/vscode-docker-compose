@@ -26,7 +26,7 @@ export class Logger {
   private level: LogLevel;
   private outputChannel: vscode.LogOutputChannel;
 
-  constructor(name: string, level: LogLevel = LogLevel.Info) {
+  private constructor(name: string, level: LogLevel = LogLevel.Info) {
     this.name = name || "Extension";
     this.level = fromString(getConfig("logLevel", toString(level)));
     this.outputChannel = vscode.window.createOutputChannel(this.name, {

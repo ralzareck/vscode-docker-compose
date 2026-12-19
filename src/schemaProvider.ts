@@ -31,7 +31,7 @@ export class SchemaProvider {
   private schemaStore: Schema;
   private validatorService: ValidatorService;
 
-  constructor() {
+  private constructor() {
     this.schemaStore = new Schema();
     this.validatorService = new ValidatorService();
   }
