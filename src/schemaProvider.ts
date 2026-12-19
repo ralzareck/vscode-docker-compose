@@ -28,8 +28,8 @@ const logger = Logger.getInstance();
 
 export class SchemaProvider {
   private static _instance: SchemaProvider;
-  private schemaStore: Schema;
-  private validatorService: ValidatorService;
+  private readonly schemaStore: Schema;
+  private readonly validatorService: ValidatorService;
 
   private constructor() {
     this.schemaStore = new Schema();

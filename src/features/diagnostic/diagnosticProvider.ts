@@ -31,7 +31,7 @@ const logger = Logger.getInstance();
 
 export class DiagnosticProvider {
   private static _instance: DiagnosticProvider | undefined;
-  private diagnostics: vscode.DiagnosticCollection;
+  private readonly diagnostics: vscode.DiagnosticCollection;
 
   private constructor() {
     this.diagnostics =
