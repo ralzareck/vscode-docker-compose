@@ -8,6 +8,7 @@
  * in @src/schemaProvider.
  */
 import { Ajv2020 } from "ajv/dist/2020";
+import { describeError } from "@src/lib/errors/describeError";
 import { AJV_OPTIONS } from "@src/lib/constants";
 import { SchemaRoot } from "@src/lib/schemaLookup";
 import { Logger } from "@src/lib/logger/logProvider";
@@ -62,9 +63,7 @@ export class ValidatorService {
       logger.debug(`Compiled ${label} schema (${compiled.version})`);
       return compiled;
     } catch (error) {
-      logger.error(
-        `Cannot compile ${label} schema: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      logger.error(`Cannot compile ${label} schema: ${describeError(error)}`);
       return null;
     }
   }

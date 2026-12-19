@@ -17,6 +17,7 @@ import {
   getDownloadError,
   DownloadErrorCodes,
 } from "@src/lib/errors/downloadErrors";
+import { describeError } from "@src/lib/errors/describeError";
 import { getConfig } from "@src/lib/config";
 
 import { Logger } from "@src/lib/logger/logProvider";
@@ -144,7 +145,7 @@ export class SchemaProvider {
         } else if (downloadType === DownloadErrorCodes.TRANSPORT) {
           const codeSuffix = downloadType ? ` [${downloadType}]` : "";
           logger.error(
-            `Schema download from ${url} failed: ${error instanceof Error ? error.message : String(error)}${codeSuffix}`,
+            `Schema download from ${url} failed: ${describeError(error)}${codeSuffix}`,
           );
           // Parser-level errors ("Parse Error", HPE_* codes) typically mean a
           // proxy, VPN or TLS-inspecting antivirus intercepted the connection.
@@ -152,7 +153,7 @@ export class SchemaProvider {
           const proxyHint =
             " This usually means a proxy, VPN or antivirus is intercepting the connection.";
           await vscode.window.showErrorMessage(
-            `Docker Compose Syntax: could not fetch schema from ${url}: ${error instanceof Error ? error.message : String(error)}.${proxyHint} Validation keeps using the bundled schema.`,
+            `Docker Compose Syntax: could not fetch schema from ${url}: ${describeError(error)}.${proxyHint} Validation keeps using the bundled schema.`,
           );
         }
       }

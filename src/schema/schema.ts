@@ -10,6 +10,7 @@
 import * as fs from "fs";
 import * as vscode from "vscode";
 import { SchemaRoot } from "@src/lib/schemaLookup";
+import { describeError } from "@src/lib/errors/describeError";
 import { Logger } from "@src/lib/logger/logProvider";
 
 const logger = Logger.getInstance();
@@ -70,9 +71,7 @@ export class Schema {
         ),
       );
     } catch (error) {
-      logger.error(
-        `Cannot load bundled schema: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      logger.error(`Cannot load bundled schema: ${describeError(error)}`);
       return null;
     }
   }

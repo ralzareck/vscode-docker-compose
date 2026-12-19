@@ -9,6 +9,7 @@ import * as YAML from "yaml";
 
 import { isComposeDocument, isTooLarge, getConfig } from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
+import { describeError } from "@src/lib/errors/describeError";
 import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
 
 import {
@@ -91,7 +92,7 @@ export class DiagnosticProvider {
     } catch (error) {
       // An unexpected failure must neither escape into the VS Code event
       // dispatcher nor leave diagnostics from an older version of the text.
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = describeError(error);
       logger.error(`${document.uri.fsPath}: validation failed: ${detail}`);
       this.diagnostics.delete(document.uri);
       return;
@@ -129,7 +130,7 @@ export class DiagnosticProvider {
         this.makeDiagnostic(
           document,
           new vscode.Range(0, 0, 1, 0),
-          `Invalid YAML: ${error instanceof Error ? error.message : String(error)}`,
+          `Invalid YAML: ${describeError(error)}`,
         ),
       ];
     }
@@ -174,7 +175,7 @@ export class DiagnosticProvider {
         this.makeDiagnostic(
           document,
           new vscode.Range(0, 0, 1, 0),
-          `Cannot validate: ${error instanceof Error ? error.message : String(error)}`,
+          `Cannot validate: ${describeError(error)}`,
         ),
       ];
     }
