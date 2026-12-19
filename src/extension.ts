@@ -39,8 +39,9 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   schemaProvider.loadValidator(context);
+  const loadedValidator = schemaProvider.getValidator();
   logger.info(
-    `Extension activated, schema: ${schemaProvider.getValidator() ? schemaProvider.getValidator()?.version : "NOT LOADED"}`,
+    `Extension activated, schema: ${loadedValidator ? loadedValidator.version : "NOT LOADED"}`,
   );
 
   findConflicts();
