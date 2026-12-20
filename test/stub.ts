@@ -59,6 +59,14 @@ export function fakeDoc(
         }
         return { line: lo, character: offset - lineStarts[lo] };
       },
+      offsetAt(position: { line: number; character: number }) {
+        const line = Math.min(Math.max(position.line, 0), lines.length - 1);
+        const character = Math.min(
+          Math.max(position.character, 0),
+          lines[line]?.length ?? 0,
+        );
+        return (lineStarts[line] ?? 0) + character;
+      },
     },
     overrides,
   ) as unknown as TextDocument;

@@ -110,3 +110,72 @@ export function pathAtOffset(
   }
   return path;
 }
+
+/**
+ * The deepest AST node at (or next to) a cursor offset, mirroring the
+ * pathAtOffset() walk. Unlike pathAtOffset(), it also handles offsets in the
+ * gap between a key and its value — where a YAML tag token (`!override`,
+ * `!reset`) lives: those sit AFTER the key's range and BEFORE the value's
+ * content range, so neither contains them (the `yaml` package excludes tag
+ * tokens from node ranges). Such offsets resolve to the pair's value node,
+ * whose `.tag` the hover provider documents.
+ * @param yamlDoc The parsed YAML document.
+ * @param offset The offset to find the node for.
+ * @returns The node at the offset, or null when the offset is outside the document.
+ */
+export function nodeAtOffset(
+  yamlDoc: YAML.Document.Parsed,
+  offset: number,
+): ParsedNode | null {
+  let node: ParsedNode | null | undefined = yamlDoc.contents;
+  if (!node || !inRange(node, offset)) {
+    return null;
+  }
+  let guard = 0;
+  while (node && guard++ < 200) {
+    if (node instanceof YAMLMap) {
+      let descended = false;
+      for (const pair of node.items) {
+        if (pair.key && inRange(pair.key, offset)) {
+          return pair.key;
+        }
+        if (pair.value && inRange(pair.value, offset)) {
+          node = pair.value;
+          descended = true;
+          break;
+        }
+        // Key-to-value gap (tag token or the whitespace after `key:`):
+        // report the value node so its tag is reachable.
+        if (
+          pair.key &&
+          pair.value &&
+          Array.isArray(pair.key.range) &&
+          Array.isArray(pair.value.range) &&
+          offset > pair.key.range[1] &&
+          offset <= pair.value.range[pair.value.range.length - 1]
+        ) {
+          return pair.value;
+        }
+      }
+      if (!descended) {
+        return node;
+      }
+    } else if (node instanceof YAMLSeq) {
+      let descended = false;
+      for (const item of node.items) {
+        if (item && inRange(item, offset)) {
+          node = item;
+          descended = true;
+          break;
+        }
+      }
+      if (!descended) {
+        return node;
+      }
+    } else {
+      // Scalar: nothing left to descend into.
+      return node;
+    }
+  }
+  return node;
+}
