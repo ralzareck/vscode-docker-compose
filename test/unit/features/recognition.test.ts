@@ -37,7 +37,7 @@ vi.mock("vscode", async () => {
   return createVscodeStub();
 });
 
-const repo = path.resolve(__dirname, "..", "..");
+const repo = path.resolve(__dirname, "..", "..", "..");
 
 const badUnknownProp = "services:\n  web:\n    image: nginx\n    imag: bad\n";
 

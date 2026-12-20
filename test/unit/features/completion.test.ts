@@ -13,7 +13,7 @@ import * as path from "path";
 import { SchemaProvider } from "@src/schema/schemaProvider";
 import { CompletionItemProvider } from "@src/features/completion/completionProvider";
 
-const repo = path.join(__dirname, "..", "..");
+const repo = path.join(__dirname, "..", "..", "..");
 
 // src/completionProvider pulls in ./logging and ./hover, which read the
 // vscode configuration: the shared mock (get -> "INFO") is installed by the

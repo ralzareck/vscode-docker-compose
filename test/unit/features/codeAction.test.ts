@@ -22,7 +22,7 @@ vi.mock("vscode", async () => {
   return createVscodeStub();
 });
 
-const repo = path.resolve(__dirname, "..", "..");
+const repo = path.resolve(__dirname, "..", "..", "..");
 
 // Documents with a top-level `version:` key at various positions, plus one
 // without (the other diagnostics must not trigger the fix).

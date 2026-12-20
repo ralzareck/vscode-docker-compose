@@ -19,7 +19,7 @@ import {
   type SchemaRoot,
 } from "@src/lib/schemaLookup";
 
-const repo = path.join(__dirname, "..", "..");
+const repo = path.join(__dirname, "..", "..", "..");
 
 /** The real bundled schema, as the extension loads it. */
 const composeSchema: SchemaRoot = JSON.parse(
