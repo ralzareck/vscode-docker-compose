@@ -1,8 +1,9 @@
 /**
  * VS Code hover provider: shows documentation for Compose keys and values.
  *
- * Owns the per-document YAML AST cache (hovers fire on every cursor move,
- * so parsed documents are reused) and delegates the pure logic to @src/lib:
+ * Reuses the per-document YAML AST cache from @src/lib/yaml/yamlDocs (hovers
+ * fire on every cursor move, so parsed documents are shared with completion
+ * and symbols) and delegates the pure logic to @src/lib:
  * cursor path resolution (@src/lib/yaml/yamlPath), schema lookup
  * (@src/lib/schemaLookup) and Markdown rendering (@src/features/hover/hoverUtils).
  * The active schema comes from the SchemaProvider injected by extension.ts.

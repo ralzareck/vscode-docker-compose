@@ -18,7 +18,9 @@ import {
 } from "@src/lib/logger/logLevels";
 
 /**
- *
+ * Leveled logger backed by a vscode LogOutputChannel: one shared instance
+ * (Logger.getInstance()) writes to the channel created for the extension,
+ * honouring the dockerComposeSyntax.logLevel setting on every call.
  */
 export class Logger {
   private static _instance: Logger | undefined;
@@ -90,10 +92,9 @@ export class Logger {
   }
 
   /**
-   * Update log level from VS Code configuration
-   * @param configSection - The configuration section (e.g., 'myExtension')
-   * @param configKey - The configuration key for log level (default: 'logLevel')
-   * @param defaultLevel - Default level if config is not found (default: 'info')
+   * Update the level from the dockerComposeSyntax.logLevel setting, falling
+   * back to the given default when the setting is unreadable.
+   * @param defaultLevel - Default level if the config is not found (default: 'INFO')
    */
   setLevelFromConfig(defaultLevel: StringLogLevels = "INFO"): void {
     try {
