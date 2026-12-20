@@ -31,7 +31,7 @@ vi.mock("vscode", async () => {
   return createVscodeStub();
 });
 
-const repo = path.resolve(__dirname, "..", "..");
+const repo = path.resolve(__dirname, "..", "..", "..");
 
 /** Sample compose file exercising anchors, merge keys and both tags. */
 const TEXT = `services:

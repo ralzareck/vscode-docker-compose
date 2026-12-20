@@ -31,7 +31,7 @@ vi.mock("vscode", async () => {
   return createVscodeStub();
 });
 
-const repo = path.resolve(__dirname, "..", "..");
+const repo = path.resolve(__dirname, "..", "..", "..");
 
 // Test documents derived from the valid sample, each violating one rule.
 const badType = SAMPLE_EXTENSION.replace(

@@ -19,7 +19,7 @@ import * as oniguruma from "vscode-oniguruma";
 
 import { SAMPLE_GRAMMAR_TEST } from "@test/samples";
 
-const repo = path.join(__dirname, "..", "..");
+const repo = path.join(__dirname, "..", "..", "..");
 
 /**
  * Load both grammars into a Registry (getInjections — not `injections` — is

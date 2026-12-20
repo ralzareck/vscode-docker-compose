@@ -19,7 +19,7 @@ import { getNodeTypes, getNodeAllowedValues } from "@src/lib/nodeLookup";
 import { buildHoverText } from "@src/features/hover/hoverUtils";
 import { SAMPLE_HOVER } from "@test/samples";
 
-const repo = path.join(__dirname, "..", "..");
+const repo = path.join(__dirname, "..", "..", "..");
 
 // The real bundled schema is used, so $defs/$ref/oneOf resolution is tested.
 const schema = JSON.parse(
