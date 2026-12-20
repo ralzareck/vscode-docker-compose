@@ -116,6 +116,56 @@ export class DocumentSymbol {
   }
 }
 
+/** A single text edit produced by a WorkspaceEdit (mock of vscode.TextEdit). */
+export class TextEdit {
+  range: Range;
+  newText: string;
+  constructor(range: Range, newText: string) {
+    this.range = range;
+    this.newText = newText;
+  }
+}
+
+/**
+ * Mock of vscode.WorkspaceEdit: records delete()/replace() calls per URI so
+ * tests can inspect the edits a code action would perform via get(uri).
+ */
+export class WorkspaceEdit {
+  private readonly edits = new Map<string, TextEdit[]>();
+
+  delete(uri: { toString(): string }, range: Range): void {
+    this.push(uri, new TextEdit(range, ""));
+  }
+
+  replace(uri: { toString(): string }, range: Range, newText: string): void {
+    this.push(uri, new TextEdit(range, newText));
+  }
+
+  /** The edits recorded for a URI (empty array when there are none). */
+  get(uri: { toString(): string }): TextEdit[] {
+    return this.edits.get(uri.toString()) ?? [];
+  }
+
+  private push(uri: { toString(): string }, edit: TextEdit): void {
+    const key = uri.toString();
+    const list = this.edits.get(key) ?? [];
+    list.push(edit);
+    this.edits.set(key, list);
+  }
+}
+
+/** Mock of vscode.CodeAction: a titled quick fix with an optional edit. */
+export class CodeAction {
+  title: string;
+  kind: unknown;
+  edit?: WorkspaceEdit;
+  isPreferred?: boolean;
+  constructor(title: string, kind?: unknown) {
+    this.title = title;
+    this.kind = kind;
+  }
+}
+
 // --- The stub itself --------------------------------------------------------
 
 /** LogOutputChannel look-alike: level methods record in one uniform stream. */
@@ -168,8 +218,12 @@ export function createVscodeStub(
     MarkdownString,
     CompletionItem,
     DocumentSymbol,
+    TextEdit,
+    WorkspaceEdit,
+    CodeAction,
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
+    CodeActionKind: { QuickFix: "quickfix" },
     CompletionItemKind: { Property: 9, Keyword: 13, EnumMember: 19, Value: 11 },
     SymbolKind: { Object: 18, Property: 6 },
     languages: {
@@ -182,6 +236,10 @@ export function createVscodeStub(
       registerHoverProvider: () => ({ dispose() {} }),
       registerCompletionItemProvider: () => ({ dispose() {} }),
       registerDocumentSymbolProvider: () => ({ dispose() {} }),
+      // Both spellings: the code registers via the plural name (the one
+      // @types/vscode 1.102 declares), the singular is the modern runtime name.
+      registerCodeActionProvider: () => ({ dispose() {} }),
+      registerCodeActionsProvider: () => ({ dispose() {} }),
     },
     workspace: {
       onDidOpenTextDocument: () => ({ dispose() {} }),

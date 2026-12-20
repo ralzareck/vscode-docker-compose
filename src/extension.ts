@@ -23,6 +23,7 @@ import { HoverProvider } from "@src/features/hover/hoverProvider";
 import { CompletionItemProvider } from "@src/features/completion/completionProvider";
 import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
+import { CodeActionProvider } from "@src/features/codeaction/codeActionProvider";
 
 import { Logger } from "@src/lib/logger/logProvider";
 
@@ -127,6 +128,14 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerDocumentSymbolProvider(
       selector,
       new DocumentSymbolProvider(),
+    ),
+    // Quick fixes for this extension's diagnostics (e.g. removing the
+    // obsolete `version` key) from the light-bulb / "Quick Fix" menu.
+    // (registerCodeActionsProvider is the name @types/vscode 1.102 declares;
+    // at runtime it is the same registration as registerCodeActionProvider.)
+    vscode.languages.registerCodeActionsProvider(
+      selector,
+      new CodeActionProvider(),
     ),
   );
 
