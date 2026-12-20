@@ -3,6 +3,8 @@
  * those fire on every cursor move, so each document keeps ONE parsed document
  * (keyed by URI, replaced when the document version changes, removed when the
  * document closes) instead of being re-parsed on every request.
+ *
+ * One YamlDocCache instance is shared through YamlDocCache.getInstance().
  */
 import * as vscode from "vscode";
 import * as YAML from "yaml";
@@ -15,48 +17,92 @@ interface CachedDoc {
   doc: YAML.Document.Parsed | null;
 }
 
-/** Parsed YAML ASTs keyed by document URI (one entry per open document). */
-const yamlDocCache = new Map<string, CachedDoc>();
+export class YamlDocCache {
+  private static _instance: YamlDocCache | undefined;
 
-/**
- * Drop the cached YAML AST for a document. Only needed when the document
- * closes: edits bump the version, which getYamlDoc() already detects.
- */
-export function invalidateYamlDoc(document: vscode.TextDocument): void {
-  yamlDocCache.delete(document.uri.toString());
+  /** Parsed YAML ASTs keyed by document URI (one entry per open document). */
+  private readonly entries = new Map<string, CachedDoc>();
+
+  public static getInstance(): YamlDocCache {
+    if (!YamlDocCache._instance) {
+      YamlDocCache._instance = new YamlDocCache();
+    }
+    return YamlDocCache._instance;
+  }
+
+  /**
+   * Drop every cached AST. Not needed in normal operation (entries are
+   * invalidated per document); useful for tests and memory pressure.
+   */
+  public clear(): void {
+    this.entries.clear();
+  }
+
+  /**
+   * Drop the cached YAML AST for a document. Only needed when the document
+   * closes: edits bump the version, which get() already detects.
+   * @param document The document whose AST should be dropped.
+   */
+  public invalidate(document: vscode.TextDocument): void {
+    this.entries.delete(document.uri.toString());
+  }
+
+  /**
+   * Parse (or fetch from cache) the YAML AST for a document. Hovers and
+   * completions fire on every cursor move, so each document keeps ONE cache
+   * entry (keyed by URI) that is replaced when the document version changes,
+   * and removed when the document closes (invalidate()), so the cache holds
+   * at most one AST per open document. Very large files are not parsed at
+   * all (same limit as validation).
+   * @param document The document to parse.
+   * @returns The parsed YAML document, or null on parse failure or oversized file.
+   */
+  public get(document: vscode.TextDocument): YAML.Document.Parsed | null {
+    const key = document.uri.toString();
+    const cached = this.entries.get(key);
+    if (cached && cached.version === document.version) {
+      return cached.doc;
+    }
+    const text = document.getText();
+    if (isTooLarge(text)) {
+      this.entries.delete(key);
+      return null;
+    }
+    let yamlDoc: YAML.Document.Parsed | null;
+    try {
+      // merge: true keeps the AST consistent with validation (see
+      // @src/features/diagnostic/diagnosticProvider).
+      yamlDoc = YAML.parseDocument(text, {
+        keepSourceTokens: true,
+        merge: true,
+      });
+    } catch {
+      yamlDoc = null;
+    }
+    this.entries.set(key, { version: document.version, doc: yamlDoc });
+    return yamlDoc;
+  }
 }
 
+const yamlDocCache = YamlDocCache.getInstance();
+
 /**
- * Parse (or fetch from cache) the YAML AST for a document. Hovers and
- * completions fire on every cursor move, so each document keeps ONE cache
- * entry (keyed by URI) that is replaced when the document version changes,
- * and removed when the document closes (invalidateYamlDoc), so the cache
- * holds at most one AST per open document. Very large files are not parsed
- * at all (same limit as validation).
+ * Parse (or fetch from cache) the YAML AST for a document through the shared
+ * cache. Kept as a free function because the cache is a pure lib utility the
+ * providers call on every request.
  * @param document The document to parse.
  * @returns The parsed YAML document, or null on parse failure or oversized file.
  */
 export function getYamlDoc(
   document: vscode.TextDocument,
 ): YAML.Document.Parsed | null {
-  const key = document.uri.toString();
-  const cached = yamlDocCache.get(key);
-  if (cached && cached.version === document.version) {
-    return cached.doc;
-  }
-  const text = document.getText();
-  if (isTooLarge(text)) {
-    yamlDocCache.delete(key);
-    return null;
-  }
-  let yamlDoc: YAML.Document.Parsed | null;
-  try {
-    // merge: true keeps the AST consistent with validation (see
-    // @src/features/diagnostic/diagnosticProvider).
-    yamlDoc = YAML.parseDocument(text, { keepSourceTokens: true, merge: true });
-  } catch {
-    yamlDoc = null;
-  }
-  yamlDocCache.set(key, { version: document.version, doc: yamlDoc });
-  return yamlDoc;
+  return yamlDocCache.get(document);
+}
+
+/**
+ * Drop the shared cache's entry for a document (called on document close).
+ * @param document The document that closed.
+ */
+export function invalidateYamlDoc(document: vscode.TextDocument): void {
+  yamlDocCache.invalidate(document);
 }
