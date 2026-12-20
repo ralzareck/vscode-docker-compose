@@ -66,9 +66,22 @@ export class Position {
 export class Range {
   start: Position;
   end: Position;
-  constructor(a: Position, b: Position) {
-    this.start = a;
-    this.end = b;
+  // Faithful to vscode.Range, which accepts either two Positions or four
+  // numbers (startLine, startCharacter, endLine, endCharacter) — the lib
+  // fallback in rangeFromOffsets() uses the 4-number form.
+  constructor(
+    a: Position | number,
+    b: Position | number,
+    c?: number,
+    d?: number,
+  ) {
+    if (typeof a === "number") {
+      this.start = new Position(a, b as number);
+      this.end = new Position(c ?? 0, d ?? 0);
+    } else {
+      this.start = a;
+      this.end = b as Position;
+    }
   }
 }
 
