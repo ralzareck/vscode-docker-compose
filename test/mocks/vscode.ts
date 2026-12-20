@@ -42,6 +42,15 @@ export const statusBarItems: Array<{
   hide(): void;
   dispose(): void;
 }> = [];
+/** Command handlers registered with commands.registerCommand(), by id. */
+export const registeredCommands = new Map<string, () => unknown>();
+/** Commands executed via commands.executeCommand(), with their arguments. */
+export const executedCommands: Array<{ command: string; args: unknown[] }> = [];
+/** Content providers registered per URI scheme (TextDocumentContentProvider). */
+export const contentProviders = new Map<string, unknown>();
+/** Transient messages shown via window.setStatusBarMessage(). */
+export const statusBarMessages: Array<{ message: string; timeout?: number }> =
+  [];
 
 // --- Minimal stand-ins for the vscode classes the source code constructs ----
 
@@ -175,6 +184,87 @@ export class CodeAction {
   }
 }
 
+/** Mock of vscode.EventEmitter: records listeners so tests can observe fire(). */
+export class EventEmitter<T> {
+  private listeners: Array<(value: T) => unknown> = [];
+
+  public readonly event = (listener: (value: T) => unknown) => {
+    this.listeners.push(listener);
+    return {
+      dispose: () => {
+        this.listeners = this.listeners.filter((l) => l !== listener);
+      },
+    };
+  };
+
+  public fire(value: T): void {
+    this.listeners.forEach((listener) => listener(value));
+  }
+
+  public dispose(): void {
+    this.listeners = [];
+  }
+}
+
+/** Shape of a mocked vscode.Uri: structurally compatible with the real one. */
+interface MockUri {
+  scheme: string;
+  authority: string;
+  path: string;
+  query: string;
+  fragment: string;
+  fsPath: string;
+  with(change: {
+    scheme?: string;
+    authority?: string;
+    path?: string;
+    query?: string | null;
+    fragment?: string;
+  }): MockUri;
+  toJSON(): string;
+  toString(): string;
+}
+
+/**
+ * Minimal vscode.Uri look-alike: parse() builds a structurally compatible
+ * object (the fields tests and source code actually read); with() is a rough
+ * approximation (re-parses a rebuilt string) since no test needs its exact
+ * semantics.
+ */
+export const Uri = {
+  parse(value: string): MockUri {
+    const [withoutQuery, query = ""] = value.split("?");
+    const scheme = withoutQuery.split(":")[0] ?? "";
+    const authorityAndPath = withoutQuery.split("://")[1] ?? "";
+    const path = authorityAndPath.split("/").slice(1).join("/");
+    const authority =
+      path === authorityAndPath ? "" : (authorityAndPath.split("/")[0] ?? "");
+    return {
+      scheme,
+      authority,
+      path,
+      query,
+      fragment: "",
+      fsPath: path,
+      with: (change: Record<string, string | null>): MockUri => {
+        const merge = (part: string | null | undefined, fallback: string) =>
+          part === null ? "" : (part ?? fallback);
+        const rebuilt = [
+          merge(change.scheme, scheme),
+          "://",
+          merge(change.authority, authority),
+          "/",
+          merge(change.path, path),
+          query || change.query ? `?${merge(change.query, query)}` : "",
+        ].join("");
+        return Uri.parse(rebuilt);
+      },
+      toJSON: () => value,
+      toString: () => value,
+    };
+  },
+};
+
 // --- The stub itself --------------------------------------------------------
 
 /** LogOutputChannel look-alike: level methods record in one uniform stream. */
@@ -235,6 +325,8 @@ export function createVscodeStub(
     TextEdit,
     WorkspaceEdit,
     CodeAction,
+    EventEmitter,
+    Uri,
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
     DiagnosticTag: { Unnecessary: 1, Deprecated: 2 },
     CodeActionKind: { QuickFix: "quickfix" },
@@ -254,6 +346,7 @@ export function createVscodeStub(
       // @types/vscode 1.102 declares), the singular is the modern runtime name.
       registerCodeActionProvider: () => ({ dispose() {} }),
       registerCodeActionsProvider: () => ({ dispose() {} }),
+      setTextDocumentLanguage: async () => {},
     },
     workspace: {
       onDidOpenTextDocument: () => ({ dispose() {} }),
@@ -265,6 +358,13 @@ export function createVscodeStub(
       },
       textDocuments,
       getConfiguration: () => ({ get }),
+      registerTextDocumentContentProvider: (
+        scheme: string,
+        provider: unknown,
+      ) => {
+        contentProviders.set(scheme, provider);
+        return { dispose() {} };
+      },
     },
     extensions: {
       onDidChange: () => ({ dispose() {} }),
@@ -279,7 +379,15 @@ export function createVscodeStub(
         return extension;
       },
     },
-    commands: { registerCommand: () => ({ dispose() {} }) },
+    commands: {
+      registerCommand: (id: string, handler: () => unknown) => {
+        registeredCommands.set(id, handler);
+        return { dispose() {} };
+      },
+      executeCommand: async (command: string, ...args: unknown[]) => {
+        executedCommands.push({ command, args });
+      },
+    },
     window: {
       showErrorMessage: async () => {},
       showWarningMessage: (message: string) => {
@@ -287,6 +395,10 @@ export function createVscodeStub(
         return Promise.resolve();
       },
       showInformationMessage: async () => {},
+      setStatusBarMessage: (message: string, timeout?: number) => {
+        statusBarMessages.push({ message, timeout });
+        return { dispose() {} };
+      },
       createOutputChannel,
       // Runs the task immediately; tests mock the work (e.g. fetchJson).
       withProgress: (

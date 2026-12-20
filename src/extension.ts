@@ -25,6 +25,11 @@ import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
 import { CodeActionProvider } from "@src/features/codeaction/codeActionProvider";
 import { SchemaStatusBar } from "@src/features/statusbar/schemaStatusBar";
+import {
+  SchemaViewer,
+  SCHEMA_SCHEME,
+  schemaUri,
+} from "@src/schema/schemaViewer";
 
 import { Logger } from "@src/lib/logger/logProvider";
 
@@ -52,12 +57,40 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(statusBar);
   statusBar.update(loadedValidator);
 
+  // Read-only viewer for the schema content under the custom compose-schema:
+  // scheme (the (json) status bar item opens it); refreshes in place when the
+  // schema changes.
+  const schemaViewer = new SchemaViewer();
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(
+      SCHEMA_SCHEME,
+      schemaViewer,
+    ),
+    schemaViewer,
+  );
+  // Feed the viewer right away: VS Code restores an open compose-schema:
+  // tab after a window reload, and it would otherwise show empty content
+  // until the user clicks the status bar item again.
+  schemaViewer.setSchema(schemaProvider.getSchema());
+
   // Auto-update: refresh a stale downloaded schema in the background (opt-in,
   // dockerComposeSyntax.autoUpdateDays). Not awaited so activation is never
   // delayed; when a fresh schema lands, every open document is re-validated.
   void schemaProvider.autoUpdateIfStale(context).then((version) => {
     if (version !== null) {
+      // Keep the status bar and an already-open schema viewer in sync.
       statusBar.update(schemaProvider.getValidator());
+      schemaViewer.setSchema(schemaProvider.getSchema());
+      // The update happened in the background: say so only when the user
+      // actually has the viewer open (its content just changed under their
+      // eyes). A transient status bar message, not a modal popup — and
+      // nothing at all when no viewer is open.
+      if (schemaViewer.isOpen()) {
+        vscode.window.setStatusBarMessage(
+          `Docker Compose Syntax: schema auto-updated to ${version}`,
+          10_000,
+        );
+      }
       vscode.workspace.textDocuments.forEach((document) =>
         diagnosticProvider.validateDocument(document),
       );
@@ -113,7 +146,9 @@ export function activate(context: vscode.ExtensionContext): void {
         // (the error is already shown to the user in that case).
         const version = await schemaProvider.updateSchema(context);
         if (version !== null) {
+          // Keep the status bar and an already-open schema viewer in sync.
           statusBar.update(schemaProvider.getValidator());
+          schemaViewer.setSchema(schemaProvider.getSchema());
           vscode.workspace.textDocuments.forEach((document) =>
             diagnosticProvider.validateDocument(document),
           );
@@ -125,6 +160,33 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand("docker-compose-syntax.showOutput", () =>
       logger.getChannel().show(true),
+    ),
+    // Open the read-only schema viewer (the (json) status bar item points
+    // here). Rejected when no schema is loaded: validation, hover and
+    // completion are disabled then anyway.
+    vscode.commands.registerCommand(
+      "docker-compose-syntax.showSchema",
+      async () => {
+        const schema = schemaProvider.getSchema();
+        if (!schema) {
+          await vscode.window.showInformationMessage(
+            "Docker Compose Syntax: no schema is loaded; validation is disabled.",
+          );
+          return;
+        }
+        // Serving from memory: an already-open viewer refreshes in place.
+        schemaViewer.setSchema(schema);
+        const uri = schemaUri();
+        await vscode.commands.executeCommand("vscode.open", uri);
+        // Custom-scheme documents open as plain text: set the JSON language
+        // so highlighting and folding apply.
+        const document = vscode.workspace.textDocuments.find(
+          (candidate) => candidate.uri.toString() === uri.toString(),
+        );
+        if (document && document.languageId !== "json") {
+          await vscode.languages.setTextDocumentLanguage(document, "json");
+        }
+      },
     ),
     // The provider functions have exactly the (document, position) signature
     // the providers call with, so they can be referenced directly.
