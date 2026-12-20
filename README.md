@@ -45,6 +45,8 @@ The extension validates compose files against the official [compose-spec JSON sc
 - YAML syntax errors are reported first and stop schema validation until fixed.
 - YAML merge keys (`<<: *anchor`) are resolved before validation, so anchored `x-` extension blocks are validated as if merged (like Docker Compose does).
 - The obsolete top-level `version:` key gets a Warning (Docker Compose ignores it); disable it with `dockerComposeSyntax.warnObsoleteVersion`. A quick fix (light-bulb / "Quick Fix" menu) removes the whole line for you.
+- **Hover** documentation comes from the same schema: the key path under the cursor is resolved through `$ref` / `oneOf` and rendered with the official description, type and allowed values. Hovering a Compose merge tag (`!override`, `!reset`) explains how the value behaves when anchors are merged.
+- **Navigation for YAML anchors**: Go to Definition on a `*anchor` alias (including `<<: *anchor`) jumps to the `&anchor` definition, and Find All References on an anchor lists every alias use — real compose files share service config through anchors, and Compose itself offers no navigation for them.
 - Only real documents are validated (`file`, `untitled`, `vscode-remote`): read-only views such as git diffs are skipped, and files larger than 2 MB are skipped with their previous diagnostics cleared.
 - Jinja templates (`*.yaml.j2`) are highlighted but **not** validated: template syntax (`{% if %}`, `{{ var }}`) is not valid YAML, so every real template would be covered in errors.
 - A bundled copy of the schema is used offline; the command **Docker Compose Syntax: Update Compose Schema** downloads a fresh copy from `dockerComposeSyntax.schemaUrl` and caches it. The URL is a machine-scoped setting (user or remote settings only, never workspace settings), and if a cached schema fails to compile the bundled one is used as fallback. The status bar shows which copy is active (bundled or downloaded); clicking it runs the update command, and the item next to it opens a read-only view of the active schema content (always in sync: it refreshes when the schema is updated). With `dockerComposeSyntax.autoUpdateDays`, a downloaded schema older than that many days is refreshed automatically at activation (a brief status bar notice confirms it when the schema viewer is open).
@@ -172,9 +174,12 @@ git push --follow-tags
 │   │   └── schemaProvider.ts          # SchemaProvider: schema lifecycle orchestration
 │   │                                  # + "Update Compose Schema" command
 │   ├── features/                      # VS Code-facing feature providers
+│   │   ├── codeaction/                # quick fixes (e.g. remove the obsolete `version:` key)
 │   │   ├── completion/                # schema-driven IntelliSense (provider, constants, utils)
+│   │   ├── definition/                # definition & references for YAML anchors/aliases
 │   │   ├── diagnostic/                # compose-file recognition + schema diagnostics
 │   │   ├── hover/                     # hover documentation (provider + Markdown rendering)
+│   │   ├── statusbar/                 # active-schema status bar items (source + viewer)
 │   │   └── symbol/                    # document symbols for Outline/breadcrumbs
 │   └── lib/                           # shared logic and infrastructure
 │       ├── config.ts                  # `dockerComposeSyntax.*` settings access
@@ -187,14 +192,17 @@ git push --follow-tags
 │       │                              # (download error taxonomy), describeError.ts (caught errors)
 │       ├── logger/                    # LogOutputChannel-based logging (provider, levels, types)
 │       └── yaml/                      # yamlAst.ts (node/range helpers), yamlDocs.ts (per-document
-│                                      # AST cache), yamlPath.ts (key path under the cursor)
+│                                      # AST cache), yamlPath.ts (key path / node under the
+│                                      # cursor), yamlAnchors.ts (anchors & aliases),
+│                                      # yamlTags.ts (merge tag documentation)
 ├── test/                              # Vitest suite, runs on the TypeScript sources directly
 │   ├── stub.ts                        # fake vscode.Uri / TextDocument doubles
 │   ├── samples.ts                     # shared sample documents
 │   ├── mocks/                         # vscode.ts: shared vi.mock("vscode") factory + observable state
 │   └── unit/                          # one file per area: extension (activation), diagnostic
 │                                      # (validation), recognition, completion, download, errors,
-│                                      # grammar, hover, symbol
+│                                      # grammar, hover, symbol, definition (anchors/aliases),
+│                                      # schemaViewer, autoUpdate
 ├── dist/                              # compiled JavaScript (tsc + esbuild output, generated)
 ├── esbuild.config.mts                 # bundle script (dist/extension.cjs)
 ├── eslint.config.mts                  # ESLint flat config (+ Prettier)

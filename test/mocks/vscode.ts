@@ -72,6 +72,16 @@ export class Range {
   }
 }
 
+/** Mock of vscode.Location: a URI plus the target range. */
+export class Location {
+  uri: unknown;
+  range: Range;
+  constructor(uri: unknown, range: Range) {
+    this.uri = uri;
+    this.range = range;
+  }
+}
+
 export class Diagnostic {
   range: Range;
   message: string;
@@ -325,6 +335,7 @@ export function createVscodeStub(
     TextEdit,
     WorkspaceEdit,
     CodeAction,
+    Location,
     EventEmitter,
     Uri,
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
@@ -342,6 +353,8 @@ export function createVscodeStub(
       registerHoverProvider: () => ({ dispose() {} }),
       registerCompletionItemProvider: () => ({ dispose() {} }),
       registerDocumentSymbolProvider: () => ({ dispose() {} }),
+      registerDefinitionProvider: () => ({ dispose() {} }),
+      registerReferenceProvider: () => ({ dispose() {} }),
       // Both spellings: the code registers via the plural name (the one
       // @types/vscode 1.102 declares), the singular is the modern runtime name.
       registerCodeActionProvider: () => ({ dispose() {} }),

@@ -11,6 +11,8 @@
  *                             path walking, schema lookup, Markdown rendering)
  * - @src/features/completion  editor completion provider (IntelliSense from the schema)
  * - @src/features/symbol      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
+ * - @src/features/definition   definition & references providers for YAML
+ *                             anchors/aliases (*alias -> &anchor and back)
  */
 import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
@@ -24,6 +26,8 @@ import { CompletionItemProvider } from "@src/features/completion/completionProvi
 import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
 import { CodeActionProvider } from "@src/features/codeaction/codeActionProvider";
+import { DefinitionProvider } from "@src/features/definition/definitionProvider";
+import { ReferencesProvider } from "@src/features/definition/referencesProvider";
 import { SchemaStatusBar } from "@src/features/statusbar/schemaStatusBar";
 import {
   SchemaViewer,
@@ -217,6 +221,18 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerCodeActionsProvider(
       selector,
       new CodeActionProvider(),
+    ),
+    // Navigation for YAML anchors/aliases: Go to Definition on a *name alias
+    // jumps to the &name anchor, Find All References on an anchor lists its
+    // alias uses. Real compose files share config through anchors; the
+    // providers are AST-only (no schema needed) and cheap per request.
+    vscode.languages.registerDefinitionProvider(
+      selector,
+      new DefinitionProvider(),
+    ),
+    vscode.languages.registerReferenceProvider(
+      selector,
+      new ReferencesProvider(),
     ),
   );
 
