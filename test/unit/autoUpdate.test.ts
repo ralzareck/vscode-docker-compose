@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SchemaProvider } from "@src/schema/schemaProvider";
 import { fetchJson } from "@src/lib/download";
 import { SCHEMA_STATE_KEY, SCHEMA_UPDATED_KEY } from "@src/lib/constants";
-import { logLines, settings } from "@test/mocks/vscode";
+import { settings } from "@test/mocks/vscode";
 
 vi.mock("vscode", async () => {
   const { createVscodeStub } = await import("@test/mocks/vscode");
@@ -91,7 +91,6 @@ describe("schema auto-update", () => {
     };
     const provider = SchemaProvider.create();
     const version = await provider.autoUpdateIfStale(makeContext(cache));
-    console.log("UPDATE LOG:", JSON.stringify(logLines));
     expect(version).toBe("https://example.test/compose-spec.json");
     expect(fetchJson).toHaveBeenCalledTimes(1);
     expect(typeof cache[SCHEMA_UPDATED_KEY]).toBe("number");

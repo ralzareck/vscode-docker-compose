@@ -13,6 +13,8 @@ import * as path from "path";
 
 import { activate } from "@src/extension";
 import { SchemaProvider } from "@src/schema/schemaProvider";
+import { SCHEMA_URI_STRING } from "@src/schema/schemaViewer";
+import { fetchJson } from "@src/lib/download";
 import {
   contentProviders,
   executedCommands,
@@ -27,6 +29,10 @@ vi.mock("vscode", async () => {
   const { createVscodeStub } = await import("@test/mocks/vscode");
   return createVscodeStub();
 });
+
+// The download is mocked so the updateSchema command can run end-to-end
+// (only the auto-update/update tests resolve it; nothing else fetches).
+vi.mock("@src/lib/download", () => ({ fetchJson: vi.fn() }));
 
 const repo = path.resolve(__dirname, "..", "..");
 
@@ -103,6 +109,68 @@ describe("extension", () => {
     expect(
       (schema.properties as Record<string, unknown>).services,
     ).toBeDefined();
+  });
+
+  test("updating the schema refreshes an already-open viewer", async () => {
+    const viewer = contentProviders.get("compose-schema") as
+      | {
+          provideTextDocumentContent(uri: unknown): string;
+          onDidChange(listener: (event: unknown) => void): { dispose(): void };
+        }
+      | undefined;
+    if (!viewer) {
+      expect.unreachable("schema viewer not registered");
+      return;
+    }
+    const events: unknown[] = [];
+    viewer.onDidChange((event) => events.push(event));
+
+    const showHandler = registeredCommands.get(
+      "docker-compose-syntax.showSchema",
+    );
+    if (!showHandler) {
+      expect.unreachable("showSchema command not registered");
+      return;
+    }
+    await showHandler();
+
+    // Run "Update Compose Schema" with a mocked download.
+    vi.mocked(fetchJson).mockResolvedValueOnce({
+      $id: "https://example.test/compose-spec-v2.json",
+      type: "object",
+      properties: { services: { type: "object" } },
+    });
+    const updateHandler = registeredCommands.get(
+      "docker-compose-syntax.updateSchema",
+    );
+    if (!updateHandler) {
+      expect.unreachable("updateSchema command not registered");
+      return;
+    }
+    await updateHandler();
+
+    // The already-open viewer was refreshed in place: onDidChange fired and
+    // the served content is the freshly downloaded schema.
+    expect(events.length).toBeGreaterThan(0);
+    const served = JSON.parse(
+      viewer.provideTextDocumentContent(Uri.parse(SCHEMA_URI_STRING)),
+    ) as { $id?: string };
+    expect(served.$id).toBe("https://example.test/compose-spec-v2.json");
+  });
+
+  test("activation serves the viewer with the active schema", () => {
+    const viewer = contentProviders.get("compose-schema") as
+      { provideTextDocumentContent(uri: unknown): string } | undefined;
+    if (!viewer) {
+      expect.unreachable("schema viewer not registered");
+      return;
+    }
+    // VS Code restores an open compose-schema: tab after a window reload;
+    // the provider must already serve the active schema then.
+    const served = JSON.parse(
+      viewer.provideTextDocumentContent(Uri.parse(SCHEMA_URI_STRING)),
+    ) as { properties?: Record<string, unknown> };
+    expect(served.properties?.services).toBeDefined();
   });
 
   test("broken cached schema -> bundled schema used, cache cleared, user warned once", () => {

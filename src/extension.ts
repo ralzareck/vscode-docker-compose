@@ -68,6 +68,10 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     schemaViewer,
   );
+  // Feed the viewer right away: VS Code restores an open compose-schema:
+  // tab after a window reload, and it would otherwise show empty content
+  // until the user clicks the status bar item again.
+  schemaViewer.setSchema(schemaProvider.getSchema());
 
   // Auto-update: refresh a stale downloaded schema in the background (opt-in,
   // dockerComposeSyntax.autoUpdateDays). Not awaited so activation is never
