@@ -19,6 +19,7 @@ import {
   DIAGNOSTIC_SOURCE,
   MAX_ALIAS_COUNT,
   MAX_DIAGNOSTICS,
+  OBSOLETE_VERSION_MESSAGE,
 } from "@src/features/diagnostic/diagnosticConstants";
 import {
   stripComposeTags,
@@ -228,7 +229,7 @@ export class DiagnosticProvider {
     const diagnostic = this.makeDiagnostic(
       document,
       range,
-      "'version' is obsolete: Docker Compose ignores it and prints a warning. Remove it.",
+      OBSOLETE_VERSION_MESSAGE,
       vscode.DiagnosticSeverity.Warning,
     );
     diagnostic.tags = [vscode.DiagnosticTag.Deprecated];

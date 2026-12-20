@@ -14,6 +14,12 @@ export const TEMPLATE_SUFFIX = /\.j2$/i;
 /** Source name shown next to diagnostics in the Problems panel. */
 export const DIAGNOSTIC_SOURCE = "docker-compose-syntax";
 
+/** Message of the warning on the obsolete top-level `version:` key. Shared
+ * with the code action provider, which offers a fix for exactly this
+ * diagnostic. */
+export const OBSOLETE_VERSION_MESSAGE =
+  "'version' is obsolete: Docker Compose ignores it and prints a warning. Remove it.";
+
 /**
  * Alias-expansion budget for YAML -> JS conversion (the `yaml` package's
  * `maxAliasCount`). Its default of 100 is far too low for real compose files:
