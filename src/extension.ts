@@ -24,6 +24,7 @@ import { CompletionItemProvider } from "@src/features/completion/completionProvi
 import { DocumentSymbolProvider } from "@src/features/symbol/symbolProvider";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
 import { CodeActionProvider } from "@src/features/codeaction/codeActionProvider";
+import { SchemaStatusBar } from "@src/features/statusbar/schemaStatusBar";
 
 import { Logger } from "@src/lib/logger/logProvider";
 
@@ -45,6 +46,23 @@ export function activate(context: vscode.ExtensionContext): void {
   logger.info(
     `Extension activated, schema: ${loadedValidator ? loadedValidator.version : "NOT LOADED"}`,
   );
+
+  // Status bar: which schema is active, click to update it.
+  const statusBar = new SchemaStatusBar();
+  context.subscriptions.push(statusBar);
+  statusBar.update(loadedValidator);
+
+  // Auto-update: refresh a stale downloaded schema in the background (opt-in,
+  // dockerComposeSyntax.autoUpdateDays). Not awaited so activation is never
+  // delayed; when a fresh schema lands, every open document is re-validated.
+  void schemaProvider.autoUpdateIfStale(context).then((version) => {
+    if (version !== null) {
+      statusBar.update(schemaProvider.getValidator());
+      vscode.workspace.textDocuments.forEach((document) =>
+        diagnosticProvider.validateDocument(document),
+      );
+    }
+  });
 
   findConflicts();
   // One selector for both providers, computed once (it builds the glob list).
@@ -95,6 +113,7 @@ export function activate(context: vscode.ExtensionContext): void {
         // (the error is already shown to the user in that case).
         const version = await schemaProvider.updateSchema(context);
         if (version !== null) {
+          statusBar.update(schemaProvider.getValidator());
           vscode.workspace.textDocuments.forEach((document) =>
             diagnosticProvider.validateDocument(document),
           );

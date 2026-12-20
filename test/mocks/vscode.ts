@@ -33,6 +33,15 @@ export const settings: Record<string, unknown> = {};
 export const configListeners: Array<(event: unknown) => void> = [];
 /** The fake workspace's open documents (driven by configuration tests). */
 export const textDocuments: unknown[] = [];
+/** Status bar items created by the stub, so tests can inspect their text. */
+export const statusBarItems: Array<{
+  text: string;
+  tooltip: string;
+  command: string;
+  show(): void;
+  hide(): void;
+  dispose(): void;
+}> = [];
 
 // --- Minimal stand-ins for the vscode classes the source code constructs ----
 
@@ -209,7 +218,12 @@ export function createVscodeStub(
       displayName: string;
     };
   }
-  const get = options.get ?? ((key: string) => settings[key]);
+  // Faithful to vscode's get(key, defaultValue): the default applies when
+  // the setting is unset, so getConfig() callers see their defaults.
+  const get =
+    options.get ??
+    ((key: string, defaultValue?: unknown) =>
+      key in settings ? settings[key] : defaultValue);
   return {
     Position,
     Range,
@@ -274,6 +288,28 @@ export function createVscodeStub(
       },
       showInformationMessage: async () => {},
       createOutputChannel,
+      // Runs the task immediately; tests mock the work (e.g. fetchJson).
+      withProgress: (
+        _options: unknown,
+        task: (
+          progress: { report(value: unknown): void },
+          token: { isCancellationRequested: boolean },
+        ) => Promise<unknown>,
+      ) => task({ report() {} }, { isCancellationRequested: false }),
+      createStatusBarItem: () => {
+        const item = {
+          text: "",
+          tooltip: "",
+          command: "",
+          show() {},
+          hide() {},
+          dispose() {},
+        };
+        statusBarItems.push(item);
+        return item;
+      },
     },
+    StatusBarAlignment: { Left: 1, Right: 2 },
+    ProgressLocation: { SourceControl: 1, Window: 10, Notification: 15 },
   };
 }

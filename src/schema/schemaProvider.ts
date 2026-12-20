@@ -182,8 +182,49 @@ export class SchemaProvider {
 
     const cache = new SchemaCache(context.globalState);
     await cache.save(JSON.stringify(downloaded));
+    await cache.saveUpdatedAt(Date.now());
     this.validatorService.set(compiled);
     this.schemaStore.set(downloaded);
     return compiled.version;
+  }
+
+  /**
+   * Auto-update check, run at activation: when the
+   * `dockerComposeSyntax.autoUpdateDays` setting is on and the downloaded
+   * (cached) schema is older than that many days, download a fresh one.
+   * Reuses updateSchema(), so failures surface the same way (progress
+   * notification, explanatory errors) and the success message is left to the
+   * caller. Does nothing when the setting is off, or when no schema was ever
+   * downloaded (the bundled schema shipped with the extension is current).
+   * @param context The extension context provided by VSCode.
+   * @returns The version of the freshly loaded schema, or null when no
+   *   update ran (or it failed — updateSchema reports the error itself).
+   */
+  public async autoUpdateIfStale(
+    context: vscode.ExtensionContext,
+  ): Promise<string | null> {
+    const days = getConfig<number>("autoUpdateDays", 0);
+    if (!days || days <= 0) {
+      return null;
+    }
+    const cache = new SchemaCache(context.globalState);
+    if (cache.getText() === undefined) {
+      return null;
+    }
+    const updatedAt = cache.getUpdatedAt();
+    const ageMs =
+      updatedAt === undefined
+        ? Number.POSITIVE_INFINITY // unknown age: refresh once, then it is known
+        : Date.now() - updatedAt;
+    if (ageMs < days * 24 * 60 * 60 * 1000) {
+      logger.debug(
+        `Cached schema is ${Math.floor(ageMs / 86400000)} day(s) old; auto-update skipped`,
+      );
+      return null;
+    }
+    logger.info(
+      `Cached schema is stale; auto-updating (dockerComposeSyntax.autoUpdateDays = ${days})`,
+    );
+    return this.updateSchema(context);
   }
 }

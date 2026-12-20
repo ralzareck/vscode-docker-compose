@@ -19,6 +19,8 @@ const logger = Logger.getInstance();
 export interface CompiledValidator {
   validate: ReturnType<Ajv2020["compile"]>;
   version: string;
+  /** Where the schema came from: "bundled", "cached" or "downloaded". */
+  source: string;
 }
 
 export class ValidatorService {
@@ -59,6 +61,7 @@ export class ValidatorService {
           typeof candidate.$id === "string"
             ? candidate.$id
             : "compose_spec.json",
+        source: label,
       };
       logger.debug(`Compiled ${label} schema (${compiled.version})`);
       return compiled;

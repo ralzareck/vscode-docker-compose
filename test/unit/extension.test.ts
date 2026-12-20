@@ -13,7 +13,7 @@ import * as path from "path";
 
 import { activate } from "@src/extension";
 import { SchemaProvider } from "@src/schema/schemaProvider";
-import { logLines, warnings } from "@test/mocks/vscode";
+import { logLines, statusBarItems, warnings } from "@test/mocks/vscode";
 
 vi.mock("vscode", async () => {
   const { createVscodeStub } = await import("@test/mocks/vscode");
@@ -49,6 +49,14 @@ describe("extension", () => {
     expect(activationLog.some((l) => /Using the bundled schema/.test(l))).toBe(
       true,
     );
+  });
+
+  test("status bar shows the active schema source, click to update", () => {
+    const item = statusBarItems.find(
+      (i) => i.command === "docker-compose-syntax.updateSchema",
+    );
+    expect(item).toBeDefined();
+    expect(item?.text).toContain("compose-spec: bundled");
   });
 
   test("broken cached schema -> bundled schema used, cache cleared, user warned once", () => {
