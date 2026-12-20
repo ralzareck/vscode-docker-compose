@@ -5,6 +5,10 @@
 /** Key under context.globalState where a user-downloaded schema is cached. */
 export const SCHEMA_STATE_KEY = "dockerComposeSyntax.customSchema";
 
+/** Key under context.globalState holding when the cached schema was
+ * downloaded (epoch ms), used by the auto-update staleness check. */
+export const SCHEMA_UPDATED_KEY = "dockerComposeSyntax.customSchemaUpdatedAt";
+
 /** Files larger than this (bytes) are skipped to keep the extension responsive. */
 export const MAX_FILE_BYTES = 2000000;
 

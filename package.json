@@ -67,6 +67,12 @@
           "default": true,
           "markdownDescription": "Show a warning on the obsolete top-level `version:` key, which Docker Compose ignores."
         },
+        "dockerComposeSyntax.autoUpdateDays": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "markdownDescription": "Automatically download a fresh schema when the cached one (previously fetched with `Update Compose Schema`) is older than this many days, checked at activation. `0` disables auto-update. The bundled schema is always current, so auto-update only applies once a schema has been downloaded."
+        },
         "dockerComposeSyntax.logLevel": {
           "type": "string",
           "enum": [
