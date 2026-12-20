@@ -14,32 +14,10 @@ import {
   DIAGNOSTIC_SOURCE,
   OBSOLETE_VERSION_MESSAGE,
 } from "@src/features/diagnostic/diagnosticConstants";
+import { wholeLineRange } from "@src/lib/yaml/yamlAst";
 
 /** Title of the quick fix offered on the obsolete-`version` warning. */
 const REMOVE_VERSION_TITLE = "Remove obsolete 'version' key";
-
-/**
- * Range covering the given line including its newline, so deleting it does
- * not leave an empty line behind (the last line is deleted up to its end).
- * Uses only getText(): the fake documents in the tests have no lineAt().
- * @param document The document the line belongs to.
- * @param line The 0-based line index.
- * @returns The range spanning the whole line plus its newline.
- */
-function wholeLineRange(
-  document: vscode.TextDocument,
-  line: number,
-): vscode.Range {
-  const lines = document.getText().split("\n");
-  const start = new vscode.Position(line, 0);
-  if (line + 1 < lines.length) {
-    return new vscode.Range(start, new vscode.Position(line + 1, 0));
-  }
-  return new vscode.Range(
-    start,
-    new vscode.Position(line, lines[line]?.length ?? 0),
-  );
-}
 
 export class CodeActionProvider implements vscode.CodeActionProvider {
   /**
