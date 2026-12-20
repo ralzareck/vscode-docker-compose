@@ -14,11 +14,12 @@ import * as path from "path";
 import { activate } from "@src/extension";
 import { SchemaProvider } from "@src/schema/schemaProvider";
 import {
+  contentProviders,
+  executedCommands,
   logLines,
-  openedDocuments,
   registeredCommands,
-  shownDocuments,
   statusBarItems,
+  Uri,
   warnings,
 } from "@test/mocks/vscode";
 
@@ -74,23 +75,34 @@ describe("extension", () => {
     expect(item?.text).toContain("$(json)");
   });
 
-  test("showSchema command opens the active schema as JSON", async () => {
+  test("showSchema command opens the read-only schema viewer", async () => {
     const handler = registeredCommands.get("docker-compose-syntax.showSchema");
     if (!handler) {
       expect.unreachable("showSchema command not registered");
       return;
     }
     await handler();
-    expect(openedDocuments).toHaveLength(1);
-    const document = openedDocuments[0];
-    expect(document.language).toBe("json");
-    const schema = JSON.parse(document.content) as Record<string, unknown>;
+    // Compare by URI string: each Uri.parse() call builds fresh functions.
+    expect(executedCommands).toHaveLength(1);
+    expect(executedCommands[0]?.command).toBe("vscode.open");
+    expect(String(executedCommands[0]?.args[0])).toBe(
+      "compose-schema://schema/compose-spec.json",
+    );
+    const viewer = contentProviders.get("compose-schema") as
+      { provideTextDocumentContent(uri: unknown): string } | undefined;
+    if (!viewer) {
+      expect.unreachable("schema viewer not registered");
+      return;
+    }
+    const schema = JSON.parse(
+      viewer.provideTextDocumentContent(
+        Uri.parse("compose-schema://schema/compose-spec.json"),
+      ),
+    ) as Record<string, unknown>;
     expect(schema.properties).toBeDefined();
     expect(
       (schema.properties as Record<string, unknown>).services,
     ).toBeDefined();
-    expect(shownDocuments).toHaveLength(1);
-    expect(shownDocuments[0]).toBe(document);
   });
 
   test("broken cached schema -> bundled schema used, cache cleared, user warned once", () => {
