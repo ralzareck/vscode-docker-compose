@@ -1,7 +1,8 @@
 /**
  * Schema validation of compose files: decide which documents to validate,
  * run YAML parsing + ajv schema validation, and report errors as
- * diagnostics. The compiled validator comes from @src/schema/schemaProvider.
+ * diagnostics. The compiled validator comes from the SchemaProvider injected
+ * by extension.ts.
  */
 
 import * as vscode from "vscode";
@@ -25,7 +26,6 @@ import {
 } from "@src/features/diagnostic/diagnosticUtils";
 
 import { SchemaProvider } from "@src/schema/schemaProvider";
-const schemaProvider = SchemaProvider.getInstance();
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
@@ -34,14 +34,16 @@ export class DiagnosticProvider {
   private static _instance: DiagnosticProvider | undefined;
   private readonly diagnostics: vscode.DiagnosticCollection;
 
-  private constructor() {
+  private constructor(private readonly schemaProvider: SchemaProvider) {
     this.diagnostics =
       vscode.languages.createDiagnosticCollection(DIAGNOSTIC_SOURCE);
   }
 
   public static getInstance(): DiagnosticProvider {
     if (!DiagnosticProvider._instance) {
-      DiagnosticProvider._instance = new DiagnosticProvider();
+      DiagnosticProvider._instance = new DiagnosticProvider(
+        SchemaProvider.getInstance(),
+      );
     }
     return DiagnosticProvider._instance;
   }
@@ -112,7 +114,7 @@ export class DiagnosticProvider {
    * @returns An array of diagnostics, empty when the document is valid.
    */
   public validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
-    const currentValidator = schemaProvider.getValidator();
+    const currentValidator = this.schemaProvider.getValidator();
     if (!currentValidator) {
       return [];
     }
