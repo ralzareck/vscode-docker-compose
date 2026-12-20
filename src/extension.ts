@@ -126,6 +126,26 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("docker-compose-syntax.showOutput", () =>
       logger.getChannel().show(true),
     ),
+    // Open the active schema content as a read-only untitled JSON document
+    // (the (json) status bar item points here). Rejected when no schema is
+    // loaded: validation, hover and completion are disabled then anyway.
+    vscode.commands.registerCommand(
+      "docker-compose-syntax.showSchema",
+      async () => {
+        const schema = schemaProvider.getSchema();
+        if (!schema) {
+          await vscode.window.showInformationMessage(
+            "Docker Compose Syntax: no schema is loaded; validation is disabled.",
+          );
+          return;
+        }
+        const document = await vscode.workspace.openTextDocument({
+          content: JSON.stringify(schema, null, 2),
+          language: "json",
+        });
+        await vscode.window.showTextDocument(document, { preview: true });
+      },
+    ),
     // The provider functions have exactly the (document, position) signature
     // the providers call with, so they can be referenced directly.
     vscode.languages.registerHoverProvider(

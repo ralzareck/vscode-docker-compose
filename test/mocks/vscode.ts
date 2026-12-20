@@ -42,6 +42,15 @@ export const statusBarItems: Array<{
   hide(): void;
   dispose(): void;
 }> = [];
+/** Command handlers registered with commands.registerCommand(), by id. */
+export const registeredCommands = new Map<string, () => unknown>();
+/** Untitled documents opened via workspace.openTextDocument({content}). */
+export const openedDocuments: Array<{
+  content: string;
+  language?: string;
+}> = [];
+/** Documents shown in an editor via window.showTextDocument(). */
+export const shownDocuments: unknown[] = [];
 
 // --- Minimal stand-ins for the vscode classes the source code constructs ----
 
@@ -265,6 +274,19 @@ export function createVscodeStub(
       },
       textDocuments,
       getConfiguration: () => ({ get }),
+      // Untitled content document: return a lightweight stand-in carrying
+      // what openTextDocument was given, so tests can inspect the payload.
+      openTextDocument: async (content: {
+        content?: string;
+        language?: string;
+      }) => {
+        const doc = {
+          content: content?.content ?? "",
+          language: content?.language,
+        };
+        openedDocuments.push(doc);
+        return doc;
+      },
     },
     extensions: {
       onDidChange: () => ({ dispose() {} }),
@@ -279,7 +301,12 @@ export function createVscodeStub(
         return extension;
       },
     },
-    commands: { registerCommand: () => ({ dispose() {} }) },
+    commands: {
+      registerCommand: (id: string, handler: () => unknown) => {
+        registeredCommands.set(id, handler);
+        return { dispose() {} };
+      },
+    },
     window: {
       showErrorMessage: async () => {},
       showWarningMessage: (message: string) => {
@@ -287,6 +314,9 @@ export function createVscodeStub(
         return Promise.resolve();
       },
       showInformationMessage: async () => {},
+      showTextDocument: async (document: unknown) => {
+        shownDocuments.push(document);
+      },
       createOutputChannel,
       // Runs the task immediately; tests mock the work (e.g. fetchJson).
       withProgress: (

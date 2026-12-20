@@ -13,7 +13,14 @@ import * as path from "path";
 
 import { activate } from "@src/extension";
 import { SchemaProvider } from "@src/schema/schemaProvider";
-import { logLines, statusBarItems, warnings } from "@test/mocks/vscode";
+import {
+  logLines,
+  openedDocuments,
+  registeredCommands,
+  shownDocuments,
+  statusBarItems,
+  warnings,
+} from "@test/mocks/vscode";
 
 vi.mock("vscode", async () => {
   const { createVscodeStub } = await import("@test/mocks/vscode");
@@ -57,6 +64,33 @@ describe("extension", () => {
     );
     expect(item).toBeDefined();
     expect(item?.text).toContain("compose-spec: bundled");
+  });
+
+  test("status bar has a show-schema item, click to open the schema", () => {
+    const item = statusBarItems.find(
+      (i) => i.command === "docker-compose-syntax.showSchema",
+    );
+    expect(item).toBeDefined();
+    expect(item?.text).toContain("$(json)");
+  });
+
+  test("showSchema command opens the active schema as JSON", async () => {
+    const handler = registeredCommands.get("docker-compose-syntax.showSchema");
+    if (!handler) {
+      expect.unreachable("showSchema command not registered");
+      return;
+    }
+    await handler();
+    expect(openedDocuments).toHaveLength(1);
+    const document = openedDocuments[0];
+    expect(document.language).toBe("json");
+    const schema = JSON.parse(document.content) as Record<string, unknown>;
+    expect(schema.properties).toBeDefined();
+    expect(
+      (schema.properties as Record<string, unknown>).services,
+    ).toBeDefined();
+    expect(shownDocuments).toHaveLength(1);
+    expect(shownDocuments[0]).toBe(document);
   });
 
   test("broken cached schema -> bundled schema used, cache cleared, user warned once", () => {
