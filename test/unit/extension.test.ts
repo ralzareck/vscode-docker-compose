@@ -15,12 +15,16 @@ import { activate } from "@src/extension";
 import { SchemaProvider } from "@src/schema/schemaProvider";
 import { SCHEMA_URI_STRING } from "@src/schema/schemaViewer";
 import { fetchJson } from "@src/lib/download";
+import { SCHEMA_STATE_KEY, SCHEMA_UPDATED_KEY } from "@src/lib/constants";
 import {
   contentProviders,
   executedCommands,
   logLines,
   registeredCommands,
+  settings,
   statusBarItems,
+  statusBarMessages,
+  textDocuments,
   Uri,
   warnings,
 } from "@test/mocks/vscode";
@@ -201,5 +205,69 @@ describe("extension", () => {
     ).toBeDefined();
     expect(cachedSchema).toBeUndefined();
     expect(warnings).toHaveLength(1);
+  });
+
+  // A stale cached schema with autoUpdateDays on: re-activating downloads a
+  // fresh schema in the background (fetchJson is mocked). The context's
+  // globalState is swapped for a stale-cache fake before each re-activation.
+  const staleCacheContext = (): Parameters<typeof activate>[0] => {
+    settings.autoUpdateDays = 7;
+    return {
+      ...context,
+      globalState: {
+        get: (key: string) =>
+          key === SCHEMA_STATE_KEY
+            ? "{}"
+            : key === SCHEMA_UPDATED_KEY
+              ? 0 // epoch: ancient
+              : undefined,
+        update: async () => {},
+      },
+    } as unknown as Parameters<typeof activate>[0];
+  };
+
+  test("auto-update refreshing an open viewer shows a status bar notice", async () => {
+    statusBarMessages.length = 0;
+    // The viewer document is pushed after activate()'s synchronous work, so
+    // only the asynchronous auto-update path sees it (like a tab left open).
+    // The download mock must be set before activate(): the auto-update
+    // chain calls fetchJson synchronously (the withProgress stub runs its
+    // task immediately).
+    vi.mocked(fetchJson).mockResolvedValueOnce({
+      $id: "https://example.test/compose-spec-v3.json",
+      type: "object",
+      properties: { services: { type: "object" } },
+    });
+    const openViewer = { uri: Uri.parse(SCHEMA_URI_STRING) };
+    activate(staleCacheContext());
+    textDocuments.push(openViewer);
+    try {
+      // Flush the auto-update promise chain.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(statusBarMessages).toHaveLength(1);
+      expect(statusBarMessages[0]?.message).toContain("auto-updated");
+      expect(statusBarMessages[0]?.message).toContain("compose-spec-v3.json");
+    } finally {
+      textDocuments.splice(textDocuments.indexOf(openViewer), 1);
+      delete settings.autoUpdateDays;
+    }
+  });
+
+  test("auto-update with no viewer open stays silent", async () => {
+    statusBarMessages.length = 0;
+    vi.mocked(fetchJson).mockResolvedValueOnce({
+      $id: "https://example.test/compose-spec-v4.json",
+      type: "object",
+      properties: { services: { type: "object" } },
+    });
+    activate(staleCacheContext());
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(statusBarMessages).toHaveLength(0);
+      // The download still happened (the update itself is unchanged).
+      expect(fetchJson).toHaveBeenCalledTimes(1);
+    } finally {
+      delete settings.autoUpdateDays;
+    }
   });
 });

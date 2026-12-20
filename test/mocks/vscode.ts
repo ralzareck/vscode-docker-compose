@@ -48,6 +48,9 @@ export const registeredCommands = new Map<string, () => unknown>();
 export const executedCommands: Array<{ command: string; args: unknown[] }> = [];
 /** Content providers registered per URI scheme (TextDocumentContentProvider). */
 export const contentProviders = new Map<string, unknown>();
+/** Transient messages shown via window.setStatusBarMessage(). */
+export const statusBarMessages: Array<{ message: string; timeout?: number }> =
+  [];
 
 // --- Minimal stand-ins for the vscode classes the source code constructs ----
 
@@ -392,6 +395,10 @@ export function createVscodeStub(
         return Promise.resolve();
       },
       showInformationMessage: async () => {},
+      setStatusBarMessage: (message: string, timeout?: number) => {
+        statusBarMessages.push({ message, timeout });
+        return { dispose() {} };
+      },
       createOutputChannel,
       // Runs the task immediately; tests mock the work (e.g. fetchJson).
       withProgress: (

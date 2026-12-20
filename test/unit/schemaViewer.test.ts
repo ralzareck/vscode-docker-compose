@@ -5,7 +5,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import { SchemaViewer, SCHEMA_URI_STRING } from "@src/schema/schemaViewer";
-import { Uri } from "@test/mocks/vscode";
+import { textDocuments, Uri } from "@test/mocks/vscode";
 
 vi.mock("vscode", async () => {
   const { createVscodeStub } = await import("@test/mocks/vscode");
@@ -48,5 +48,20 @@ describe("schemaViewer", () => {
     subscription.dispose();
     viewer.setSchema({ properties: {} });
     expect(fired).toEqual([]);
+  });
+
+  test("isOpen() reflects whether a viewer document is open", () => {
+    const viewer = new SchemaViewer();
+    expect(viewer.isOpen()).toBe(false);
+    // Simulate VS Code having a compose-schema: document open (e.g. restored
+    // after a window reload), then close it again.
+    const openDocument = { uri: Uri.parse(SCHEMA_URI_STRING) };
+    textDocuments.push(openDocument);
+    try {
+      expect(viewer.isOpen()).toBe(true);
+    } finally {
+      textDocuments.splice(textDocuments.indexOf(openDocument), 1);
+    }
+    expect(viewer.isOpen()).toBe(false);
   });
 });

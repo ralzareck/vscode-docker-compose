@@ -81,6 +81,16 @@ export function activate(context: vscode.ExtensionContext): void {
       // Keep the status bar and an already-open schema viewer in sync.
       statusBar.update(schemaProvider.getValidator());
       schemaViewer.setSchema(schemaProvider.getSchema());
+      // The update happened in the background: say so only when the user
+      // actually has the viewer open (its content just changed under their
+      // eyes). A transient status bar message, not a modal popup — and
+      // nothing at all when no viewer is open.
+      if (schemaViewer.isOpen()) {
+        vscode.window.setStatusBarMessage(
+          `Docker Compose Syntax: schema auto-updated to ${version}`,
+          10_000,
+        );
+      }
       vscode.workspace.textDocuments.forEach((document) =>
         diagnosticProvider.validateDocument(document),
       );

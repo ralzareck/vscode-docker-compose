@@ -50,6 +50,18 @@ export class SchemaViewer implements vscode.TextDocumentContentProvider {
     this.onDidChangeEmitter.fire(schemaUri());
   }
 
+  /**
+   * Whether a viewer document is currently open in an editor: lets callers
+   * limit notices to the case where the refresh actually happened under the
+   * user's eyes.
+   * @returns True when a compose-schema: document is open.
+   */
+  public isOpen(): boolean {
+    return vscode.workspace.textDocuments.some(
+      (document) => document.uri.scheme === SCHEMA_SCHEME,
+    );
+  }
+
   public dispose(): void {
     this.onDidChangeEmitter.dispose();
   }
