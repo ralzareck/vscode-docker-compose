@@ -1,5 +1,5 @@
 /**
- * Unit tests for src/lib/lineRanges.ts: Range covering functions + the shared 
+ * Unit tests for src/lib/lineRanges.ts: Range covering functions + the shared
  * fakeDoc, with the hoisted vi.mock("vscode") stub (Range/Position classes).
  * Run with `npm test`.
  */
