@@ -14,7 +14,7 @@ import {
   DIAGNOSTIC_SOURCE,
   OBSOLETE_VERSION_MESSAGE,
 } from "@src/features/diagnostic/diagnosticConstants";
-import { wholeLineRange } from "@src/lib/yaml/yamlAst";
+import { wholeLineRange } from "@src/lib/lineRanges";
 
 /** Title of the quick fix offered on the obsolete-`version` warning. */
 const REMOVE_VERSION_TITLE = "Remove obsolete 'version' key";
