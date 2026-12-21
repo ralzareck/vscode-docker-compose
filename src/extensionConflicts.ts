@@ -10,7 +10,10 @@ import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
 
 // A set of VSCode extension ID's that conflict with Docker Compose Syntax
-const conflictingIDs = new Set(["p1c2u.docker-compose"]);
+const conflictingIDs = new Set([
+  "p1c2u.docker-compose",
+  "ms-azuretools.vscode-docker",
+]);
 
 // A set of VSCode extension ID's that are currently uninstalling
 const uninstallingIDs = new Set<string>();
