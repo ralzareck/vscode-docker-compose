@@ -49,6 +49,17 @@ export class DiagnosticProvider {
     return DiagnosticProvider._instance;
   }
 
+  /**
+   * Build an independent provider instance, isolated from the singleton's
+   * state. Intended for tests: they can load their own schema (e.g. from a
+   * fake cache) without touching — or depending on — the instance the
+   * extension shares.
+   * @returns A new, isolated SchemaProvider.
+   */
+  public static create(schemaProvider: SchemaProvider): DiagnosticProvider {
+    return new DiagnosticProvider(schemaProvider);
+  }
+
   public getDiagnostics(): vscode.DiagnosticCollection {
     return this.diagnostics;
   }
