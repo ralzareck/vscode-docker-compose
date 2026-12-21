@@ -32,6 +32,7 @@ const TEXT = `services:
       - 8080:80
   db:
     image: postgres
+  ~: value
 `;
 
 /** Parse TEXT once; every node here carries a real source range. */
@@ -144,21 +145,28 @@ describe("keyRangeAt", () => {
   });
 
   it("returns null when the last key is an array index", () => {
-    expect(keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "ports", 0])).toBe(
-      null,
-    );
+    expect(
+      keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "ports", 0]),
+    ).toBeNull();
   });
 
   it("returns null when the parent is not a mapping", () => {
-    expect(keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "ports", "x"])).toBe(
-      null,
-    );
+    expect(
+      keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "ports", "x"]),
+    ).toBeNull();
   });
 
   it("returns null when the key does not exist in the mapping", () => {
-    expect(keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "missing"])).toBe(
-      null,
-    );
+    expect(
+      keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "missing"]),
+    ).toBeNull();
+  });
+
+  it("returns the range of a null value scalar", () => {
+    const range = keyRangeAt(fakeDoc(TEXT), yamlDoc, ["services", "~"]);
+    expect(range).not.toBeNull();
+    expect(range?.start).toMatchObject({ line: 7, character: 2 });
+    expect(range?.end).toMatchObject({ line: 7, character: 3 });
   });
 });
 
