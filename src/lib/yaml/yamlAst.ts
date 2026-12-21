@@ -5,8 +5,8 @@
  */
 import * as vscode from "vscode";
 import * as YAML from "yaml";
-import { isMap, isScalar } from "yaml";
 import type { ParsedNode } from "yaml";
+import { keyValue } from "@src/lib/yaml/yamlPath";
 
 /**
  * Convert a JSON Pointer segment to a map key: numeric segments become array indices.
@@ -89,12 +89,11 @@ export function keyRangeAt(
     return null;
   }
   const parent = getNode(yamlDoc, keys.slice(0, -1));
-  if (!isMap(parent)) {
+  if (!YAML.isMap(parent)) {
     return null;
   }
   const pair = parent.items.find(
-    (item) =>
-      item.key && isScalar(item.key) && String(item.key.value) === lastKey,
+    (item) => item.key && keyValue(item.key) === lastKey,
   );
   return pair?.key ? nodeRange(document, pair.key) : null;
 }
