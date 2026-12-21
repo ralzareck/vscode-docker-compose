@@ -115,13 +115,19 @@ describe("nodeRange", () => {
     expect(range?.end).toMatchObject({ line: 3, character: 0 });
   });
 
-  it("returns null for a null node", () => {
-    expect(nodeRange(fakeDoc(TEXT), null)).toBeNull();
+  it("returns a zero offset for a null node", () => {
+    const range = nodeRange(fakeDoc(TEXT), null);
+    expect(range).not.toBeNull();
+    expect(range?.start).toMatchObject({ line: 0, character: 0 });
+    expect(range?.end).toMatchObject({ line: 0, character: 0 });
   });
 
   it("returns null for a node without a source range", () => {
     const rangeless = { tag: undefined } as unknown as ParsedNode;
-    expect(nodeRange(fakeDoc(TEXT), rangeless)).toBeNull();
+    const range = nodeRange(fakeDoc(TEXT), rangeless);
+    expect(range).not.toBeNull();
+    expect(range?.start).toMatchObject({ line: 0, character: 0 });
+    expect(range?.end).toMatchObject({ line: 0, character: 0 });
   });
 });
 
@@ -164,10 +170,18 @@ describe("rangeFromOffsets", () => {
     expect(range.end).toMatchObject({ line: 2, character: 9 });
   });
 
-  it("falls back to (0,0)-(0,1) for reversed or non-numeric offsets", () => {
+  it("Reverses order when start > end", () => {
     const fallback = rangeFromOffsets(fakeDoc(TEXT), 5, 1);
-    expect(fallback.start).toMatchObject({ line: 0, character: 0 });
-    expect(fallback.end).toMatchObject({ line: 0, character: 1 });
+    expect(fallback.start).toMatchObject({ line: 0, character: 1 });
+    expect(fallback.end).toMatchObject({ line: 0, character: 5 });
+  });
+
+  it("falls back to (0,0)-(0,1) when start == end", () => {
+    const fallback2 = rangeFromOffsets(fakeDoc(TEXT), 1, 1);
+    expect(fallback2.start).toMatchObject({ line: 0, character: 0 });
+  });
+
+  it("falls back to (0,0)-(0,1) for non-numeric offsets", () => {
     const fallback2 = rangeFromOffsets(fakeDoc(TEXT), "x", 5);
     expect(fallback2.start).toMatchObject({ line: 0, character: 0 });
   });

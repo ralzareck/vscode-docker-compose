@@ -14,7 +14,7 @@ import * as vscode from "vscode";
 import { YAMLMap } from "yaml";
 import type { ParsedNode } from "yaml";
 
-import { rangeOfOffsets, rangeOf } from "@src/features/symbol/symbolUtils";
+import { rangeFromOffsets, nodeRange } from "@src/lib/yaml/yamlAst";
 import { MAX_SYMBOL_DEPTH } from "@src/features/symbol/symbolConstants";
 
 import { getYamlDoc } from "@src/lib/yaml/yamlDocs";
@@ -73,7 +73,7 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
         pair.value instanceof YAMLMap
           ? vscode.SymbolKind.Object
           : vscode.SymbolKind.Property;
-      const keyRange = rangeOf(document, pair.key);
+      const keyRange = nodeRange(document, pair.key);
       // The full range spans key and value; an empty value (`key:`) contributes
       // nothing, so the key's own range is used.
       const keyOffsets = pair.key?.range ?? [0, 0];
@@ -82,7 +82,7 @@ export class DocumentSymbolProvider implements vscode.DocumentSymbolProvider {
         name,
         "",
         kind,
-        rangeOfOffsets(
+        rangeFromOffsets(
           document,
           Math.min(keyOffsets[0], valueOffsets[0]),
           Math.max(keyOffsets[1], valueOffsets[1]),
