@@ -25,5 +25,7 @@ export default defineConfig({
     // The suites import describe/it/expect explicitly — keep it that way
     // (no "types": ["vitest/globals"] needed in tsconfig).
     globals: false,
+
+    reporters: [["default", { summary: false }], "html"],
   },
 });

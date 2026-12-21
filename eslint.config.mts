@@ -7,7 +7,13 @@ import { defineConfig } from "eslint/config";
 
 export default defineConfig(
   {
-    ignores: ["dist/**", "node_modules/**", ".vscode-test/**", "*.vsix"],
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      ".vscode-test/**",
+      ".vitest/**",
+      "*.vsix",
+    ],
   },
 
   // Base tier for every JS/TS file — no type information needed, fast.
@@ -64,7 +70,7 @@ export default defineConfig(
       ],
 
       // Set prettyer rules to warning.
-      "prettier/prettier": "warn",
+      "prettier/prettier": ["warn"],
     },
   },
   {
