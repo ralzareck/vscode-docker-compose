@@ -115,7 +115,10 @@ export function rangeFromOffsets(
   if (typeof start !== "number" || typeof end !== "number" || start == end) {
     return new vscode.Range(0, 0, 0, 0);
   } else if (start > end) {
-    return new vscode.Range(document.positionAt(end), document.positionAt(start));
+    return new vscode.Range(
+      document.positionAt(end),
+      document.positionAt(start),
+    );
   }
   return new vscode.Range(document.positionAt(start), document.positionAt(end));
 }
