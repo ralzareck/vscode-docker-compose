@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0]
+
+### Added
+
+- Add unit test for the remaining untested functions @ralzareck (##50)
+- Anchor/alias navigation and merge-tag hovers @ralzareck (##49)
+- Notify when the auto-update refreshes an open schema viewer @ralzareck (##48)
+- Add schema auto-update setting and a schema status bar item @ralzareck (##47)
+- Offer a quick fix that removes the obsolete version key @ralzareck (##46)
+- Move composeSelector to it's own file @ralzareck (##41)
+- Add describeError that creates a message from an unknown caught error @ralzareck (##40)
+- Add extension conflict notification @ralzareck (##38)
+- Include initiator of Logger and DiagnosticProvider in the class @ralzareck (##35)
+
+### Changes
+
+- Extract the YAML AST cache into a YamlDocCache class @ralzareck (##45)
+- Inject the SchemaProvider into DiagnosticProvider @ralzareck (##44)
+- Extract shared vscode mock and split the extension test suite @ralzareck (##42)
+- Split schema.ts into cache, schema and validator classes @ralzareck (##39)
+- Transform providers into classes @ralzareck (##34)
+
+### Bug Fixes
+
+- Add ms-azuretools.vscode-docker as a conflicting extension. @ralzareck (##52)
+- Change diagnostic calls to match what vscode expects @ralzareck (##37)
+
+### Documentation
+
+- Update main README and create detailed READMEs in src and test @ralzareck (##51)
+- Fix stale references and clean up small doc / script issues @ralzareck (##43)
+
 ## [0.6.2]
 
 ### Added
