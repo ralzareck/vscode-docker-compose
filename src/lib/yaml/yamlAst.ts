@@ -58,14 +58,17 @@ export function getNode(
 export function nodeRange(
   document: vscode.TextDocument,
   node: ParsedNode | null | undefined,
-): vscode.Range | null {
-  return node && Array.isArray(node.range)
-    ? rangeFromOffsets(
-        document,
-        node.range[0],
-        node.range[node.range.length - 1],
-      )
-    : null;
+): vscode.Range {
+  if (node && Array.isArray(node.range)) {
+    // node.range[0] => start position
+    // node.range[1] => value-end position
+    return rangeFromOffsets(
+      document,
+      node.range[0],
+      node.range[node.range.length - 1],
+    );
+  }
+  return rangeFromOffsets(document, 0, 0);
 }
 
 /**
@@ -98,6 +101,7 @@ export function keyRangeAt(
 
 /**
  * Convert byte offsets into a Range, falling back to the document start.
+ * If start is strictly bigger than end, they are swapped.
  * @param document The document containing the YAML.
  * @param start The starting offset.
  * @param end The ending offset.
@@ -108,8 +112,10 @@ export function rangeFromOffsets(
   start: unknown,
   end: unknown,
 ): vscode.Range {
-  if (typeof start !== "number" || typeof end !== "number" || start >= end) {
-    return new vscode.Range(0, 0, 0, 1);
+  if (typeof start !== "number" || typeof end !== "number" || start == end) {
+    return new vscode.Range(0, 0, 0, 0);
+  } else if (start > end) {
+    return new vscode.Range(document.positionAt(end), document.positionAt(start));
   }
   return new vscode.Range(document.positionAt(start), document.positionAt(end));
 }
