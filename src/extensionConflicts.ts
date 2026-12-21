@@ -58,15 +58,17 @@ function showUninstallConflictsNotification(
   }
 
   if (conflictingExts.length > 0) {
-    window.showWarningMessage(conflictMsg, uninstallMsg).then((clickedMsg) => {
-      logger.debug(JSON.stringify(clickedMsg));
-      if (clickedMsg === uninstallMsg) {
-        conflictingExts.forEach((ext) => {
-          commands.executeCommand("extension.open", ext.id);
-          uninstallingIDs.delete(ext.id);
-        });
-      }
-    });
+    window
+      .showInformationMessage(conflictMsg, uninstallMsg)
+      .then((clickedMsg) => {
+        logger.debug(JSON.stringify(clickedMsg));
+        if (clickedMsg === uninstallMsg) {
+          conflictingExts.forEach((ext) => {
+            commands.executeCommand("extension.open", ext.id);
+            uninstallingIDs.delete(ext.id);
+          });
+        }
+      });
   }
 }
 
