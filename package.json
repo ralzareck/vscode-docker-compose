@@ -169,22 +169,36 @@
       },
       {
         "comments": [
-          "Jinja-templated compose files share the YAML base grammar and the",
-          "Docker Compose keyword injection of the plain language"
+          "Jinja-templated compose files get their own root scope so Jinja",
+          "injections can target them without leaking into plain compose"
         ],
         "language": "jinja-docker-compose",
-        "path": "./syntaxes/yaml.tmLanguage.json",
-        "scopeName": "source.docker-compose"
+        "path": "./syntaxes/jinja-docker-compose.tmLanguage.json",
+        "scopeName": "source.jinja-docker-compose"
       },
       {
         "comments": [
-          "Highlighting of Docker Compose keywords on top of the YAML base grammar"
+          "Highlighting of Docker Compose keywords on top of the YAML base grammar,",
+          "for both the plain language and the Jinja language (whose wrapper grammar",
+          "includes the base grammar without keeping its scope on the stack)"
         ],
         "injectTo": [
-          "source.docker-compose"
+          "source.docker-compose",
+          "source.jinja-docker-compose"
         ],
         "path": "./syntaxes/docker-compose.tmLanguage.json",
         "scopeName": "injection.docker-compose"
+      },
+      {
+        "comments": [
+          "Highlighting of Jinja expressions, statements and comments inside",
+          "Jinja-templated compose files only (never in plain docker-compose)"
+        ],
+        "injectTo": [
+          "source.jinja-docker-compose"
+        ],
+        "path": "./syntaxes/jinja.tmLanguage.json",
+        "scopeName": "injection.jinja-docker-compose"
       }
     ],
     "configurationDefaults": {

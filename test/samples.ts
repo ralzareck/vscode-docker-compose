@@ -98,6 +98,35 @@ volumes:
     external: true
 `;
 
+/*
+ * Jinja-templated sample: exercises every Jinja token kind (expression,
+ * statement, inline comment) inside an otherwise valid compose file, plus
+ * plain compose keys so we can assert the Compose keyword scopes still land.
+ */
+export const SAMPLE_GRAMMAR_TEST_JINJA = `# jinja docker-compose syntax test
+services:
+  web:
+    image: nginx:{{ version }}
+    replicas: {{ count }}
+    restart: {{ restart_policy }}
+{% if debug %}
+    environment:
+      - DEBUG=1  {# inline comment #}
+{% endif %}
+`;
+
+/*
+ * Plain sample that happens to contain {{ ... }} in a value: tokenizing it
+ * under the plain docker-compose grammar must produce NO jinja scopes —
+ * the Jinja injection must never leak into the plain language.
+ */
+export const SAMPLE_GRAMMAR_TEST_PLAIN_WITH_JINJA_TEXT = `# plain docker-compose syntax test
+services:
+  web:
+    image: nginx:{{ version }}
+    restart: always
+`;
+
 export const SAMPLE_HOVER = `name: my-stack
 services:
   web:

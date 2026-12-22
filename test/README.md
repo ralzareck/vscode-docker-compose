@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **26 files, 334 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **26 files, 346 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -52,7 +52,7 @@ Ready-made compose file texts (valid samples, anchor/merge-tag exercises, oversi
 
 Some behavior is worth testing against the *real* thing rather than a stub:
 
-- **Grammar** (`features/grammar.test.ts`): tokenizes a sample with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) and asserts the injection scopes land on the right tokens while base YAML scopes are unaffected.
+- **Grammar** (`features/grammar.test.ts`): tokenizes samples with the real TextMate engine (`vscode-textmate` + `vscode-oniguruma`) under both root scopes (`source.docker-compose` and `source.jinja-docker-compose`) and asserts the Compose and Jinja injection scopes land on the right tokens, the base YAML scopes are unaffected, and the Jinja scopes never leak into plain docker-compose documents.
 - **Download** (`lib/download.test.ts`): spins up real local HTTP servers and exercises redirects, HTTP errors, unparseable responses, cancellation and the URL policy end-to-end.
 - **Schema resolution** (`lib/schemaLookup.test.ts`, `features/hover.test.ts`): runs against the real bundled `schemas/compose-spec.json`, so `$ref` / `allOf` / `oneOf` / `patternProperties` resolution is tested against the actual schema the extension ships.
 

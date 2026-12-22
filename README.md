@@ -26,7 +26,12 @@ Allows to identify different elements of the Docker Compose files through differ
 - Well-known enum values (`restart: always`, `condition: service_healthy`, ...)
 - Variable interpolation (`${VAR:-default}`, `$HOME`)
 
-Everything else (strings, comments, numbers, booleans, anchors, tags) is highlighted by the embedded YAML grammar.
+In the **Jinja Docker Compose** language mode, Jinja tokens are highlighted on top:​
+- Expressions (`{{ version }}`)
+- Statements (`{% if %}`, `{% endif %}`)
+- Comments (`{# not rendered #}`)
+
+Everything else (strings, comments, numbers, booleans, anchors, tags) is highlighted by the embedded YAML grammar. Jinja tokens are only highlighted in the Jinja Docker Compose mode — plain Docker Compose files keep strict highlighting, where `{{ ... }}` is just text.
 
 Colors come from standard TextMate scopes, providing default color settings — see [Customizing colors](#customizing-colors).
 

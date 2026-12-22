@@ -10,6 +10,7 @@
  * The vscode API is stubbed by the shared mock in @test/mocks/vscode.
  */
 import { beforeAll, describe, expect, test, vi } from "vitest";
+import * as fs from "fs";
 import * as path from "path";
 
 import { activate, isComposeDocument } from "@src/extension";
@@ -347,13 +348,72 @@ describe("recognition", () => {
     expect(plainPatterns.some((g: string) => g.endsWith(".j2"))).toBe(false);
   });
 
-  test("package.json maps the jinja language onto the shared compose grammar", () => {
+  test("package.json maps the jinja language onto its own wrapper grammar", () => {
     const jinjaGrammar = manifest.contributes.grammars.find(
       (g: { language?: string }) => g.language === JINJA_LANGUAGE_ID,
     );
     expect(jinjaGrammar).toBeDefined();
-    expect(jinjaGrammar?.scopeName).toBe("source.docker-compose");
-    expect(jinjaGrammar?.path).toBe("./syntaxes/yaml.tmLanguage.json");
+    expect(jinjaGrammar?.scopeName).toBe("source.jinja-docker-compose");
+    expect(jinjaGrammar?.path).toBe(
+      "./syntaxes/jinja-docker-compose.tmLanguage.json",
+    );
+  });
+
+  test("package.json wires the Jinja injection only onto the jinja root scope", () => {
+    const jinjaInjection = manifest.contributes.grammars.find(
+      (g: { scopeName?: string }) =>
+        g.scopeName === "injection.jinja-docker-compose",
+    );
+    expect(jinjaInjection).toBeDefined();
+    expect(jinjaInjection?.injectTo).toEqual(["source.jinja-docker-compose"]);
+    expect(jinjaInjection?.path).toBe("./syntaxes/jinja.tmLanguage.json");
+  });
+
+  test("package.json wires the Compose keyword injection onto both language modes", () => {
+    const composeInjection = manifest.contributes.grammars.find(
+      (g: { scopeName?: string }) => g.scopeName === "injection.docker-compose",
+    );
+    expect(composeInjection?.injectTo).toEqual([
+      "source.docker-compose",
+      "source.jinja-docker-compose",
+    ]);
+  });
+
+  test("the Compose injection grammar matches both root scopes", () => {
+    const raw = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          __dirname,
+          "..",
+          "..",
+          "..",
+          "syntaxes/docker-compose.tmLanguage.json",
+        ),
+        "utf8",
+      ),
+    ) as { injectionSelector?: string };
+    expect(raw.injectionSelector).toBe(
+      "L:source.docker-compose, L:source.jinja-docker-compose",
+    );
+  });
+
+  test("the Jinja wrapper grammar includes the compose base grammar", () => {
+    const raw = JSON.parse(
+      fs.readFileSync(
+        path.join(
+          __dirname,
+          "..",
+          "..",
+          "..",
+          "syntaxes/jinja-docker-compose.tmLanguage.json",
+        ),
+        "utf8",
+      ),
+    ) as { scopeName?: string; patterns?: Array<{ include?: string }> };
+    expect(raw.scopeName).toBe("source.jinja-docker-compose");
+    expect(raw.patterns?.map((p) => p.include)).toEqual([
+      "source.docker-compose",
+    ]);
   });
 
   test("every glob, instantiated, matches COMPOSE_FILENAME_PATTERN", () => {
