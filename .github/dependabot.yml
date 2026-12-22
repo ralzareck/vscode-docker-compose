@@ -18,6 +18,13 @@ updates:
       - dependency-name: "typescript"
         update-types:
           - "version-update:semver-major"
+      # @types/vscode versions track the VS Code API release and must stay
+      # <= engines.vscode, or `vsce package` refuses to build. Ignore the
+      # minor/major bumps that outrun the declared engine.
+      - dependency-name: "@types/vscode"
+        update-types:
+          - "version-update:semver-minor"
+          - "version-update:semver-major"
 
   # Workflow actions (actions/checkout, actions/setup-node, ...).
   - package-ecosystem: github-actions
