@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.1]
+
+### Added
+
+- Update logger to be lazy @ralzareck (##60)
+- Add a constant for YAML.parseDocument options and update tests @ralzareck (##58)
+- Add create to DiagnosticProvider, intended for tests @ralzareck (##57)
+
+### Changes
+
+- Split Schema class into module functions @ralzareck (##59)
+- Move wholeLineRange out of yamlAst.ts and update tests @ralzareck (##56)
+- keyRangeAt should use keyValue instead of re-implementing key matching @ralzareck (##55)
+- Remove duplicate functions rangeOfOffsets and rangeOf @ralzareck (##53)
+
+### Bug Fixes
+
+- Change conflict notification from warning to notification @ralzareck (##54)
+
 ## [0.7.0]
 
 ### Added
