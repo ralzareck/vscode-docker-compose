@@ -66,7 +66,6 @@ describe("Logger (level filtering)", () => {
     Logger.getInstance().setLevelFromConfig();
     clearLogs();
   });
-​
   test("the level cache must be primed before a new level applies", () => {
     const logger = Logger.getInstance();
     settings.logLevel = "OFF";
@@ -104,12 +103,11 @@ describe("Logger (level filtering)", () => {
   test("OFF drops everything and never creates the channel", () => {
     settings.logLevel = "OFF";
     const logger = Logger.getInstance();
-    logger.setLevelFromConfig()
+    logger.setLevelFromConfig();
     logger.error("silent");
     logger.trace("also silent");
     expect(logLines).toEqual([]);
   });
-​
   test("a setting change applies only after setLevelFromConfig()", () => {
     const logger = Logger.getInstance();
     settings.logLevel = "ERROR";
@@ -127,7 +125,7 @@ describe("Logger (level filtering)", () => {
   });
 
   test("an unknown level falls back to INFO", () => {
-    settings.logLevel = "verbose" as "INFO";
+    settings.logLevel = "verbose";
     const logger = Logger.getInstance();
     logger.setLevelFromConfig();
     clearLogs();
@@ -137,7 +135,6 @@ describe("Logger (level filtering)", () => {
     expect(logged).toContain("passes at INFO");
     expect(logged).not.toContain("still dropped");
   });
-​
   test("an unreadable config falls back to the default level", () => {
     vi.spyOn(vscode.workspace, "getConfiguration").mockImplementationOnce(
       () => {
@@ -158,7 +155,7 @@ describe("Logger (level filtering)", () => {
   test("before priming, the cached level is the INFO default", () => {
     settings.logLevel = "WARN";
     const logger = Logger.getInstance();
-    logger.warn("passes at default INFO");   // user's WARN ignored — the trap
+    logger.warn("passes at default INFO"); // user's WARN ignored — the trap
     expect(logLines.join("\n")).toContain("passes at default INFO");
   });
 });

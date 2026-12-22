@@ -29,10 +29,10 @@ import {
 export class Logger {
   private static _instance: Logger | undefined;
   private name: string;
-  private currentLevel: LogLevel = LogLevel.Info;;
+  private currentLevel: LogLevel = LogLevel.Info;
   private outputChannel?: vscode.LogOutputChannel;
 
-  constructor(name: string, level: LogLevel = LogLevel.Info) {
+  constructor(name: string) {
     this.name = name || "Extension";
   }
 
