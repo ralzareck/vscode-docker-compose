@@ -11,11 +11,14 @@ import * as YAML from "yaml";
 
 import { isTooLarge } from "@src/lib/config";
 import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
+import { substituteJinja, TemplateSpan } from "@src/lib/template/jinja";
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
   version: number;
   doc: YAML.Document.Parsed | null;
+  /** Template spans replaced before parsing, in document coordinates. */
+  spans: TemplateSpan[];
 }
 
 export class YamlDocCache {
@@ -64,11 +67,15 @@ export class YamlDocCache {
     if (cached && cached.version === document.version) {
       return cached.doc;
     }
-    const text = document.getText();
-    if (isTooLarge(text)) {
+    const raw = document.getText();
+    if (isTooLarge(raw)) {
       this.entries.delete(key);
       return null;
     }
+    // Inline Jinja tokens are replaced by same-length placeholders, so the
+    // parsed document keeps the original coordinates and every consumer of
+    // the cache (hover, completion, symbols, validation) works unchanged.
+    const { text, spans } = substituteJinja(raw);
     let yamlDoc: YAML.Document.Parsed | null;
     try {
       // merge: true keeps the AST consistent with validation (see
@@ -77,8 +84,23 @@ export class YamlDocCache {
     } catch {
       yamlDoc = null;
     }
-    this.entries.set(key, { version: document.version, doc: yamlDoc });
+    this.entries.set(key, { version: document.version, doc: yamlDoc, spans });
     return yamlDoc;
+  }
+
+  /**
+   * The template spans (in document coordinates) that were substituted away
+   * before parsing, for diagnostics filtering. Ensures the document is
+   * parsed first, so the spans are always in sync with get().
+   * @param document The document to inspect.
+   * @returns The replaced spans, empty when the document has none (or is
+   * too large to parse).
+   */
+  public spansFor(document: vscode.TextDocument): TemplateSpan[] {
+    // get() is idempotent and returns the cached AST when the version still
+    // matches, so calling it unconditionally keeps doc and spans in sync.
+    this.get(document);
+    return this.entries.get(document.uri.toString())?.spans ?? [];
   }
 }
 
@@ -103,4 +125,18 @@ export function getYamlDoc(
  */
 export function invalidateYamlDoc(document: vscode.TextDocument): void {
   yamlDocCache.invalidate(document);
+}
+
+/**
+ * The template spans (in document coordinates) that were substituted away
+ * before the shared cache parsed the document. Used by validation to drop
+ * diagnostics that point at templated content.
+ * @param document The document to inspect.
+ * @returns The replaced spans, empty when the document has none (or is too
+ * large to parse).
+ */
+export function getTemplateSpans(
+  document: vscode.TextDocument,
+): TemplateSpan[] {
+  return yamlDocCache.spansFor(document);
 }

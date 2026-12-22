@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **21 files, 284 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **26 files, 328 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -82,6 +82,7 @@ test/
     ├── features/
     │   ├── recognition.test.ts      # compose-file recognition (language id, file names, includeYml)
     │   ├── diagnostic.test.ts       # schema-validation diagnostics + exact ranges
+    │   ├── diagnosticTemplates.test.ts  # diagnostics on inline-Jinja templated files
     │   ├── hover.test.ts            # cursor-path resolution + rendered Markdown (real schema)
     │   ├── completion.test.ts       # key/value suggestions, inserted text, mid-typing fallback
     │   ├── symbol.test.ts           # outline shape, symbol kinds, selection ranges
@@ -94,6 +95,8 @@ test/
     │   ├── logLevels.test.ts        # log-level string <-> enum conversion
     │   ├── schemaLookup.test.ts     # $ref / branchesOf / path resolution (+ real bundled schema)
     │   ├── download.test.ts         # fetchJson against real local HTTP servers, URL policy
+    │   ├── template/
+    │   │   └── jinja.test.ts        # Jinja span scanning, same-length substitution, overlap filter
     │   └── yaml/
     │       ├── yamlAst.test.ts      # JSON Pointer keys, node lookup, ranges, whole lines
     │       ├── yamlDocs.test.ts     # YamlDocCache: versioning, eviction, invalidation

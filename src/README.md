@@ -51,6 +51,8 @@ src/
     ├── errors/                    # ajvErrors.ts (filter/describe ajv errors), downloadErrors.ts
     │                              #   (download error taxonomy), describeError.ts (caught errors)
     ├── logger/                    # LogOutputChannel-based logging (provider, levels, types)
+    ├── template/                  # jinja.ts: inline Jinja tokens ({{ }}, {% %}, {# #}) scanned
+    │                              #   and substituted with same-length placeholders
     └── yaml/                      # yamlAst.ts (node/range helpers), yamlDocs.ts (per-document
                                    #   AST cache), yamlPath.ts (key path / node under the
                                    #   cursor), yamlAnchors.ts (anchors & aliases),
@@ -71,13 +73,13 @@ src/
 
 `validateText` runs the pipeline on every relevant document change:
 
-1. **Parse** — `YAML.parseDocument(text, { keepSourceTokens: true, merge: true })`. Parse errors become `Invalid YAML` diagnostics and stop the pipeline. `merge: true` resolves merge keys the way Compose does.
+1. **Parse** — `substituteJinja()` first replaces inline Jinja tokens (`{{ }}`, `{% %}`, `{# #}`) with same-length placeholders (numeric `0…01`, or blanked lines for stand-alone statements), so a templated file still parses and every offset stays an original coordinate; `YAML.parseDocument(text, { keepSourceTokens: true, merge: true })` then runs on the substituted text. Parse errors become `Invalid YAML` diagnostics and stop the pipeline, unless they point inside a template span. `merge: true` resolves merge keys the way Compose does. The `YamlDocCache` substitutes identically, so hover/completion/symbols work on templated files too (`getTemplateSpans()` exposes the spans).
    *Note: the validator parses independently of the shared `YamlDocCache` — it mutates the AST in step 3 and must not poison the cache that hover/completion read.*
 2. **Obsolete `version:` warning** (setting-gated).
 3. **`stripComposeTags`** — Compose's custom tags, unknown to the YAML core schema, are neutralized in place: `!override` keeps the plain value, `!reset` removes the entry.
 4. **`toJS({ maxAliasCount: MAX_ALIAS_COUNT })`** — the alias budget is raised because real compose files share service blocks through anchors and the default of 100 is too low.
 5. **ajv validation** — errors are filtered (`filterAjvErrors`: drops the `oneOf` parent noise and the false `unevaluatedProperties` cascade for siblings of a genuinely broken property) and described (`describeAjvError`: names the offending property for `additionalProperties`, lists enum values).
-6. **Ranges** — the JSON Pointer `instancePath` is walked to the exact node (`lib/yaml/yamlAst.ts`), so the squiggle underlines the key (not the value) where appropriate.
+6. **Ranges** — the JSON Pointer `instancePath` is walked to the exact node (`lib/yaml/yamlAst.ts`), so the squiggle underlines the key (not the value) where appropriate. Diagnostics whose range overlaps a template span are dropped: typed fields the numeric placeholder cannot satisfy (booleans, enums, pattern-bound strings) would otherwise be false positives on templated files.
 
 ### Hover and completion (`features/hover/`, `features/completion/` + `lib/`)
 
