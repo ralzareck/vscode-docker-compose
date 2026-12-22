@@ -26,6 +26,6 @@ export default defineConfig({
     // (no "types": ["vitest/globals"] needed in tsconfig).
     globals: false,
 
-    reporters: [["default", { summary: false }], "html"],
+    reporters: [["default", { summary: false }]],
   },
 });
