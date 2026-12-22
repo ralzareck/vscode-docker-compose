@@ -16,7 +16,7 @@ export const MAX_FILE_BYTES = 2000000;
 export const PARSE_DOCUMENT_OPTIONS = {
   keepSourceTokens: true,
   merge: true,
-}
+};
 
 /**
  * Upper bound (bytes) for a schema downloaded by the "Update Compose Schema"
