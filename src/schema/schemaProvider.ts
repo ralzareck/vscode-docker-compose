@@ -22,18 +22,18 @@ import { getConfig } from "@src/lib/config";
 
 import { Logger } from "@src/lib/logger/logProvider";
 import { SchemaCache } from "@src/schema/schemaCache";
-import { Schema } from "@src/schema/schema";
+import { parseSchema, readBundledSchema } from "@src/schema/schemaUtils";
 import { ValidatorService, CompiledValidator } from "@src/schema/validator";
 
 const logger = Logger.getInstance();
 
 export class SchemaProvider {
   private static _instance: SchemaProvider;
-  private readonly schemaStore: Schema;
   private readonly validatorService: ValidatorService;
+  private currentSchema: SchemaRoot | null;
 
   private constructor() {
-    this.schemaStore = new Schema();
+    this.currentSchema = null;
     this.validatorService = new ValidatorService();
   }
 
@@ -68,7 +68,7 @@ export class SchemaProvider {
    * @returns The active schema object or null.
    */
   public getSchema(): SchemaRoot | null {
-    return this.schemaStore.get();
+    return this.currentSchema;
   }
 
   /**
@@ -88,12 +88,12 @@ export class SchemaProvider {
     const cache = new SchemaCache(context.globalState);
 
     // Parse the schema given by the context SCHEMA_STATE_KEY
-    const cached = this.schemaStore.parse(cache.getText());
+    const cached = parseSchema(cache.getText());
     if (cached) {
       const compiled = this.validatorService.compile(cached, "cached");
       if (compiled) {
         this.validatorService.set(compiled);
-        this.schemaStore.set(cached);
+        this.currentSchema = cached;
         logger.info("Using the downloaded (cached) schema");
         return;
       }
@@ -103,12 +103,12 @@ export class SchemaProvider {
       );
     }
 
-    const bundled = this.schemaStore.readBundled(context);
+    const bundled = readBundledSchema(context);
     const compiled = bundled
       ? this.validatorService.compile(bundled, "bundled")
       : null;
     this.validatorService.set(compiled);
-    this.schemaStore.set(compiled ? bundled : null);
+    this.currentSchema = compiled ? bundled : null;
     if (compiled) {
       logger.info("Using the bundled schema");
     } else {
@@ -184,7 +184,7 @@ export class SchemaProvider {
     await cache.save(JSON.stringify(downloaded));
     await cache.saveUpdatedAt(Date.now());
     this.validatorService.set(compiled);
-    this.schemaStore.set(downloaded);
+    this.currentSchema = downloaded;
     return compiled.version;
   }
 
