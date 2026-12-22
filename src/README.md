@@ -27,8 +27,7 @@ src/
 ├── extensionConflicts.ts          # detects conflicting extensions (Docker, vscode-yaml, ...)
 ├── schema/                        # schema lifecycle
 │   ├── schemaCache.ts             # SchemaCache: downloaded schema persisted in globalState
-│   ├── schemaUtils.ts             # Schema: parse schema JSON, read the bundled copy,
-│   │                              #   hold the active schema object
+│   ├── schemaUtils.ts             # Schema: parse schema JSON, read the bundled copy.
 │   ├── validator.ts               # ValidatorService: Ajv2020 compilation + active validator
 │   ├── schemaProvider.ts          # SchemaProvider: lifecycle orchestration
 │   │                              #   + "Update Compose Schema" command + auto-update
@@ -62,8 +61,8 @@ src/
 
 ### Schema lifecycle (`schema/`)
 
-- **`SchemaProvider`** (singleton, also a `create()` factory for tests) owns the flow and the state: read the bundled schema → parse (`parseSchemaText`) → compile (`ValidatorService`) → hold the active schema object, exposed through `getSchema()`. On activation it also restores a previously downloaded schema, and (opt-in, `autoUpdateDays`) refreshes a stale download in the background.
-- **`schemaUtils.ts`** holds the stateless text functions: `parseSchemaText()` validates the JSON shape, `readBundledSchema()` loads the shipped copy. A broken cached schema falls back to the bundled one.
+- **`SchemaProvider`** (singleton, also a `create()` factory for tests) owns the flow and the state: read the bundled schema → parse (`parseSchema`) → compile (`ValidatorService`) → hold the active schema object, exposed through `getSchema()`. On activation it also restores a previously downloaded schema, and (opt-in, `autoUpdateDays`) refreshes a stale download in the background.
+- **`schemaUtils.ts`** holds the stateless text functions: `parseSchema()` validates the JSON shape, `readBundledSchema()` loads the shipped copy. A broken cached schema falls back to the bundled one.
 - **`SchemaCache`** persists the downloaded schema text and its timestamp in `context.globalState` (keys in `lib/constants.ts`).
 - **`ValidatorService`** wraps the ajv `Ajv2020` compiler; a failed compile surfaces an error message and keeps the previous validator.
 - **`SchemaViewer`** is a `TextDocumentContentProvider` for the `compose-schema:` scheme. It holds the schema and fires `onDidChange` on `setSchema()`, so an open viewer refreshes in place when the schema updates.

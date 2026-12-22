@@ -1,9 +1,9 @@
 /**
- * Schema management orchestration: wire the cache provider (SchemaCache), the
- * schema (Schema) and the compiled validator (ValidatorService) together, and
+ * Schema management orchestration: wire the cache provider (SchemaCache),
+ * and the compiled validator (ValidatorService) together, and
  * implement the "Update Compose Schema" command.
  *
- * State lives in the three collaborating classes; other modules access it
+ * State lives in the two collaborating classes; other modules access it
  * through SchemaProvider.getInstance(). updateSchema() deliberately does not
  * trigger re-validation or show the success message itself — the command
  * wiring in extension.ts does that — so this module has no dependency on the

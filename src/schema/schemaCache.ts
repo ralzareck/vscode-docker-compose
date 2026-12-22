@@ -5,10 +5,10 @@
  *
  * Deliberately thin: it stores and retrieves the schema text plus the
  * timestamp of the last download (used by the auto-update staleness check).
- * Parsing the text stays in the Schema class, and the "cached schema no
- * longer compiles, discard it" policy stays in the loadValidator()
- * orchestration, so this class stays trivially testable and free of ajv/UI
- * concerns.
+ * Parsing the text stays in the parseSchema function (schemaUtils.ts),
+ * and the "cached schema no longer compiles, discard it" policy stays in
+ * the loadValidator() orchestration, so this class stays trivially
+ * testable and free of ajv/UI concerns.
  */
 import * as vscode from "vscode";
 import { SCHEMA_STATE_KEY, SCHEMA_UPDATED_KEY } from "@src/lib/constants";
