@@ -1,6 +1,13 @@
 ---
 name: Validate PR title
 
+# The action reports its result as a commit status on the PR head
+# (context: "action-semantic-pull-request"), which needs statuses: write —
+# more than the default read-only GITHUB_TOKEN granted on pull_request.
+permissions:
+  statuses: write
+  pull-requests: read
+
 on:
   pull_request:
     types:
