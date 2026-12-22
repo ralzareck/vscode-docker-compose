@@ -17,6 +17,7 @@ import {
   keyRangeAt,
   rangeFromOffsets,
 } from "@src/lib/yaml/yamlAst";
+import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
 import { fakeDoc } from "@test/stub";
 
 vi.mock("vscode", async () => {
@@ -35,7 +36,7 @@ const TEXT = `services:
 `;
 
 /** Parse TEXT once; every node here carries a real source range. */
-const yamlDoc = YAML.parseDocument(TEXT);
+const yamlDoc = YAML.parseDocument(TEXT, PARSE_DOCUMENT_OPTIONS);
 
 /** Offset of the nth (1-based) occurrence of `needle` in `text`. */
 function offsetOf(text: string, needle: string, occurrence = 1): number {
