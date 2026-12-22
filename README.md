@@ -5,7 +5,7 @@
 
 # Docker Compose Syntax
 
-Provides schema and language support for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`, including `.yaml.j2` templates) in [Visual Studio Code](https://code.visualstudio.com/).
+Provides schema and language support for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`), including Jinja-templated files (`.yaml.j2`) through the dedicated **Jinja Docker Compose** language mode, in [Visual Studio Code](https://code.visualstudio.com/).
 
 For more detail on which files are handled by this extension, see [Which files are handled](#which-files-are-handled)
 
@@ -123,12 +123,16 @@ Check the exact scopes of any token with the built-in command `Developer: Inspec
 ## Which files are handled
 
 - Files with the **Docker Compose** language id: highlighting, validation, hover, autocomplete and symbols.
-- Files named `compose*.yaml` / `docker-compose*.yaml` (including `.override`, `.prod`-style variants and `.yaml.j2` templates) opened as plain **YAML**: validation, hover, autocomplete and symbols — highlighting requires the `docker-compose` language mode.
+- Files named `compose*.yaml` / `docker-compose*.yaml` (including `.override` and `.prod`-style variants) opened as plain **YAML**: validation, hover, autocomplete and symbols — highlighting requires the `docker-compose` language mode.
 - `.yml` names are **not** claimed by default (they are shared with other tools): set `dockerComposeSyntax.includeYml` to `true` for validation/hover/completion on plain-`yaml` `.yml` files, or associate them explicitly:
   ```json
   { "files.associations": { "compose*.yml": "docker-compose" } }
   ```
-- Jinja templates (`.yaml.j2`) are highlighted but **not** validated: template syntax (`{% if %}`, `{{ var }}`) is not valid YAML, so every real template would be covered in errors.
+- Jinja-templated files (`*.yaml.j2`, plus anything you switch to the **Jinja Docker Compose** language mode): full highlighting, hover, autocomplete, symbols and **template-aware validation** — inline Jinja tokens (`{% if %}`, `{{ var }}`, `{# #}`) are tolerated, so only the real YAML structure is validated while the templated parts produce no false errors.
+  ```json
+  { "files.associations": { "compose*.yaml.j2": "jinja-docker-compose" } }
+  ```
+  Plain `docker-compose` files keep the strict validation: there, `{{ ... }}` is reported as a syntax error, exactly as `docker compose` would reject it.
 - Only real documents are validated (`file`, `untitled`, `vscode-remote`): read-only views such as git diffs are skipped, and files larger than 2 MB are skipped.
 
 ## Known trade-offs

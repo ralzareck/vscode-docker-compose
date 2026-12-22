@@ -36,6 +36,9 @@ export const MAX_DOWNLOAD_BYTES = 10 * 1024 * 1024;
 export const COMPOSE_FILENAME_PATTERN =
   /^(?:docker-)?compose(?:[.-][\w.-]+)?\.yaml(?:\.j2)?$/i;
 
+/** Language id of the Jinja-templated compose mode (see `template/jinja.ts`). */
+export const JINJA_LANGUAGE_ID = "jinja-docker-compose";
+
 /**
  * Glob equivalents of COMPOSE_FILENAME_PATTERN, used for the plain-`yaml`
  * document selector of the hover and completion providers. Keep in sync with
@@ -43,10 +46,21 @@ export const COMPOSE_FILENAME_PATTERN =
  */
 export const COMPOSE_FILE_GLOBS = ["compose", "docker-compose"].flatMap(
   (base) =>
-    [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].flatMap((name) => [
-      `**/${name}`,
-      `**/${name}.j2`,
-    ]),
+    [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].map(
+      (name) => `**/${name}`,
+    ),
+);
+
+/**
+ * The `.j2` flavour of COMPOSE_FILE_GLOBS: owned by the dedicated
+ * `jinja-docker-compose` language (package.json filenamePatterns), whose
+ * documents go through the Jinja substitution instead of plain parsing.
+ */
+export const COMPOSE_JINJA_FILE_GLOBS = ["compose", "docker-compose"].flatMap(
+  (base) =>
+    [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].map(
+      (name) => `**/${name}.j2`,
+    ),
 );
 
 /**

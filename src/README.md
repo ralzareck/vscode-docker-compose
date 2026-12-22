@@ -73,7 +73,7 @@ src/
 
 `validateText` runs the pipeline on every relevant document change:
 
-1. **Parse** — `substituteJinja()` first replaces inline Jinja tokens (`{{ }}`, `{% %}`, `{# #}`) with same-length placeholders (numeric `0…01`, or blanked lines for stand-alone statements), so a templated file still parses and every offset stays an original coordinate; `YAML.parseDocument(text, { keepSourceTokens: true, merge: true })` then runs on the substituted text. Parse errors become `Invalid YAML` diagnostics and stop the pipeline, unless they point inside a template span. `merge: true` resolves merge keys the way Compose does. The `YamlDocCache` substitutes identically, so hover/completion/symbols work on templated files too (`getTemplateSpans()` exposes the spans).
+1. **Parse** — only documents in the dedicated `jinja-docker-compose` language mode (`.yaml.j2` files, or any file the user switches to that mode) go through `substituteJinja()`: inline Jinja tokens (`{{ }}`, `{% %}`, `{# #}`) are replaced with same-length placeholders (numeric `0…01`, or blanked lines for stand-alone statements), so a templated file still parses and every offset stays an original coordinate. Plain compose files are parsed as-is: there, `{{ ... }}` stays a syntax error, as `docker compose` would reject it. `YAML.parseDocument(text, { keepSourceTokens: true, merge: true })` then runs on the (possibly substituted) text. Parse errors become `Invalid YAML` diagnostics and stop the pipeline, unless they point inside a template span. `merge: true` resolves merge keys the way Compose does. The `YamlDocCache` substitutes identically, so hover/completion/symbols work on templated files too (`getTemplateSpans()` exposes the spans).
    *Note: the validator parses independently of the shared `YamlDocCache` — it mutates the AST in step 3 and must not poison the cache that hover/completion read.*
 2. **Obsolete `version:` warning** (setting-gated).
 3. **`stripComposeTags`** — Compose's custom tags, unknown to the YAML core schema, are neutralized in place: `!override` keeps the plain value, `!reset` removes the entry.
@@ -131,7 +131,7 @@ The injection scopes all start with a **standard TextMate scope prefix** (`suppo
 
 ## Settings access (`lib/config.ts`)
 
-Every setting read goes through `getConfig()` so the `dockerComposeSyntax` section name lives in one place. `isComposeDocument()` implements recognition (language id, or file-name patterns with the opt-in `includeYml`) and returns the reason for logging; `isTooLarge()` enforces the 2 MB parse limit in UTF-8 bytes.
+Every setting read goes through `getConfig()` so the `dockerComposeSyntax` section name lives in one place. `isComposeDocument()` implements recognition (the `docker-compose` or `jinja-docker-compose` language id, or file-name patterns with the opt-in `includeYml`) and returns the reason for logging; `isJinjaComposeDocument()` selects the Jinja substitution path; `isTooLarge()` enforces the 2 MB parse limit in UTF-8 bytes.
 
 ## Bundling
 

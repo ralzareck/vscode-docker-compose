@@ -111,7 +111,25 @@
           "**/compose-*.yaml",
           "**/docker-compose.yaml",
           "**/docker-compose.*.yaml",
-          "**/docker-compose-*.yaml",
+          "**/docker-compose-*.yaml"
+        ],
+        "filenames": [
+          "docker-compose.yaml",
+          "compose.yaml"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "jinja-docker-compose",
+        "icon": {
+          "light": "./images/compose-fileicon.svg",
+          "dark": "./images/compose-fileicon.svg"
+        },
+        "aliases": [
+          "Jinja Docker Compose",
+          "jinja-docker-compose"
+        ],
+        "filenamePatterns": [
           "**/compose.yaml.j2",
           "**/compose.*.yaml.j2",
           "**/compose-*.yaml.j2",
@@ -120,9 +138,7 @@
           "**/docker-compose-*.yaml.j2"
         ],
         "filenames": [
-          "docker-compose.yaml",
           "docker-compose.yaml.j2",
-          "compose.yaml",
           "compose.yaml.j2"
         ],
         "configuration": "./language-configuration.json"
@@ -153,6 +169,15 @@
       },
       {
         "comments": [
+          "Jinja-templated compose files share the YAML base grammar and the",
+          "Docker Compose keyword injection of the plain language"
+        ],
+        "language": "jinja-docker-compose",
+        "path": "./syntaxes/yaml.tmLanguage.json",
+        "scopeName": "source.docker-compose"
+      },
+      {
+        "comments": [
           "Highlighting of Docker Compose keywords on top of the YAML base grammar"
         ],
         "injectTo": [
@@ -164,6 +189,17 @@
     ],
     "configurationDefaults": {
       "[docker-compose]": {
+        "editor.autoIndent": "advanced",
+        "editor.detectIndentation": true,
+        "editor.insertSpaces": true,
+        "editor.quickSuggestions": {
+          "comments": false,
+          "other": true,
+          "strings": true
+        },
+        "editor.tabSize": 2
+      },
+      "[jinja-docker-compose]": {
         "editor.autoIndent": "advanced",
         "editor.detectIndentation": true,
         "editor.insertSpaces": true,

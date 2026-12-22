@@ -8,7 +8,12 @@
 import * as vscode from "vscode";
 import * as YAML from "yaml";
 
-import { isComposeDocument, isTooLarge, getConfig } from "@src/lib/config";
+import {
+  isComposeDocument,
+  isJinjaComposeDocument,
+  isTooLarge,
+  getConfig,
+} from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { describeError } from "@src/lib/errors/describeError";
 import { overlapsTemplateSpan, substituteJinja } from "@src/lib/template/jinja";
@@ -84,9 +89,14 @@ export class DiagnosticProvider {
     if (!VALID_URI_SCHEMES.includes(document.uri.scheme)) {
       return;
     }
-    // Jinja templates are not valid YAML: highlighting still applies, but any
-    // {% ... %} / {{ ... }} block would only produce false schema errors.
-    if (TEMPLATE_SUFFIX.test(document.fileName || "")) {
+    // Whole-file Jinja templates in another language mode are not valid
+    // YAML: highlighting still applies, but any {% ... %} / {{ ... }} block
+    // would only produce false schema errors. The dedicated
+    // jinja-docker-compose mode is validated through the substitution below.
+    if (
+      !isJinjaComposeDocument(document) &&
+      TEMPLATE_SUFFIX.test(document.fileName || "")
+    ) {
       logger.info(
         `${document.uri.fsPath}: skipped validation (Jinja template)`,
       );
@@ -132,11 +142,15 @@ export class DiagnosticProvider {
     if (!currentValidator) {
       return [];
     }
-    // Inline Jinja tokens are replaced by same-length placeholders, so the
-    // parse succeeds on templated files and every offset below is a valid
-    // original coordinate; errors pointing at templated content are dropped
-    // via the span overlap filter.
-    const { text, spans } = substituteJinja(document.getText());
+    // Only the dedicated Jinja compose language is validated through the
+    // substitution: inline tokens are replaced by same-length placeholders,
+    // so the parse succeeds on templated files and every offset below is a
+    // valid original coordinate; errors pointing at templated content are
+    // dropped via the span overlap filter. Plain compose files keep the
+    // strict single-pass validation.
+    const { text, spans } = isJinjaComposeDocument(document)
+      ? substituteJinja(document.getText())
+      : { text: document.getText(), spans: [] };
     let yamlDoc: YAML.Document.Parsed;
     try {
       // merge: true resolves YAML merge keys (<<: *anchor), which Compose files

@@ -20,6 +20,8 @@ import { HoverProvider } from "@src/features/hover/hoverProvider";
 import {
   COMPOSE_FILE_GLOBS,
   COMPOSE_FILENAME_PATTERN,
+  COMPOSE_JINJA_FILE_GLOBS,
+  JINJA_LANGUAGE_ID,
 } from "@src/lib/constants";
 import { SAMPLE_EXTENSION } from "@test/samples";
 import { fakeDoc, fileUri } from "@test/stub";
@@ -212,8 +214,26 @@ describe("recognition", () => {
     ).toBe(true);
   });
 
+  test("selector selects the dedicated jinja-docker-compose language", () => {
+    const selector = composeSelector() as Array<{
+      language?: string;
+      pattern?: string;
+    }>;
+    expect(
+      selector.some((e) => e.language === JINJA_LANGUAGE_ID && !e.pattern),
+    ).toBe(true);
+  });
+
   test("isComposeDocument: docker-compose language id", () => {
     expect(isComposeDocument(fakeDoc(SAMPLE_EXTENSION))).not.toBeNull();
+  });
+
+  test("isComposeDocument: jinja-docker-compose language id", () => {
+    expect(
+      isComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, { languageId: JINJA_LANGUAGE_ID }),
+      ),
+    ).not.toBeNull();
   });
 
   test("isComposeDocument: yaml language but compose file name", () => {
@@ -310,6 +330,30 @@ describe("recognition", () => {
     expect([...fileMatch].sort()).toEqual(
       COMPOSE_FILE_GLOBS.filter((g: string) => !g.endsWith(".j2")).sort(),
     );
+  });
+
+  test("package.json declares the jinja-docker-compose language for .j2 files", () => {
+    const jinjaLanguage = manifest.contributes.languages.find(
+      (l: { id: string }) => l.id === JINJA_LANGUAGE_ID,
+    );
+    expect(jinjaLanguage).toBeDefined();
+    expect([...(jinjaLanguage?.filenamePatterns as string[])].sort()).toEqual(
+      [...COMPOSE_JINJA_FILE_GLOBS].sort(),
+    );
+    expect(jinjaLanguage?.aliases).toContain("Jinja Docker Compose");
+    // The .j2 patterns must NOT be claimed by the plain language anymore.
+    const plainPatterns: string[] =
+      manifest.contributes.languages[0].filenamePatterns;
+    expect(plainPatterns.some((g: string) => g.endsWith(".j2"))).toBe(false);
+  });
+
+  test("package.json maps the jinja language onto the shared compose grammar", () => {
+    const jinjaGrammar = manifest.contributes.grammars.find(
+      (g: { language?: string }) => g.language === JINJA_LANGUAGE_ID,
+    );
+    expect(jinjaGrammar).toBeDefined();
+    expect(jinjaGrammar?.scopeName).toBe("source.docker-compose");
+    expect(jinjaGrammar?.path).toBe("./syntaxes/yaml.tmLanguage.json");
   });
 
   test("every glob, instantiated, matches COMPOSE_FILENAME_PATTERN", () => {
