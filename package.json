@@ -200,7 +200,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "@types/vscode": "1.102.0",
+    "@types/vscode": "1.150.0",
     "@vitest/ui": "^5.1.2",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
