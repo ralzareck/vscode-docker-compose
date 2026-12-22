@@ -1,8 +1,9 @@
 /**
  * Unit tests for src/lib/logger/logProvider.ts: the lazy singleton (no
  * vscode API access before the first log), level filtering driven by the
- * `dockerComposeSyntax.logLevel` setting on every call, and the live level
- * change (no reload needed). Run with `npm test`.
+ * cached `dockerComposeSyntax.logLevel` level (refreshed by
+ * setLevelFromConfig()), and the live level change (no reload needed).
+ * Run with `npm test`.
  */
 import { describe, test, expect, vi, beforeEach } from "vitest";
 import * as vscode from "vscode";

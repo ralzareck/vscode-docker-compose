@@ -27,8 +27,7 @@ src/
 ├── extensionConflicts.ts          # detects conflicting extensions (Docker, vscode-yaml, ...)
 ├── schema/                        # schema lifecycle
 │   ├── schemaCache.ts             # SchemaCache: downloaded schema persisted in globalState
-│   ├── schemaUtils.ts             # parseSchema / readBundledSchema stateless schema-text helpers:
-│   │                              # parse schema JSON, read the bundled copy.
+│   ├── schemaUtils.ts             # parseSchema / readBundledSchema stateless schema-text helpers
 │   ├── validator.ts               # ValidatorService: Ajv2020 compilation + active validator
 │   ├── schemaProvider.ts          # SchemaProvider: lifecycle orchestration
 │   │                              #   + "Update Compose Schema" command + auto-update
