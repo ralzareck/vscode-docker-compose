@@ -45,3 +45,18 @@ jobs:
         with:
           name: docker-compose-syntax-vsix
           path: docker-compose-syntax.vsix
+
+      - name: Static analysis report (fta)
+        # Report-only: the analysis result is stored as an artifact for the
+        # PR author to inspect; it does not gate the workflow.
+        # (Direct npx, not `npm run analyse:json`: the npm banner would end
+        # up inside the JSON file.)
+        run: >
+          npx --yes fta-cli --config-path ./fta.json --format json ./src
+          > fta-report.json
+
+      - name: Upload analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: fta-report
+          path: fta-report.json
