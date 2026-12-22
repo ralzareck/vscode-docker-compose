@@ -17,6 +17,7 @@ import { pathAtOffset } from "@src/lib/yaml/yamlPath";
 import { lookupSchemaPath } from "@src/lib/schemaLookup";
 import { getNodeTypes, getNodeAllowedValues } from "@src/lib/nodeLookup";
 import { buildHoverText } from "@src/features/hover/hoverUtils";
+import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
 import { SAMPLE_HOVER } from "@test/samples";
 
 const repo = path.join(__dirname, "..", "..", "..");
@@ -60,7 +61,7 @@ function hoverAt(
   needle: string,
   occurrence = 1,
 ): { segments: Array<string | number> | null; text: string | null } {
-  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  const doc = YAML.parseDocument(text, PARSE_DOCUMENT_OPTIONS);
   const segments = pathAtOffset(doc, offsetOf(text, needle, occurrence) + 1);
   const node = segments ? lookupSchemaPath(schema, segments) : null;
   // The provider passes the schema root as third argument so getNodeTypes can
@@ -185,7 +186,7 @@ describe("Test hover provider", () => {
 
   test("path at doc start -> non-null", () => {
     const outside = (() => {
-      const doc = YAML.parseDocument(SAMPLE_HOVER, { keepSourceTokens: true });
+      const doc = YAML.parseDocument(SAMPLE_HOVER, PARSE_DOCUMENT_OPTIONS);
       return pathAtOffset(doc, 0);
     })();
     expect(outside).toBeInstanceOf(Array);

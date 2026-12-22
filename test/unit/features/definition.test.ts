@@ -23,6 +23,7 @@ import { DefinitionProvider } from "@src/features/definition/definitionProvider"
 import { ReferencesProvider } from "@src/features/definition/referencesProvider";
 import { HoverProvider } from "@src/features/hover/hoverProvider";
 import { SchemaProvider } from "@src/schema/schemaProvider";
+import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
 import { fakeDoc, fileUri } from "@test/stub";
 import { MarkdownString, Position } from "@test/mocks/vscode";
 
@@ -65,7 +66,7 @@ function docFor(name: string, text = TEXT) {
 
 /** The parsed sample document, as the lib functions expect it. */
 function parse(text = TEXT): YAML.Document.Parsed {
-  return YAML.parseDocument(text, { keepSourceTokens: true, merge: true });
+  return YAML.parseDocument(text, PARSE_DOCUMENT_OPTIONS);
 }
 
 describe("yamlAnchors (lib)", () => {
