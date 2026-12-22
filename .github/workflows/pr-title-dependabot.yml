@@ -1,0 +1,24 @@
+---
+name: Tidy Dependabot PR titles
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  capitalize:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          NEW_TITLE=$(echo "$TITLE" | sed -E 's/^([a-z]+(\([^)]*\))?: )bump/\1Bump/')
+          if [ "$NEW_TITLE" != "$TITLE" ]; then
+            gh pr edit "$NUMBER" --title "$NEW_TITLE"
+          fi
