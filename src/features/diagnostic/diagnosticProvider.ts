@@ -25,6 +25,7 @@ import {
   stripComposeTags,
   rangeForError,
 } from "@src/features/diagnostic/diagnosticUtils";
+import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
 
 import { SchemaProvider } from "@src/schema/schemaProvider";
 
@@ -135,10 +136,7 @@ export class DiagnosticProvider {
       // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
       // commonly use to share configuration; under YAML 1.2 they would
       // otherwise surface as an ordinary "<<" key and fail schema validation.
-      yamlDoc = YAML.parseDocument(document.getText(), {
-        keepSourceTokens: true,
-        merge: true,
-      });
+      yamlDoc = YAML.parseDocument(document.getText(), PARSE_DOCUMENT_OPTIONS);
     } catch (error) {
       return [
         this.makeDiagnostic(

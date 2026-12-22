@@ -12,6 +12,12 @@ export const SCHEMA_UPDATED_KEY = "dockerComposeSyntax.customSchemaUpdatedAt";
 /** Files larger than this (bytes) are skipped to keep the extension responsive. */
 export const MAX_FILE_BYTES = 2000000;
 
+/** Options used for YAML.parseDocument function */
+export const PARSE_DOCUMENT_OPTIONS = {
+  keepSourceTokens: true,
+  merge: true,
+}
+
 /**
  * Upper bound (bytes) for a schema downloaded by the "Update Compose Schema"
  * command, so a misconfigured or hostile URL cannot exhaust memory. The

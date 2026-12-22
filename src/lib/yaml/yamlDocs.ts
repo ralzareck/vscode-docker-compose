@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import * as YAML from "yaml";
 
 import { isTooLarge } from "@src/lib/config";
+import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
@@ -72,10 +73,7 @@ export class YamlDocCache {
     try {
       // merge: true keeps the AST consistent with validation (see
       // @src/features/diagnostic/diagnosticProvider).
-      yamlDoc = YAML.parseDocument(text, {
-        keepSourceTokens: true,
-        merge: true,
-      });
+      yamlDoc = YAML.parseDocument(text, PARSE_DOCUMENT_OPTIONS);
     } catch {
       yamlDoc = null;
     }
