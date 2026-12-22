@@ -1,12 +1,16 @@
 /**
- * Leveled output-channel logging shared by the schema loader, the validator,
- * the hover logic and the activation trace. The channel itself is created
- * during activation and disposed via context.subscriptions.
+ * The minimum level is cached from the `dockerComposeSyntax.logLevel` setting
+ * (default INFO) and refreshed by setLevelFromConfig(), which extension.ts
+ * calls at activation and whenever the configuration changes. Messages with
+ * a level below the cached minimum are dropped — before the channel is ever
+ * created: with `logLevel: OFF` no output channel exists at all.
  *
- * The minimum level comes from the `dockerComposeSyntax.logLevel` setting
- * (default INFO) and is read lazily on every log call, so changes to the
- * setting take effect without a reload. Messages with a level below the
- * configured minimum are dropped.
+ * getInstance() is deliberately side-effect-free (no vscode API access), so
+ * modules can safely hold `const logger = Logger.getInstance()` at module
+ * scope: importing them does nothing; the channel and the "Logger started"
+ * line only appear when the extension activates or the first message is
+ * written. Until setLevelFromConfig() primes the cache (first statement of
+ * activate()), messages are judged against the INFO default.
  */
 import * as vscode from "vscode";
 import { getConfig } from "@src/lib/config";
@@ -25,16 +29,11 @@ import {
 export class Logger {
   private static _instance: Logger | undefined;
   private name: string;
-  private level: LogLevel;
-  private outputChannel: vscode.LogOutputChannel;
+  private currentLevel: LogLevel = LogLevel.Info;
+  private outputChannel?: vscode.LogOutputChannel;
 
-  private constructor(name: string, level: LogLevel = LogLevel.Info) {
+  constructor(name: string) {
     this.name = name || "Extension";
-    this.level = fromString(getConfig("logLevel", toString(level)));
-    this.outputChannel = vscode.window.createOutputChannel(this.name, {
-      log: true,
-    });
-    this.info(`Logger started, log level: ${toString(this.level)}`);
   }
 
   public static getInstance(): Logger {
@@ -44,12 +43,22 @@ export class Logger {
     return Logger._instance;
   }
 
-  public getChannel(): vscode.LogOutputChannel {
+  private get channel(): vscode.LogOutputChannel {
+    if (!this.outputChannel) {
+      this.outputChannel = vscode.window.createOutputChannel(this.name, {
+        log: true,
+      });
+      this.info(`Logger started, log level: ${toString(this.currentLevel)}`);
+    }
     return this.outputChannel;
   }
 
+  public getChannel(): vscode.LogOutputChannel {
+    return this.channel;
+  }
+
   private shouldLog(level: LogLevel): boolean {
-    return this.level !== LogLevel.Off && level <= this.level;
+    return this.currentLevel !== LogLevel.Off && level <= this.currentLevel;
   }
 
   private log(level: LogLevel, message: string): void {
@@ -57,28 +66,22 @@ export class Logger {
       return;
     }
 
-    // Log to VS Code LogOutputChannel if available
-    if (this.outputChannel) {
-      switch (level) {
-        case LogLevel.Error:
-          this.outputChannel.error(message);
-          break;
-        case LogLevel.Warn:
-          this.outputChannel.warn(message);
-          break;
-        case LogLevel.Info:
-          this.outputChannel.info(message);
-          break;
-        case LogLevel.Debug:
-          this.outputChannel.debug(message);
-          break;
-        case LogLevel.Trace:
-          this.outputChannel.trace(message);
-          break;
-      }
-    } else {
-      // Fallback to console when VS Code is not available
-      console.log(`[${new Date().toISOString()}] [${level}] ${message}`);
+    switch (level) {
+      case LogLevel.Error:
+        this.channel.error(message);
+        break;
+      case LogLevel.Warn:
+        this.channel.warn(message);
+        break;
+      case LogLevel.Info:
+        this.channel.info(message);
+        break;
+      case LogLevel.Debug:
+        this.channel.debug(message);
+        break;
+      case LogLevel.Trace:
+        this.channel.trace(message);
+        break;
     }
   }
 
@@ -86,9 +89,8 @@ export class Logger {
    * Set the log level from a string value
    * @param level - String representation of log level (case-insensitive)
    */
-  setLevelFromString(level: StringLogLevels): void {
-    this.level = fromString(level);
-    this.info(`Log level changed: ${toString(this.level)}`);
+  private setLevelFromString(level: StringLogLevels): void {
+    this.currentLevel = fromString(level);
   }
 
   /**
