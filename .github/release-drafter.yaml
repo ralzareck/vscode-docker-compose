@@ -10,6 +10,13 @@ include-commits: false
 change-authors-exclude-bots: true
 
 categories: 
+  # Drop dependency updates (e.g. Dependabot PRs, which always carry the
+  # `dependencies` label) before categorisation and version resolution,
+  # so they neither appear in the release notes nor bump the version.
+  - type: 'pre-exclude'
+    when:
+      label: 'dependencies'
+
   - title: '🚀 Features'
     when:
       - labels:
