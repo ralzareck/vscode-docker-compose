@@ -100,6 +100,7 @@ test/
     │       └── yamlTags.test.ts     # merge-tag recognition + hover Markdown
     └── schema/
         ├── autoUpdate.test.ts       # stale-schema auto-refresh at activation
+        ├── schemaUtils.test.ts      # stateless schema-text functions (parse, bundled read)
         └── schemaViewer.test.ts     # compose-schema:// content provider + in-place refresh
 ```
 
