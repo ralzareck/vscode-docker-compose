@@ -27,6 +27,7 @@ jobs:
             feat
             bug
             ci
+            build
             chore
             misc
             docs
