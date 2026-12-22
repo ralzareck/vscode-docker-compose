@@ -43,6 +43,7 @@ import { Logger } from "@src/lib/logger/logProvider";
  */
 export function activate(context: vscode.ExtensionContext): void {
   const logger = Logger.getInstance();
+  logger.setLevelFromConfig();
   const diagnosticProvider = DiagnosticProvider.getInstance();
   const schemaProvider = SchemaProvider.getInstance();
   context.subscriptions.push(
