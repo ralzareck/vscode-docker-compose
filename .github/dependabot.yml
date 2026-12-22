@@ -11,6 +11,13 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # TypeScript 7 (the Go-native compiler) is unsupported by the
+      # toolchain: typescript-eslint 8.x peers on typescript <6.1.0,
+      # so a 7.x bump breaks `npm ci` with ERESOLVE.
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
 
   # Workflow actions (actions/checkout, actions/setup-node, ...).
   - package-ecosystem: github-actions
