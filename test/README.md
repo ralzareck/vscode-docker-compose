@@ -90,6 +90,7 @@ test/
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
     │   ├── config.test.ts           # isTooLarge boundary (UTF-8 bytes), getConfig defaults
+    │   ├── logger.test.ts           # lazy singleton, cached level + setLevelFromConfig, listener refresh
     │   ├── logLevels.test.ts        # log-level string <-> enum conversion
     │   ├── schemaLookup.test.ts     # $ref / branchesOf / path resolution (+ real bundled schema)
     │   ├── download.test.ts         # fetchJson against real local HTTP servers, URL policy

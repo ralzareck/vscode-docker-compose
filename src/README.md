@@ -122,7 +122,7 @@ The injection scopes all start with a **standard TextMate scope prefix** (`suppo
 - `lib/errors/describeError.ts` — one human-readable line for any caught value.
 - `lib/errors/ajvErrors.ts` — pure ajv post-processing (see the validation flow above).
 - `lib/errors/downloadErrors.ts` — the download error taxonomy (transport vs policy vs cancellation) used to build the explanatory message in `SchemaProvider.updateSchema()`.
-- `lib/logger/logProvider.ts` — `Logger`, a leveled logger over a `vscode.LogOutputChannel`. The level comes from `dockerComposeSyntax.logLevel` and is re-read on every call, so changes apply without a reload. Feature modules grab `Logger.getInstance()` at import time.
+- `lib/logger/logProvider.ts` — `Logger`, a leveled logger over a `vscode.LogOutputChannel`. `getInstance()` is side-effect-free, so feature modules can grab it at import time; the channel is created lazily on first use (activation or the first log). The minimum level is cached from `dockerComposeSyntax.logLevel` and refreshed by `setLevelFromConfig()`, which `extension.ts` calls at activation and whenever the setting changes — messages are judged against the cached level on every call. With `logLevel: OFF` no channel exists at all.
 
 ## Downloading (`lib/download.ts`)
 
