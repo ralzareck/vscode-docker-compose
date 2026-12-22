@@ -3,7 +3,8 @@
  * (default INFO) and refreshed by setLevelFromConfig(), which extension.ts
  * calls at activation and whenever the configuration changes. Messages with
  * a level below the cached minimum are dropped — before the channel is ever
- * created: with `logLevel: OFF` no output channel exists at all.
+ * created: with `logLevel: OFF` no message ever reaches an output channel
+ * (extension.ts does still hold one channel for disposal).
  *
  * getInstance() is deliberately side-effect-free (no vscode API access), so
  * modules can safely hold `const logger = Logger.getInstance()` at module
