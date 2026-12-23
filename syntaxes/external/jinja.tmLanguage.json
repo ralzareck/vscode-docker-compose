@@ -157,6 +157,10 @@
           "name": "keyword.operator.arithmetic.jinja"
         },
         {
+          "match": "[0-9]+",
+          "name": "constant.numeric.integer.jinja"
+        },
+        {
           "captures": {
             "1": {
               "name": "punctuation.other.jinja"
