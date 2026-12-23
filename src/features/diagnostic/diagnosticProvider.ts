@@ -105,7 +105,10 @@ export class DiagnosticProvider {
       this.diagnostics.delete(document.uri);
       return;
     }
-    if (isTooLarge(document.getText())) {
+    // Read the text once: the size gate and the validation below must see
+    // the same snapshot, and document.getText() is not free.
+    const text = document.getText();
+    if (isTooLarge(text)) {
       logger.info(
         `${document.uri.fsPath}: skipped validation (file larger than 2 MB)`,
       );
@@ -116,7 +119,7 @@ export class DiagnosticProvider {
     }
     let result: vscode.Diagnostic[];
     try {
-      result = this.validateText(document);
+      result = this.validateText(document, text);
     } catch (error) {
       // An unexpected failure must neither escape into the VS Code event
       // dispatcher nor leave diagnostics from an older version of the text.
@@ -137,9 +140,15 @@ export class DiagnosticProvider {
    * only run the ajv schema validation once the document is syntactically valid
    * — ajv errors on a broken AST would be misleading.
    * @param document The document to validate.
+   * @param rawText The document text; defaults to document.getText().
+   *   validateDocument() threads the snapshot it already took for the size
+   *   gate so the text is read at most once per validation.
    * @returns An array of diagnostics, empty when the document is valid.
    */
-  public validateText(document: vscode.TextDocument): vscode.Diagnostic[] {
+  public validateText(
+    document: vscode.TextDocument,
+    rawText: string = document.getText(),
+  ): vscode.Diagnostic[] {
     const currentValidator = this.schemaProvider.getValidator();
     if (!currentValidator) {
       return [];
@@ -151,8 +160,8 @@ export class DiagnosticProvider {
     // dropped via the span overlap filter. Plain compose files keep the
     // strict single-pass validation.
     const { text, spans } = isJinjaComposeDocument(document)
-      ? substituteJinja(document.getText())
-      : { text: document.getText(), spans: [] };
+      ? substituteJinja(rawText)
+      : { text: rawText, spans: [] };
     let yamlDoc: YAML.Document.Parsed;
     try {
       // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
