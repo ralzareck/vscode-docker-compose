@@ -28,6 +28,7 @@ import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider"
 import { CodeActionProvider } from "@src/features/codeaction/codeActionProvider";
 import { DefinitionProvider } from "@src/features/definition/definitionProvider";
 import { ReferencesProvider } from "@src/features/definition/referencesProvider";
+import { FoldingRangeProvider } from "@src/features/folding/foldingRangeProvider";
 import { SchemaStatusBar } from "@src/features/statusbar/schemaStatusBar";
 import {
   SchemaViewer,
@@ -258,6 +259,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerDocumentSymbolProvider(
       selector,
       new DocumentSymbolProvider(),
+    ),
+    // Collapsible regions for block mappings/sequences (AST-based, works
+    // without a loaded schema, like the symbol provider).
+    vscode.languages.registerFoldingRangeProvider(
+      selector,
+      new FoldingRangeProvider(),
     ),
     // Quick fixes for this extension's diagnostics (e.g. removing the
     // obsolete `version` key) from the light-bulb / "Quick Fix" menu.
