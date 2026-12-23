@@ -55,12 +55,10 @@ export const COMPOSE_FILE_GLOBS = ["compose", "docker-compose"].flatMap(
  * The `.j2` flavour of COMPOSE_FILE_GLOBS: owned by the dedicated
  * `jinja-docker-compose` language (package.json filenamePatterns), whose
  * documents go through the Jinja substitution instead of plain parsing.
+ * Derived from COMPOSE_FILE_GLOBS so the two lists cannot drift apart.
  */
-export const COMPOSE_JINJA_FILE_GLOBS = ["compose", "docker-compose"].flatMap(
-  (base) =>
-    [`${base}.yaml`, `${base}.*.yaml`, `${base}-*.yaml`].map(
-      (name) => `**/${name}.j2`,
-    ),
+export const COMPOSE_JINJA_FILE_GLOBS = COMPOSE_FILE_GLOBS.map(
+  (glob) => `${glob}.j2`,
 );
 
 /**
