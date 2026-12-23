@@ -28,31 +28,60 @@ function isComposeFileName(fileName: string, includeYml: boolean): boolean {
 }
 
 /**
- * Decide whether a document should be validated, and return the reason for
- * logging. Matches either the dedicated `docker-compose` language id or a
- * compose file name (when the language id is plain `yaml`; `.yml` names only
- * with the `dockerComposeSyntax.includeYml` setting). Returns null for
- * documents this extension should ignore.
- * @param document The document to check.
- * @returns A string describing why the document is a compose file, or null.
+ * How a recognized compose document is validated: `plain` documents are
+ * parsed as-is, `jinja` documents go through the same-length template
+ * substitution first.
  */
-export function isComposeDocument(
+export type ComposeMode = "plain" | "jinja";
+
+/** Recognition outcome: the validation mode plus the reason for logging. */
+export interface ComposeRecognition {
+  mode: ComposeMode;
+  reason: string;
+}
+
+/**
+ * Decide whether a document should be handled, in one pass. Matches either
+ * the dedicated `docker-compose` language id or a compose file name (when
+ * the language id is plain `yaml`; `.yml` names only with the
+ * `dockerComposeSyntax.includeYml` setting). Returns null for documents this
+ * extension should ignore.
+ * @param document The document to check.
+ * @returns The validation mode and the reason the document matched, or null.
+ */
+export function recognizeComposeDocument(
   document: vscode.TextDocument,
-): string | null {
+): ComposeRecognition | null {
   if (document.languageId === "docker-compose") {
-    return "language mode docker-compose selected";
+    return { mode: "plain", reason: "language mode docker-compose selected" };
   }
   if (document.languageId === JINJA_LANGUAGE_ID) {
-    return "language mode jinja-docker-compose selected";
+    return {
+      mode: "jinja",
+      reason: "language mode jinja-docker-compose selected",
+    };
   }
   const fileName = String(document.fileName || "")
     .split(/[\\/]/)
     .pop();
   const includeYml = getConfig<boolean>("includeYml", false) === true;
   if (fileName && isComposeFileName(fileName, includeYml)) {
-    return `file name match (${fileName})`;
+    return { mode: "plain", reason: `file name match (${fileName})` };
   }
   return null;
+}
+
+/**
+ * Decide whether a document should be validated, and return the reason for
+ * logging (thin wrapper over recognizeComposeDocument for callers that only
+ * need the boolean decision).
+ * @param document The document to check.
+ * @returns A string describing why the document is a compose file, or null.
+ */
+export function isComposeDocument(
+  document: vscode.TextDocument,
+): string | null {
+  return recognizeComposeDocument(document)?.reason ?? null;
 }
 
 /**
