@@ -1,10 +1,11 @@
 {
+  "name": "YAML",
+  "scopeName": "source.docker-compose",
   "comment": [
     "Imported from:",
     "https://github.com/textmate/yaml.tmbundle/blob/e54ceae3b719506dba7e481a77cea4a8b576ae46/Syntaxes/YAML.tmLanguage",
     "Applied fix for entity.name.tag, which was split on the first letter",
-    "Replaced all `.yaml` scopes with `.docker-compose` to avoid replacing syntax for regular YAML files.",
-    "Injected `jinja-conditionals`"
+    "Replaced all `.yaml` scopes with `.docker-compose` to avoid replacing syntax for regular YAML files."
   ],
   "fileTypes": [
     "yaml",
@@ -18,7 +19,6 @@
   ],
   "firstLineMatch": "^%YAML( ?1.\\d+)?",
   "keyEquivalent": "^~Y",
-  "name": "YAML",
   "patterns": [
     {
       "include": "#comment"
@@ -620,6 +620,5 @@
       ]
     }
   },
-  "scopeName": "source.docker-compose",
   "uuid": "686AD6AE-33F3-4493-9512-9E9FC1D5417F"
 }

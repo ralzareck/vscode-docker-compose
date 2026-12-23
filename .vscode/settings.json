@@ -13,11 +13,22 @@
         },
         "editor.autoIndent": "advanced"
     },
+    "files.associations": {
+        "language-configuration*.json": "jsonc"
+    },
     "vsicons.associations.files": [
         {
             "icon": "esbuild",
             "extensions": [
                 "esbuild.config.mts"
+            ],
+            "filename": true
+        },
+        {
+            "icon": "language_configuration",
+            "extensions": [
+                "language-configuration.yaml.json",
+                "language-configuration.jinja.json"
             ],
             "filename": true
         }

@@ -111,7 +111,25 @@
           "**/compose-*.yaml",
           "**/docker-compose.yaml",
           "**/docker-compose.*.yaml",
-          "**/docker-compose-*.yaml",
+          "**/docker-compose-*.yaml"
+        ],
+        "filenames": [
+          "docker-compose.yaml",
+          "compose.yaml"
+        ],
+        "configuration": "./language-configuration.yaml.json"
+      },
+      {
+        "id": "jinja-docker-compose",
+        "icon": {
+          "light": "./images/compose-fileicon.svg",
+          "dark": "./images/compose-fileicon.svg"
+        },
+        "aliases": [
+          "Jinja Docker Compose",
+          "jinja-docker-compose"
+        ],
+        "filenamePatterns": [
           "**/compose.yaml.j2",
           "**/compose.*.yaml.j2",
           "**/compose-*.yaml.j2",
@@ -120,12 +138,18 @@
           "**/docker-compose-*.yaml.j2"
         ],
         "filenames": [
-          "docker-compose.yaml",
           "docker-compose.yaml.j2",
-          "compose.yaml",
           "compose.yaml.j2"
         ],
-        "configuration": "./language-configuration.json"
+        "configuration": "./language-configuration.yaml.json"
+      },
+      {
+        "id": "dc-jinja-embedding",
+        "comments": [
+          "unfortunately this dummy entry is necessary for embedding to work"
+        ],
+        "filenamePatterns": [],
+        "configuration": "./language-configuration.jinja.json"
       }
     ],
     "yamlValidation": [
@@ -148,22 +172,65 @@
           "scopeName changed so that we can use it as base for injections"
         ],
         "language": "docker-compose",
-        "path": "./syntaxes/yaml.tmLanguage.json",
+        "path": "./syntaxes/external/yaml.tmLanguage.json",
         "scopeName": "source.docker-compose"
       },
       {
         "comments": [
-          "Highlighting of Docker Compose keywords on top of the YAML base grammar"
+          "Jinja syntax as injection into Docker Compose YAML",
+          "This is so that we do not need to rely on the Jinja extension being installed"
+        ],
+        "language": "dc-jinja-embedding",
+        "path": "./syntaxes/external/jinja.tmLanguage.json",
+        "scopeName": "source.dc-jinja-embedding"
+      },
+      {
+        "comments": [
+          "Jinja-templated compose files get their own root scope so Jinja",
+          "injections can target them without leaking into plain compose"
+        ],
+        "language": "jinja-docker-compose",
+        "path": "./syntaxes/docker-compose/jinja-docker-compose.tmLanguage.json",
+        "scopeName": "source.jinja-docker-compose"
+      },
+      {
+        "comments": [
+          "Highlighting of Docker Compose keywords on top of the YAML base grammar,",
+          "for both the plain language and the Jinja language (whose wrapper grammar",
+          "includes the base grammar without keeping its scope on the stack)"
         ],
         "injectTo": [
-          "source.docker-compose"
+          "source.docker-compose",
+          "source.jinja-docker-compose"
         ],
-        "path": "./syntaxes/docker-compose.tmLanguage.json",
+        "path": "./syntaxes/docker-compose/docker-compose.tmLanguage.json",
         "scopeName": "injection.docker-compose"
+      },
+      {
+        "comments": [
+          "Highlighting of Jinja expressions, statements and comments inside",
+          "Jinja-templated compose files only (never in plain docker-compose)"
+        ],
+        "injectTo": [
+          "source.jinja-docker-compose"
+        ],
+        "path": "./syntaxes/docker-compose/jinja-template.tmLanguage.json",
+        "scopeName": "injection.jinja-docker-compose.jinja-template"
       }
     ],
     "configurationDefaults": {
       "[docker-compose]": {
+        "editor.autoIndent": "advanced",
+        "editor.detectIndentation": true,
+        "editor.insertSpaces": true,
+        "editor.quickSuggestions": {
+          "comments": false,
+          "other": true,
+          "strings": true
+        },
+        "editor.tabSize": 2
+      },
+      "[jinja-docker-compose]": {
         "editor.autoIndent": "advanced",
         "editor.detectIndentation": true,
         "editor.insertSpaces": true,

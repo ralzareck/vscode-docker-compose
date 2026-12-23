@@ -5,7 +5,7 @@
 
 # Docker Compose Syntax
 
-Provides schema and language support for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`, including `.yaml.j2` templates) in [Visual Studio Code](https://code.visualstudio.com/).
+Provides schema and language support for Docker Compose files (`compose.yaml`, `docker-compose.yaml` and their prefixed variants such as `docker-compose.override.yaml`), including Jinja-templated files (`.yaml.j2`) through the dedicated **Jinja Docker Compose** language mode, in [Visual Studio Code](https://code.visualstudio.com/).
 
 For more detail on which files are handled by this extension, see [Which files are handled](#which-files-are-handled)
 
@@ -26,7 +26,12 @@ Allows to identify different elements of the Docker Compose files through differ
 - Well-known enum values (`restart: always`, `condition: service_healthy`, ...)
 - Variable interpolation (`${VAR:-default}`, `$HOME`)
 
-Everything else (strings, comments, numbers, booleans, anchors, tags) is highlighted by the embedded YAML grammar.
+In the **Jinja Docker Compose** language mode, Jinja tokens are highlighted on top:​
+- Expressions (`{{ version }}`)
+- Statements (`{% if %}`, `{% endif %}`)
+- Comments (`{# not rendered #}`)
+
+Everything else (strings, comments, numbers, booleans, anchors, tags) is highlighted by the embedded YAML grammar. Jinja tokens are only highlighted in the Jinja Docker Compose mode — plain Docker Compose files keep strict highlighting, where `{{ ... }}` is just text.
 
 Colors come from standard TextMate scopes, providing default color settings — see [Customizing colors](#customizing-colors).
 
@@ -123,12 +128,16 @@ Check the exact scopes of any token with the built-in command `Developer: Inspec
 ## Which files are handled
 
 - Files with the **Docker Compose** language id: highlighting, validation, hover, autocomplete and symbols.
-- Files named `compose*.yaml` / `docker-compose*.yaml` (including `.override`, `.prod`-style variants and `.yaml.j2` templates) opened as plain **YAML**: validation, hover, autocomplete and symbols — highlighting requires the `docker-compose` language mode.
+- Files named `compose*.yaml` / `docker-compose*.yaml` (including `.override` and `.prod`-style variants) opened as plain **YAML**: validation, hover, autocomplete and symbols — highlighting requires the `docker-compose` language mode.
 - `.yml` names are **not** claimed by default (they are shared with other tools): set `dockerComposeSyntax.includeYml` to `true` for validation/hover/completion on plain-`yaml` `.yml` files, or associate them explicitly:
   ```json
   { "files.associations": { "compose*.yml": "docker-compose" } }
   ```
-- Jinja templates (`.yaml.j2`) are highlighted but **not** validated: template syntax (`{% if %}`, `{{ var }}`) is not valid YAML, so every real template would be covered in errors.
+- Jinja-templated files (`*.yaml.j2`, plus anything you switch to the **Jinja Docker Compose** language mode): full highlighting, hover, autocomplete, symbols and **template-aware validation** — inline Jinja tokens (`{% if %}`, `{{ var }}`, `{# #}`) are tolerated, so only the real YAML structure is validated while the templated parts produce no false errors.
+  ```json
+  { "files.associations": { "compose*.yaml.j2": "jinja-docker-compose" } }
+  ```
+  Plain `docker-compose` files keep the strict validation: there, `{{ ... }}` is reported as a syntax error, exactly as `docker compose` would reject it.
 - Only real documents are validated (`file`, `untitled`, `vscode-remote`): read-only views such as git diffs are skipped, and files larger than 2 MB are skipped.
 
 ## Known trade-offs
@@ -136,6 +145,7 @@ Check the exact scopes of any token with the built-in command `Developer: Inspec
 - If the Docker extension (`ms-azuretools.vscode-docker`) is installed, it already owns `docker-compose.yml` with its own language and diagnostics.
 - Compose files get the `docker-compose` language id, so `redhat.vscode-yaml` will not validate them directly (same trade-off as the Ansible extension — which is why this extension ships its own validator). A `contributes.yamlValidation` entry is also included: if you associate compose files with plain `yaml` via `files.associations`, `redhat.vscode-yaml` validates them with the same bundled schema (but keyword highlighting is lost in that case).
 - The second-layer (element names) highlighting finds keys by fixed indentation (two spaces or a tab, the Compose convention). With 4-space indentation or keys after a list dash, that layer is incomplete — a TextMate grammar limitation.
+- A complete Jinja grammar is bundled (so this extension does not rely on having the Jinja extension installed), which requires a dummy language ID: **`dc-jinja-embedding`**. It is not meant to be used — you may notice it in the language-mode picker.
 
 ## Troubleshooting
 

@@ -51,6 +51,8 @@ src/
     ├── errors/                    # ajvErrors.ts (filter/describe ajv errors), downloadErrors.ts
     │                              #   (download error taxonomy), describeError.ts (caught errors)
     ├── logger/                    # LogOutputChannel-based logging (provider, levels, types)
+    ├── template/                  # jinja.ts: inline Jinja tokens ({{ }}, {% %}, {# #}) scanned
+    │                              #   and substituted with same-length placeholders
     └── yaml/                      # yamlAst.ts (node/range helpers), yamlDocs.ts (per-document
                                    #   AST cache), yamlPath.ts (key path / node under the
                                    #   cursor), yamlAnchors.ts (anchors & aliases),
@@ -71,13 +73,13 @@ src/
 
 `validateText` runs the pipeline on every relevant document change:
 
-1. **Parse** — `YAML.parseDocument(text, { keepSourceTokens: true, merge: true })`. Parse errors become `Invalid YAML` diagnostics and stop the pipeline. `merge: true` resolves merge keys the way Compose does.
+1. **Parse** — only documents in the dedicated `jinja-docker-compose` language mode (`.yaml.j2` files, or any file the user switches to that mode) go through `substituteJinja()`: inline Jinja tokens (`{{ }}`, `{% %}`, `{# #}`) are replaced with same-length placeholders (numeric `0…01`, or blanked lines for stand-alone statements), so a templated file still parses and every offset stays an original coordinate. Plain compose files are parsed as-is: there, `{{ ... }}` stays a syntax error, as `docker compose` would reject it. `YAML.parseDocument(text, { keepSourceTokens: true, merge: true })` then runs on the (possibly substituted) text. Parse errors become `Invalid YAML` diagnostics and stop the pipeline, unless they point inside a template span. `merge: true` resolves merge keys the way Compose does. The `YamlDocCache` substitutes identically, so hover/completion/symbols work on templated files too (`getTemplateSpans()` exposes the spans).
    *Note: the validator parses independently of the shared `YamlDocCache` — it mutates the AST in step 3 and must not poison the cache that hover/completion read.*
 2. **Obsolete `version:` warning** (setting-gated).
 3. **`stripComposeTags`** — Compose's custom tags, unknown to the YAML core schema, are neutralized in place: `!override` keeps the plain value, `!reset` removes the entry.
 4. **`toJS({ maxAliasCount: MAX_ALIAS_COUNT })`** — the alias budget is raised because real compose files share service blocks through anchors and the default of 100 is too low.
 5. **ajv validation** — errors are filtered (`filterAjvErrors`: drops the `oneOf` parent noise and the false `unevaluatedProperties` cascade for siblings of a genuinely broken property) and described (`describeAjvError`: names the offending property for `additionalProperties`, lists enum values).
-6. **Ranges** — the JSON Pointer `instancePath` is walked to the exact node (`lib/yaml/yamlAst.ts`), so the squiggle underlines the key (not the value) where appropriate.
+6. **Ranges** — the JSON Pointer `instancePath` is walked to the exact node (`lib/yaml/yamlAst.ts`), so the squiggle underlines the key (not the value) where appropriate. Diagnostics whose range overlaps a template span are dropped: typed fields the numeric placeholder cannot satisfy (booleans, enums, pattern-bound strings) would otherwise be false positives on templated files.
 
 ### Hover and completion (`features/hover/`, `features/completion/` + `lib/`)
 
@@ -101,8 +103,19 @@ Empirical facts about the `yaml` package that the implementation relies on (veri
 
 ## Grammar implementation (`../syntaxes/`)
 
-- `yaml.tmLanguage.json` — a bundled fork of VS Code's YAML grammar under the scope name `source.docker-compose` (all scopes renamed with the `.docker-compose` suffix, so plain YAML files are unaffected).
-- `docker-compose.tmLanguage.json` — an **injection grammar** into `source.docker-compose` that highlights the Compose-specific layers on top of the YAML base.
+- `external/yaml.tmLanguage.json` — a bundled fork of VS Code's YAML grammar under the scope name `source.docker-compose` (all scopes renamed with the `.docker-compose` suffix, so plain YAML files are unaffected).
+- `external/jinja.tmLanguage.json` — the [Better Jinja](https://github.com/samuelcolvin/jinjahtml-vscode) grammar (with integer literals added) under the scope name `source.dc-jinja-embedding`. It is bound to a dummy language id of the same name (never matching any file) so VS Code loads it; its `#expression` and `#comments` rules are then `include`d by the injection below, so Jinja highlighting does not depend on the Jinja extension being installed. Side effect: the dummy id shows up in the language-mode picker.
+- `docker-compose/docker-compose.tmLanguage.json` — an **injection grammar** with the selector `L:source.docker-compose, L:source.jinja-docker-compose` that highlights the Compose-specific layers on top of the YAML base, in both language modes.
+- `docker-compose/jinja-docker-compose.tmLanguage.json` — a thin **wrapper grammar** for the Jinja language: root scope `source.jinja-docker-compose` whose only pattern `include`s `source.docker-compose`. The separate root scope is what makes the two language modes distinguishable to injections — an external `include` splices in the patterns without pushing `source.docker-compose` onto the token scope stack, so the Jinja injection below can target `source.jinja-docker-compose` and never leak into plain compose files.
+- `docker-compose/jinja-template.tmLanguage.json` — an **injection grammar** into `source.jinja-docker-compose` that highlights Jinja tokens in the Jinja language mode only:
+
+| Content                | Example                       | Scope                                                                        |
+| ---------------------- | ----------------------------- | ---------------------------------------------------------------------------- |
+| Jinja expression       | `{{ version }}`               | `meta.template.expression.jinja` / `variable.other.jinja`                    |
+| Jinja statement        | `{% if %}`, `{% endif %}`     | `meta.template.statement.jinja` / `keyword.control.jinja`                    |
+| Jinja comment          | `{# not rendered #}`          | `comment.block.jinja`                                                        |
+| Delimiters             | `{{`, `}}`, `{%`, `%}`, `{#`, `#}` | `punctuation.section.embedded.begin.jinja` / `punctuation.section.embedded.end.jinja` / `punctuation.definition.comment.jinja` |
+| Inside expressions     | `builder \| default("ci")`, `workers + 2` | `variable.other.jinja`, `punctuation.other.jinja`, `keyword.operator.*.jinja`, `constant.numeric.integer.jinja`, `string.quoted.*.jinja` |
 
 What the injection highlights:
 
@@ -129,7 +142,7 @@ The injection scopes all start with a **standard TextMate scope prefix** (`suppo
 
 ## Settings access (`lib/config.ts`)
 
-Every setting read goes through `getConfig()` so the `dockerComposeSyntax` section name lives in one place. `isComposeDocument()` implements recognition (language id, or file-name patterns with the opt-in `includeYml`) and returns the reason for logging; `isTooLarge()` enforces the 2 MB parse limit in UTF-8 bytes.
+Every setting read goes through `getConfig()` so the `dockerComposeSyntax` section name lives in one place. `isComposeDocument()` implements recognition (the `docker-compose` or `jinja-docker-compose` language id, or file-name patterns with the opt-in `includeYml`) and returns the reason for logging; `isJinjaComposeDocument()` selects the Jinja substitution path; `isTooLarge()` enforces the 2 MB parse limit in UTF-8 bytes.
 
 ## Bundling
 

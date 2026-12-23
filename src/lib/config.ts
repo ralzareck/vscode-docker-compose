@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import {
   COMPOSE_FILENAME_PATTERN,
   COMPOSE_YML_FILENAME_PATTERN,
+  JINJA_LANGUAGE_ID,
   MAX_FILE_BYTES,
 } from "@src/lib/constants";
 
@@ -41,6 +42,9 @@ export function isComposeDocument(
   if (document.languageId === "docker-compose") {
     return "language mode docker-compose selected";
   }
+  if (document.languageId === JINJA_LANGUAGE_ID) {
+    return "language mode jinja-docker-compose selected";
+  }
   const fileName = String(document.fileName || "")
     .split(/[\\/]/)
     .pop();
@@ -49,6 +53,17 @@ export function isComposeDocument(
     return `file name match (${fileName})`;
   }
   return null;
+}
+
+/**
+ * True when the document uses the dedicated Jinja compose language mode:
+ * only those documents go through the Jinja substitution (inline template
+ * tokens are tolerated); plain compose files are validated as-is.
+ * @param document The document to check.
+ * @returns True when the language id is `jinja-docker-compose`.
+ */
+export function isJinjaComposeDocument(document: vscode.TextDocument): boolean {
+  return document.languageId === JINJA_LANGUAGE_ID;
 }
 
 /**

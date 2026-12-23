@@ -8,9 +8,15 @@
 import * as vscode from "vscode";
 import * as YAML from "yaml";
 
-import { isComposeDocument, isTooLarge, getConfig } from "@src/lib/config";
+import {
+  isComposeDocument,
+  isJinjaComposeDocument,
+  isTooLarge,
+  getConfig,
+} from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { describeError } from "@src/lib/errors/describeError";
+import { overlapsTemplateSpan, substituteJinja } from "@src/lib/template/jinja";
 import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
 
 import {
@@ -83,9 +89,14 @@ export class DiagnosticProvider {
     if (!VALID_URI_SCHEMES.includes(document.uri.scheme)) {
       return;
     }
-    // Jinja templates are not valid YAML: highlighting still applies, but any
-    // {% ... %} / {{ ... }} block would only produce false schema errors.
-    if (TEMPLATE_SUFFIX.test(document.fileName || "")) {
+    // Whole-file Jinja templates in another language mode are not valid
+    // YAML: highlighting still applies, but any {% ... %} / {{ ... }} block
+    // would only produce false schema errors. The dedicated
+    // jinja-docker-compose mode is validated through the substitution below.
+    if (
+      !isJinjaComposeDocument(document) &&
+      TEMPLATE_SUFFIX.test(document.fileName || "")
+    ) {
       logger.info(
         `${document.uri.fsPath}: skipped validation (Jinja template)`,
       );
@@ -131,12 +142,21 @@ export class DiagnosticProvider {
     if (!currentValidator) {
       return [];
     }
+    // Only the dedicated Jinja compose language is validated through the
+    // substitution: inline tokens are replaced by same-length placeholders,
+    // so the parse succeeds on templated files and every offset below is a
+    // valid original coordinate; errors pointing at templated content are
+    // dropped via the span overlap filter. Plain compose files keep the
+    // strict single-pass validation.
+    const { text, spans } = isJinjaComposeDocument(document)
+      ? substituteJinja(document.getText())
+      : { text: document.getText(), spans: [] };
     let yamlDoc: YAML.Document.Parsed;
     try {
       // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
       // commonly use to share configuration; under YAML 1.2 they would
       // otherwise surface as an ordinary "<<" key and fail schema validation.
-      yamlDoc = YAML.parseDocument(document.getText(), PARSE_DOCUMENT_OPTIONS);
+      yamlDoc = YAML.parseDocument(text, PARSE_DOCUMENT_OPTIONS);
     } catch (error) {
       return [
         this.makeDiagnostic(
@@ -149,11 +169,14 @@ export class DiagnosticProvider {
 
     const result: vscode.Diagnostic[] = [];
     for (const error of yamlDoc.errors.slice(0, MAX_DIAGNOSTICS)) {
-      const range = rangeFromOffsets(
-        document,
-        error.pos && error.pos[0],
-        error.pos && error.pos[1],
-      );
+      const start = (error.pos && error.pos[0]) || 0;
+      const end = Math.max((error.pos && error.pos[1]) || 0, start + 1);
+      // A syntax error on a templated token (e.g. an unterminated "{{")
+      // would only repeat what the template engine already reports.
+      if (overlapsTemplateSpan(spans, start, end)) {
+        continue;
+      }
+      const range = rangeFromOffsets(document, start, end);
       result.push(
         this.makeDiagnostic(
           document,
@@ -195,12 +218,21 @@ export class DiagnosticProvider {
       for (const error of filterAjvErrors(
         currentValidator.validate.errors || [],
       )) {
+        const range = rangeForError(document, yamlDoc, error);
+        // Type mismatches on templated values (the placeholder digits do
+        // not satisfy every enum/pattern/boolean constraint) are artifacts
+        // of the substitution, not user errors.
+        if (
+          overlapsTemplateSpan(
+            spans,
+            document.offsetAt(range.start),
+            document.offsetAt(range.end),
+          )
+        ) {
+          continue;
+        }
         result.push(
-          this.makeDiagnostic(
-            document,
-            rangeForError(document, yamlDoc, error),
-            describeAjvError(error),
-          ),
+          this.makeDiagnostic(document, range, describeAjvError(error)),
         );
         if (result.length >= MAX_DIAGNOSTICS) {
           break;

@@ -1,0 +1,60 @@
+{
+	"name": "Jinja templates in Docker Compose",
+	"scopeName": "injection.jinja-docker-compose.jinja-template",
+	"injectionSelector": "L:source.jinja-docker-compose",
+	"patterns": [
+		{ "include": "#jinja-expression" },
+		{ "include": "#jinja-statement" },
+		{ "include": "#jinja-comment" }
+	],
+	"repository": {
+		"jinja-expression": {
+			"comment": "Jinja value interpolation: {{ expression }}. Highlighted wherever it appears, including inside YAML strings and comments — the template engine renders the whole file.",
+			"name": "meta.template.expression.jinja",
+			"begin": "\\{\\{-?",
+			"beginCaptures": {
+				"0": { "name": "punctuation.section.embedded.begin.jinja" }
+			},
+			"end": "-?\\}\\}",
+			"endCaptures": {
+				"0": { "name": "punctuation.section.embedded.end.jinja" }
+			},
+			"contentName": "meta.embedded.inline.jinja",
+			"patterns": [
+				{ "include": "source.dc-jinja-embedding#expression" }
+			]
+		},
+		"jinja-statement": {
+			"comment": "Jinja control statement: {% if %}, {% for %}, {% endif %}, ...",
+			"name": "meta.template.statement.jinja",
+			"begin": "\\{\\%-?",
+			"beginCaptures": {
+				"0": { "name": "punctuation.section.embedded.begin.jinja" }
+			},
+			"end": "-?\\%\\}",
+			"endCaptures": {
+				"0": { "name": "punctuation.section.embedded.end.jinja" }
+			},
+			"contentName": "meta.embedded.inline.jinja",
+			"patterns": [
+				{ "include": "source.dc-jinja-embedding#expression" }
+			]
+		},
+		"jinja-comment": {
+			"comment": "Jinja template comment: {# not rendered #}",
+			"name": "comment.block.jinja",
+			"begin": "\\{#-?",
+			"beginCaptures": {
+				"0": { "name": "punctuation.definition.comment.jinja" }
+			},
+			"end": "-?#\\}",
+			"endCaptures": {
+				"0": { "name": "punctuation.definition.comment.jinja" }
+			},
+			"contentName": "comment.block.jinja",
+			"patterns": [
+				{ "include": "source.dc-jinja-embedding#comments" }
+			]
+		}
+	}
+}

@@ -3,7 +3,11 @@
  */
 
 import * as vscode from "vscode";
-import { COMPOSE_FILE_GLOBS, COMPOSE_YML_GLOBS } from "@src/lib/constants";
+import {
+  COMPOSE_FILE_GLOBS,
+  COMPOSE_YML_GLOBS,
+  JINJA_LANGUAGE_ID,
+} from "@src/lib/constants";
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
@@ -21,6 +25,7 @@ export function composeSelector(): vscode.DocumentSelector {
   );
   return [
     { language: "docker-compose" },
+    { language: JINJA_LANGUAGE_ID },
     ...[...COMPOSE_FILE_GLOBS, ...COMPOSE_YML_GLOBS].map((pattern) => ({
       language: "yaml",
       pattern,

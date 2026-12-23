@@ -1,0 +1,10 @@
+{
+	"name": "Jinja Docker Compose",
+	"scopeName": "source.jinja-docker-compose",
+	"patterns": [
+		{
+			"comment": "Full Docker Compose grammar (YAML base + Compose keyword rules), re-used as-is so both language modes highlight identically.",
+			"include": "source.docker-compose"
+		}
+	]
+}

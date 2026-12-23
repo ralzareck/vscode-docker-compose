@@ -1,6 +1,6 @@
 {
   "scopeName": "injection.docker-compose",
-  "injectionSelector": "L:source.docker-compose",
+  "injectionSelector": "L:source.docker-compose, L:source.jinja-docker-compose",
   "patterns": [
     {
       "include": "#compose-top-level-keys"
