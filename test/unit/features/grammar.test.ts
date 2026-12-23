@@ -32,11 +32,11 @@ const repo = path.join(__dirname, "..", "..", "..");
 
 /** scopeName -> grammar file, mirroring the `contributes.grammars` entries. */
 const GRAMMAR_FILES: Record<string, string> = {
-  "source.docker-compose": "syntaxes/yaml.tmLanguage.json",
-  "injection.docker-compose": "syntaxes/docker-compose.tmLanguage.json",
-  "source.jinja-docker-compose":
-    "syntaxes/jinja-docker-compose.tmLanguage.json",
-  "injection.jinja-docker-compose": "syntaxes/jinja.tmLanguage.json",
+  "source.docker-compose": "syntaxes/external/yaml.tmLanguage.json",
+  "source.dc-jinja-embedding": "syntaxes/external/jinja.tmLanguage.json",
+  "injection.docker-compose": "syntaxes/docker-compose/docker-compose.tmLanguage.json",
+  "source.jinja-docker-compose": "syntaxes/docker-compose/jinja-docker-compose.tmLanguage.json",
+  "injection.jinja-docker-compose.jinja-template": "syntaxes/docker-compose/jinja-template.tmLanguage.json",
 };
 
 /**
@@ -71,7 +71,7 @@ async function tokenize(
         // The Compose keyword injection must also target the Jinja wrapper
         // scope: the wrapper includes the base grammar without keeping its
         // scope name on the token stack.
-        return ["injection.docker-compose", "injection.jinja-docker-compose"];
+        return ["injection.docker-compose", "injection.jinja-docker-compose.jinja-template"];
       }
       return [];
     },
@@ -247,35 +247,35 @@ describe("Test Jinja grammar tokenization (jinja mode)", async () => {
 
   test("Jinja expressions get the template expression scopes", () => {
     expect(found["meta.template.expression.jinja"] || new Set()).toEqual(
-      new Set(["{{", " version ", "}}", " count ", " restart_policy "]),
+      new Set([" ", "{{", "version", "}}", "count", "restart_policy"]),
     );
     expect(found["variable.other.jinja"] || new Set()).toEqual(
-      new Set([" version ", " count ", " restart_policy "]),
+      new Set(["version", "count", "debug", "restart_policy"]),
     );
     expect(
-      found["punctuation.definition.template.expression.begin.jinja"] ||
+      found["punctuation.section.embedded.begin.jinja"] ||
         new Set(),
-    ).toEqual(new Set(["{{"]));
+    ).toContain("{{");
     expect(
-      found["punctuation.definition.template.expression.end.jinja"] ||
+      found["punctuation.section.embedded.end.jinja"] ||
         new Set(),
-    ).toEqual(new Set(["}}"]));
+    ).toContain("}}");
   });
 
   test("Jinja statements get the template statement scopes", () => {
     expect(found["meta.template.statement.jinja"] || new Set()).toEqual(
-      new Set(["{%", " if debug ", "%}", " endif "]),
+      new Set([" ", "{%", "if", "debug", "%}", "endif"]),
     );
     expect(found["keyword.control.jinja"] || new Set()).toEqual(
-      new Set([" if debug ", " endif "]),
+      new Set(["if", "endif"]),
     );
     expect(
-      found["punctuation.definition.template.statement.begin.jinja"] ||
+      found["punctuation.section.embedded.begin.jinja"] ||
         new Set(),
-    ).toEqual(new Set(["{%"]));
+    ).toContain("{%");
     expect(
-      found["punctuation.definition.template.statement.end.jinja"] || new Set(),
-    ).toEqual(new Set(["%}"]));
+      found["punctuation.section.embedded.end.jinja"] || new Set(),
+    ).toContain("%}");
   });
 
   test("Jinja comments get the block comment scopes", () => {

@@ -355,18 +355,18 @@ describe("recognition", () => {
     expect(jinjaGrammar).toBeDefined();
     expect(jinjaGrammar?.scopeName).toBe("source.jinja-docker-compose");
     expect(jinjaGrammar?.path).toBe(
-      "./syntaxes/jinja-docker-compose.tmLanguage.json",
+      "./syntaxes/docker-compose/jinja-docker-compose.tmLanguage.json",
     );
   });
 
   test("package.json wires the Jinja injection only onto the jinja root scope", () => {
     const jinjaInjection = manifest.contributes.grammars.find(
       (g: { scopeName?: string }) =>
-        g.scopeName === "injection.jinja-docker-compose",
+        g.scopeName === "injection.jinja-docker-compose.jinja-template",
     );
     expect(jinjaInjection).toBeDefined();
     expect(jinjaInjection?.injectTo).toEqual(["source.jinja-docker-compose"]);
-    expect(jinjaInjection?.path).toBe("./syntaxes/jinja.tmLanguage.json");
+    expect(jinjaInjection?.path).toBe("./syntaxes/docker-compose/jinja-template.tmLanguage.json");
   });
 
   test("package.json wires the Compose keyword injection onto both language modes", () => {
@@ -387,7 +387,7 @@ describe("recognition", () => {
           "..",
           "..",
           "..",
-          "syntaxes/docker-compose.tmLanguage.json",
+          "syntaxes/docker-compose/docker-compose.tmLanguage.json",
         ),
         "utf8",
       ),
@@ -405,7 +405,7 @@ describe("recognition", () => {
           "..",
           "..",
           "..",
-          "syntaxes/jinja-docker-compose.tmLanguage.json",
+          "syntaxes/docker-compose/jinja-docker-compose.tmLanguage.json",
         ),
         "utf8",
       ),
