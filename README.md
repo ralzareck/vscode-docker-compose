@@ -73,7 +73,7 @@ Compose files share service configuration through YAML anchors, which Compose it
 
 ### Schema status bar
 
-Two status bar items appear while a compose file is open:
+Two status bar items appear while a compose file is the active editor (they hide when focus moves to any other file, since the schema only applies to compose documents):
 
 - The **schema item** shows which schema copy is active (bundled or downloaded); clicking it runs the update command.
 - The item next to it opens a **read-only view of the active schema** content, which refreshes in place when the schema is updated.

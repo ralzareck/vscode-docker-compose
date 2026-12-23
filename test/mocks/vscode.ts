@@ -33,11 +33,13 @@ export const settings: Record<string, unknown> = {};
 export const configListeners: Array<(event: unknown) => void> = [];
 /** The fake workspace's open documents (driven by configuration tests). */
 export const textDocuments: unknown[] = [];
-/** Status bar items created by the stub, so tests can inspect their text. */
+/** Status bar items created by the stub, so tests can inspect their text
+ * and visibility. */
 export const statusBarItems: Array<{
   text: string;
   tooltip: string;
   command: string;
+  visible: boolean;
   show(): void;
   hide(): void;
   dispose(): void;
@@ -51,6 +53,24 @@ export const contentProviders = new Map<string, unknown>();
 /** Transient messages shown via window.setStatusBarMessage(). */
 export const statusBarMessages: Array<{ message: string; timeout?: number }> =
   [];
+/** Listeners registered with workspace.onDidOpenTextDocument(). */
+export const openDocumentListeners: Array<(document: unknown) => void> = [];
+/** Listeners registered with workspace.onDidCloseTextDocument(). */
+export const closeDocumentListeners: Array<(document: unknown) => void> = [];
+/** Listeners registered with window.onDidChangeActiveTextEditor(). */
+export const activeEditorListeners: Array<(editor: unknown) => void> = [];
+/** The fake window's active editor (set via setActiveTextEditor). */
+let activeEditor: unknown = undefined;
+
+/**
+ * Set the fake window's active editor and fire
+ * onDidChangeActiveTextEditor(), like a user clicking a different tab.
+ * @param editor The fake editor ({ document }), or undefined for none.
+ */
+export function setActiveTextEditor(editor: unknown): void {
+  activeEditor = editor;
+  activeEditorListeners.forEach((listener) => listener(editor));
+}
 
 // --- Minimal stand-ins for the vscode classes the source code constructs ----
 
@@ -375,9 +395,15 @@ export function createVscodeStub(
       setTextDocumentLanguage: async () => {},
     },
     workspace: {
-      onDidOpenTextDocument: () => ({ dispose() {} }),
+      onDidOpenTextDocument: (listener: (document: unknown) => void) => {
+        openDocumentListeners.push(listener);
+        return { dispose() {} };
+      },
       onDidChangeTextDocument: () => ({ dispose() {} }),
-      onDidCloseTextDocument: () => ({ dispose() {} }),
+      onDidCloseTextDocument: (listener: (document: unknown) => void) => {
+        closeDocumentListeners.push(listener);
+        return { dispose() {} };
+      },
       onDidChangeConfiguration: (listener: (event: unknown) => void) => {
         configListeners.push(listener);
         return { dispose() {} };
@@ -415,6 +441,13 @@ export function createVscodeStub(
       },
     },
     window: {
+      get activeTextEditor() {
+        return activeEditor;
+      },
+      onDidChangeActiveTextEditor: (listener: (editor: unknown) => void) => {
+        activeEditorListeners.push(listener);
+        return { dispose() {} };
+      },
       showErrorMessage: async () => {},
       showWarningMessage: (message: string) => {
         warnings.push(message);
@@ -439,8 +472,13 @@ export function createVscodeStub(
           text: "",
           tooltip: "",
           command: "",
-          show() {},
-          hide() {},
+          visible: false,
+          show() {
+            item.visible = true;
+          },
+          hide() {
+            item.visible = false;
+          },
           dispose() {},
         };
         statusBarItems.push(item);

@@ -16,7 +16,7 @@ extension.ts (composition root)
 - **`lib/` is pure**: it contains the YAML AST walking, schema resolution, error handling, download, logging and settings access. Nothing in `lib/` knows about features; most modules avoid `vscode` entirely (the exceptions are thin: `config.ts`, `documentSelector.ts`, `download.ts`, `yaml/yamlAst.ts`, `yaml/yamlDocs.ts` and the logger, which need the API surface for documents, ranges, channels and settings).
 - **`features/` are VS Code providers**: each folder implements one `vscode.*Provider` interface and delegates the heavy lifting to `lib/`.
 - **`schema/` owns the schema lifecycle**: parse, hold, compile with ajv, cache, download and present. `SchemaProvider` orchestrates the classes in this folder.
-- **`extension.ts` is the composition root**: it resolves the singletons, injects `SchemaProvider` into the feature providers, registers everything on a shared document selector and wires `context.subscriptions`. It contains no logic.
+- **`extension.ts` is the composition root**: it resolves the singletons, injects `SchemaProvider` into the feature providers, registers everything on a shared document selector and wires `context.subscriptions`. It contains no logic beyond event plumbing: open/change/close re-validate, and `onDidChangeActiveTextEditor` re-validates the focused document and reports it to the status bar (whose items are visible only while a compose file is active). Language-mode switches need no dedicated event: VS Code delivers a languageId change as close + open on the extension host (`$acceptModelLanguageChanged`), which the two existing handlers already cover; the focus hook is defense in depth.
 
 ## Structure
 
@@ -38,7 +38,8 @@ src/
 │   ├── definition/                # definition & references for YAML anchors/aliases
 │   ├── diagnostic/                # compose-file recognition + schema diagnostics
 │   ├── hover/                     # hover documentation (provider + Markdown rendering)
-│   ├── statusbar/                 # active-schema status bar items (update + viewer)
+│   ├── statusbar/                 # active-schema status bar items (update + viewer),
+│   │                              #   scoped to the active compose editor
 │   └── symbol/                    # document symbols for Outline/breadcrumbs
 └── lib/                           # shared logic and infrastructure
     ├── config.ts                  # `dockerComposeSyntax.*` settings access (getConfig),
