@@ -7,6 +7,7 @@
   "type": "commonjs",
   "activationEvents": [
     "onLanguage:docker-compose",
+    "onLanguage:jinja-docker-compose",
     "onStartupFinished"
   ],
   "publisher": "ralzareck",
