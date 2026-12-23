@@ -16,7 +16,13 @@ export const MAX_FILE_BYTES = 2000000;
 export const PARSE_DOCUMENT_OPTIONS = {
   keepSourceTokens: true,
   merge: true,
-};
+  // A compose file with a collection as a mapping key (e.g. `replicas:
+  // {{ count }}` parsed in the plain docker-compose mode, where `{{` opens a
+  // flow mapping) makes toJS() stringify that key and emit a Node process
+  // warning on stderr. Nothing consumes yaml's own warnings — diagnostics
+  // come from doc.errors and ajv — so keep them off the console.
+  logLevel: "silent",
+} as const;
 
 /**
  * Upper bound (bytes) for a schema downloaded by the "Update Compose Schema"

@@ -121,6 +121,27 @@ describe("diagnostics on templated files", () => {
     expect(diags[0].message).toMatch(/Invalid YAML/);
   });
 
+  test("plain-mode collection key ({replicas: {{ count }}}) emits no process warning", () => {
+    // `{{ count }}` parses as a flow mapping used as a key; converting the
+    // document to JS would stringify the key and emit a Node "Keys with
+    // collection values ..." process warning unless PARSE_DOCUMENT_OPTIONS
+    // silences yaml's log. This pins the silence.
+    const emitSpy = vi
+      .spyOn(process, "emitWarning")
+      .mockImplementation(() => {});
+    try {
+      const text =
+        "services:\n  web:\n    image: nginx\n    deploy:\n      replicas: {{ count }}\n";
+      const diags = diagnosticProvider.validateText(
+        fakeDoc(text, { languageId: "docker-compose", version: 81 }),
+      );
+      expect(diags.length, messages(diags)).toBeGreaterThanOrEqual(1);
+      expect(emitSpy).not.toHaveBeenCalled();
+    } finally {
+      emitSpy.mockRestore();
+    }
+  });
+
   test("getTemplateSpans is empty for plain compose documents", () => {
     const text = "services:\n  web:\n    image: {{ registry }}/app\n";
     const plain = fakeDoc(text, {
