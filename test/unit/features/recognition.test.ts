@@ -69,9 +69,13 @@ const ymlDoc = (text: string, extra: Record<string, unknown> = {}) =>
     ),
   );
 // Fire the configuration-change listeners the stub recorded during activate().
+// Faithful to the real ConfigurationChangeEvent: affectsConfiguration(section)
+// is true for the changed setting AND for every parent section it lives in.
 const configChange = (key: string) =>
   configListeners.forEach((l) =>
-    l({ affectsConfiguration: (k: string) => k === key }),
+    l({
+      affectsConfiguration: (k: string) => key === k || key.startsWith(`${k}.`),
+    }),
   );
 
 describe("recognition", () => {
