@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **26 files, 346 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **27 files, 351 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -88,6 +88,7 @@ test/
     │   ├── symbol.test.ts           # outline shape, symbol kinds, selection ranges
     │   ├── definition.test.ts       # anchor/alias definition + references + merge-tag hovers
     │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`)
+    │   ├── statusBar.test.ts        # editor-scoped status bar items + mode-switch re-validation (close + open)
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
     │   ├── config.test.ts           # isTooLarge boundary (UTF-8 bytes), getConfig defaults

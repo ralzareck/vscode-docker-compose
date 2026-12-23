@@ -57,10 +57,35 @@ export function activate(context: vscode.ExtensionContext): void {
     `Extension activated, schema: ${loadedValidator ? loadedValidator.version : "NOT LOADED"}`,
   );
 
-  // Status bar: which schema is active, click to update it.
+  // Status bar: which schema is active, click to update it. The items are
+  // visible only while a compose document is the active editor; the active
+  // editor is reported below and after every editor change.
   const statusBar = new SchemaStatusBar();
   context.subscriptions.push(statusBar);
   statusBar.update(loadedValidator);
+
+  // One hook for both surfaces that depend on which editor is focused:
+  // - the status bar items follow the active document (a schema is only
+  //   relevant while a compose file is on screen), and
+  // - the active compose document is re-validated. That last part is
+  //   defense in depth for language-mode switches: VS Code fires no dedicated
+  //   event when a document's languageId changes (microsoft/vscode#110491) —
+  //   it treats a mode change as close + open on the extension host
+  //   (extHostDocuments.$acceptModelLanguageChanged), which already triggers
+  //   re-validation through the handlers below; re-validating on focus keeps
+  //   the guarantee even if that platform behaviour ever changes.
+  const refreshForActiveEditor = (): void => {
+    const document = vscode.window.activeTextEditor?.document;
+    statusBar.setActiveDocument(document);
+    // validateDocument ignores non-compose documents on its own.
+    if (document) {
+      diagnosticProvider.validateDocument(document);
+    }
+  };
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(() => refreshForActiveEditor()),
+  );
+  refreshForActiveEditor();
 
   // Read-only viewer for the schema content under the custom compose-schema:
   // scheme (the (json) status bar item opens it); refreshes in place when the
@@ -118,6 +143,11 @@ export function activate(context: vscode.ExtensionContext): void {
       diagnosticProvider.deleteDiagnostic(document.uri);
       invalidateYamlDoc(document);
     }),
+    // NOTE: VS Code also fires close + open when only a document's language
+    // mode changes (extHostDocuments.$acceptModelLanguageChanged: "Treat a
+    // language change as a remove + add"), so a switch between the plain and
+    // the Jinja compose mode re-validates with the new mode through these two
+    // handlers — no dedicated language-change event is needed.
     vscode.extensions.onDidChange(() => {
       findConflicts();
     }),
