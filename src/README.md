@@ -143,7 +143,7 @@ The injection scopes all start with a **standard TextMate scope prefix** (`suppo
 
 ## Settings access (`lib/config.ts`)
 
-Every setting read goes through `getConfig()` so the `dockerComposeSyntax` section name lives in one place. `isComposeDocument()` implements recognition (the `docker-compose` or `jinja-docker-compose` language id, or file-name patterns with the opt-in `includeYml`) and returns the reason for logging; `isJinjaComposeDocument()` selects the Jinja substitution path; `isTooLarge()` enforces the 2 MB parse limit in UTF-8 bytes.
+Every setting read goes through `getConfig()` so the `dockerComposeSyntax` section name lives in one place. `recognizeComposeDocument()` implements recognition in one pass (the `docker-compose` or `jinja-docker-compose` language id, or file-name patterns with the opt-in `includeYml`) and returns the validation mode (`plain` vs `jinja`) plus the reason for logging; `isComposeDocument()`/`isJinjaComposeDocument()` are thin wrappers over it; `isTooLarge()` enforces the 2 MB parse limit in UTF-8 bytes.
 
 ## Bundling
 

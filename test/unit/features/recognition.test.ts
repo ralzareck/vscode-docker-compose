@@ -14,6 +14,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import { activate, isComposeDocument } from "@src/extension";
+import { recognizeComposeDocument } from "@src/lib/config";
 import { composeSelector } from "@src/lib/documentSelector";
 import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider";
 import { SchemaProvider } from "@src/schema/schemaProvider";
@@ -430,5 +431,47 @@ describe("recognition", () => {
         ),
       ),
     ).toBe(true);
+  });
+});
+
+describe("recognizeComposeDocument (mode + reason)", () => {
+  test("plain language mode -> mode 'plain' and the language reason", () => {
+    expect(recognizeComposeDocument(fakeDoc(SAMPLE_EXTENSION))).toEqual({
+      mode: "plain",
+      reason: "language mode docker-compose selected",
+    });
+  });
+
+  test("Jinja language mode -> mode 'jinja'", () => {
+    expect(
+      recognizeComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, { languageId: JINJA_LANGUAGE_ID }),
+      ),
+    ).toEqual({
+      mode: "jinja",
+      reason: "language mode jinja-docker-compose selected",
+    });
+  });
+
+  test("file-name fallback -> mode 'plain' and the file-name reason", () => {
+    expect(
+      recognizeComposeDocument(
+        fakeDoc(SAMPLE_EXTENSION, {
+          languageId: "yaml",
+          fileName: "/p/compose.yaml",
+        }),
+      ),
+    ).toEqual({ mode: "plain", reason: "file name match (compose.yaml)" });
+  });
+
+  test("non-compose document -> null", () => {
+    expect(
+      recognizeComposeDocument(
+        fakeDoc("x = 1\n", {
+          languageId: "python",
+          fileName: "/p/main.py",
+        }),
+      ),
+    ).toBeNull();
   });
 });

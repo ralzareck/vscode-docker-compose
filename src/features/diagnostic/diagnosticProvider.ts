@@ -9,10 +9,10 @@ import * as vscode from "vscode";
 import * as YAML from "yaml";
 
 import {
-  isComposeDocument,
+  getConfig,
   isJinjaComposeDocument,
   isTooLarge,
-  getConfig,
+  recognizeComposeDocument,
 } from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { describeError } from "@src/lib/errors/describeError";
@@ -80,8 +80,10 @@ export class DiagnosticProvider {
    * @param document The document to validate.
    */
   public validateDocument(document: vscode.TextDocument): void {
-    const reason = isComposeDocument(document);
-    if (!reason || !this.diagnostics) {
+    // One recognition pass decides both the boolean gate and the validation
+    // mode used by the skip logic below.
+    const recognition = recognizeComposeDocument(document);
+    if (!recognition || !this.diagnostics) {
       return;
     }
     // Read-only views of compose files (git diff, merge editor, ...): skip so
@@ -94,7 +96,7 @@ export class DiagnosticProvider {
     // would only produce false schema errors. The dedicated
     // jinja-docker-compose mode is validated through the substitution below.
     if (
-      !isJinjaComposeDocument(document) &&
+      recognition.mode === "plain" &&
       TEMPLATE_SUFFIX.test(document.fileName || "")
     ) {
       logger.info(
@@ -124,7 +126,7 @@ export class DiagnosticProvider {
       return;
     }
     logger.debug(
-      `${document.uri.fsPath} [${document.languageId}, matched by ${reason}]: ${result.length} diagnostic(s)`,
+      `${document.uri.fsPath} [${document.languageId}, matched by ${recognition.reason}]: ${result.length} diagnostic(s)`,
     );
     this.diagnostics.set(document.uri, result);
   }
