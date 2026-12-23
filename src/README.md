@@ -103,18 +103,19 @@ Empirical facts about the `yaml` package that the implementation relies on (veri
 
 ## Grammar implementation (`../syntaxes/`)
 
-- `yaml.tmLanguage.json` — a bundled fork of VS Code's YAML grammar under the scope name `source.docker-compose` (all scopes renamed with the `.docker-compose` suffix, so plain YAML files are unaffected).
-- `jinja.tmLanguage.json` — a bundled fork of VS Code's JinjaHTML grammar under the scope name `source.dc-jinja-embedding`. Mostly used for importing into other scopes with an include.
-- `docker-compose.tmLanguage.json` — an **injection grammar** with the selector `L:source.docker-compose, L:source.jinja-docker-compose` that highlights the Compose-specific layers on top of the YAML base, in both language modes.
-- `jinja-docker-compose.tmLanguage.json` — a thin **wrapper grammar** for the Jinja language: root scope `source.jinja-docker-compose` whose only pattern `include`s `source.docker-compose`. The separate root scope is what makes the two language modes distinguishable to injections — an external `include` splices in the patterns without pushing `source.docker-compose` onto the token scope stack, so the Jinja injection below can target `source.jinja-docker-compose` and never leak into plain compose files.
-- `jinja-template.tmLanguage.json` — an **injection grammar** into `source.jinja-docker-compose` that highlights Jinja tokens in the Jinja language mode only:
+- `external/yaml.tmLanguage.json` — a bundled fork of VS Code's YAML grammar under the scope name `source.docker-compose` (all scopes renamed with the `.docker-compose` suffix, so plain YAML files are unaffected).
+- `external/jinja.tmLanguage.json` — the [Better Jinja](https://github.com/samuelcolvin/jinjahtml-vscode) grammar (with integer literals added) under the scope name `source.dc-jinja-embedding`. It is bound to a dummy language id of the same name (never matching any file) so VS Code loads it; its `#expression` and `#comments` rules are then `include`d by the injection below, so Jinja highlighting does not depend on the Jinja extension being installed. Side effect: the dummy id shows up in the language-mode picker.
+- `docker-compose/docker-compose.tmLanguage.json` — an **injection grammar** with the selector `L:source.docker-compose, L:source.jinja-docker-compose` that highlights the Compose-specific layers on top of the YAML base, in both language modes.
+- `docker-compose/jinja-docker-compose.tmLanguage.json` — a thin **wrapper grammar** for the Jinja language: root scope `source.jinja-docker-compose` whose only pattern `include`s `source.docker-compose`. The separate root scope is what makes the two language modes distinguishable to injections — an external `include` splices in the patterns without pushing `source.docker-compose` onto the token scope stack, so the Jinja injection below can target `source.jinja-docker-compose` and never leak into plain compose files.
+- `docker-compose/jinja-template.tmLanguage.json` — an **injection grammar** into `source.jinja-docker-compose` that highlights Jinja tokens in the Jinja language mode only:
 
-| Content               | Example                       | Scope                                                       |
-| --------------------- | ----------------------------- | ----------------------------------------------------------- |
-| Jinja expression      | `{{ version }}`               | `meta.template.expression.jinja` / `variable.other.jinja`   |
-| Jinja statement       | `{% if %}`, `{% endif %}`     | `meta.template.statement.jinja` / `keyword.control.jinja`   |
-| Jinja comment         | `{# not rendered #}`          | `comment.block.jinja`                                       |
-| Delimiters            | `{{`, `}}`, `{%`, `%}`, `{#`, `#}` | `punctuation.definition.template.*.jinja`              |
+| Content                | Example                       | Scope                                                                        |
+| ---------------------- | ----------------------------- | ---------------------------------------------------------------------------- |
+| Jinja expression       | `{{ version }}`               | `meta.template.expression.jinja` / `variable.other.jinja`                    |
+| Jinja statement        | `{% if %}`, `{% endif %}`     | `meta.template.statement.jinja` / `keyword.control.jinja`                    |
+| Jinja comment          | `{# not rendered #}`          | `comment.block.jinja`                                                        |
+| Delimiters             | `{{`, `}}`, `{%`, `%}`, `{#`, `#}` | `punctuation.section.embedded.begin.jinja` / `punctuation.section.embedded.end.jinja` / `punctuation.definition.comment.jinja` |
+| Inside expressions     | `builder \| default("ci")`, `workers + 2` | `variable.other.jinja`, `punctuation.other.jinja`, `keyword.operator.*.jinja`, `constant.numeric.integer.jinja`, `string.quoted.*.jinja` |
 
 What the injection highlights:
 

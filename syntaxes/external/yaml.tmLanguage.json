@@ -5,8 +5,7 @@
     "Imported from:",
     "https://github.com/textmate/yaml.tmbundle/blob/e54ceae3b719506dba7e481a77cea4a8b576ae46/Syntaxes/YAML.tmLanguage",
     "Applied fix for entity.name.tag, which was split on the first letter",
-    "Replaced all `.yaml` scopes with `.docker-compose` to avoid replacing syntax for regular YAML files.",
-    "Injected `jinja-conditionals`"
+    "Replaced all `.yaml` scopes with `.docker-compose` to avoid replacing syntax for regular YAML files."
   ],
   "fileTypes": [
     "yaml",
