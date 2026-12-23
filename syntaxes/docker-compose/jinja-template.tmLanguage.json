@@ -1,6 +1,6 @@
 {
 	"name": "Jinja templates in Docker Compose",
-	"scopeName": "injection.jinja-docker-compose",
+	"scopeName": "injection.jinja-docker-compose.jinja-template",
 	"injectionSelector": "L:source.jinja-docker-compose",
 	"patterns": [
 		{ "include": "#jinja-expression" },
@@ -13,26 +13,32 @@
 			"name": "meta.template.expression.jinja",
 			"begin": "\\{\\{-?",
 			"beginCaptures": {
-				"0": { "name": "punctuation.definition.template.expression.begin.jinja" }
+				"0": { "name": "punctuation.section.embedded.begin.jinja" }
 			},
 			"end": "-?\\}\\}",
 			"endCaptures": {
-				"0": { "name": "punctuation.definition.template.expression.end.jinja" }
+				"0": { "name": "punctuation.section.embedded.end.jinja" }
 			},
-			"contentName": "variable.other.jinja"
+			"contentName": "meta.embedded.inline.jinja",
+			"patterns": [
+				{ "include": "source.dc-jinja-embedding#expression" }
+			]
 		},
 		"jinja-statement": {
 			"comment": "Jinja control statement: {% if %}, {% for %}, {% endif %}, ...",
 			"name": "meta.template.statement.jinja",
 			"begin": "\\{\\%-?",
 			"beginCaptures": {
-				"0": { "name": "punctuation.definition.template.statement.begin.jinja" }
+				"0": { "name": "punctuation.section.embedded.begin.jinja" }
 			},
 			"end": "-?\\%\\}",
 			"endCaptures": {
-				"0": { "name": "punctuation.definition.template.statement.end.jinja" }
+				"0": { "name": "punctuation.section.embedded.end.jinja" }
 			},
-			"contentName": "keyword.control.jinja"
+			"contentName": "meta.embedded.inline.jinja",
+			"patterns": [
+				{ "include": "source.dc-jinja-embedding#expression" }
+			]
 		},
 		"jinja-comment": {
 			"comment": "Jinja template comment: {# not rendered #}",
@@ -45,7 +51,10 @@
 			"endCaptures": {
 				"0": { "name": "punctuation.definition.comment.jinja" }
 			},
-			"contentName": "comment.block.jinja"
+			"contentName": "comment.block.jinja",
+			"patterns": [
+				{ "include": "source.dc-jinja-embedding#comments" }
+			]
 		}
 	}
 }
