@@ -5,12 +5,13 @@ src/**
 test/**
 node_modules/**
 tsconfig.json
-samples/**
 .gitignore
 package-lock.json
 fta.json
 npm-shrinkwrap.json
 yarn.lock
+dist/**
+!dist/extension.cjs
 **/*.ts
 **/*.mts
 **/*.map
