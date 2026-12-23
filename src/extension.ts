@@ -103,14 +103,24 @@ export function activate(context: vscode.ExtensionContext): void {
   // until the user clicks the status bar item again.
   schemaViewer.setSchema(schemaProvider.getSchema());
 
+  // Aftermath shared by every path that lands a fresh schema (the update
+  // command and the background auto-update): sync the status bar and an
+  // already-open schema viewer, then re-validate every open document
+  // against the new schema.
+  const afterSchemaUpdate = (): void => {
+    statusBar.update(schemaProvider.getValidator());
+    schemaViewer.setSchema(schemaProvider.getSchema());
+    vscode.workspace.textDocuments.forEach((document) =>
+      diagnosticProvider.validateDocument(document),
+    );
+  };
+
   // Auto-update: refresh a stale downloaded schema in the background (opt-in,
   // dockerComposeSyntax.autoUpdateDays). Not awaited so activation is never
   // delayed; when a fresh schema lands, every open document is re-validated.
   void schemaProvider.autoUpdateIfStale(context).then((version) => {
     if (version !== null) {
-      // Keep the status bar and an already-open schema viewer in sync.
-      statusBar.update(schemaProvider.getValidator());
-      schemaViewer.setSchema(schemaProvider.getSchema());
+      afterSchemaUpdate();
       // The update happened in the background: say so only when the user
       // actually has the viewer open (its content just changed under their
       // eyes). A transient status bar message, not a modal popup — and
@@ -121,9 +131,6 @@ export function activate(context: vscode.ExtensionContext): void {
           10_000,
         );
       }
-      vscode.workspace.textDocuments.forEach((document) =>
-        diagnosticProvider.validateDocument(document),
-      );
     }
   });
 
@@ -151,10 +158,19 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.extensions.onDidChange(() => {
       findConflicts();
     }),
-    // Turning includeYml on or off changes which open documents are compose
-    // files: validate the new ones, drop the diagnostics of the others.
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("dockerComposeSyntax.includeYml")) {
+      // One gate for the whole section: affectsConfiguration() matches the
+      // section itself and everything below it, so unrelated configuration
+      // changes (any other extension's settings) short-circuit here instead
+      // of walking three sub-setting checks.
+      if (!event.affectsConfiguration("dockerComposeSyntax")) {
+        return;
+      }
+      const affects = (setting: string): boolean =>
+        event.affectsConfiguration(`dockerComposeSyntax.${setting}`);
+      // Turning includeYml on or off changes which open documents are compose
+      // files: validate the new ones, drop the diagnostics of the others.
+      if (affects("includeYml")) {
         vscode.workspace.textDocuments.forEach((document) => {
           if (isComposeDocument(document)) {
             diagnosticProvider.validateDocument(document);
@@ -163,14 +179,12 @@ export function activate(context: vscode.ExtensionContext): void {
           }
         });
       }
-      if (
-        event.affectsConfiguration("dockerComposeSyntax.warnObsoleteVersion")
-      ) {
+      if (affects("warnObsoleteVersion")) {
         vscode.workspace.textDocuments.forEach((document) =>
           diagnosticProvider.validateDocument(document),
         );
       }
-      if (event.affectsConfiguration("dockerComposeSyntax.logLevel")) {
+      if (affects("logLevel")) {
         logger.setLevelFromConfig();
       }
     }),
