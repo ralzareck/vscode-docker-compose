@@ -265,7 +265,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // at runtime it is the same registration as registerCodeActionProvider.)
     vscode.languages.registerCodeActionsProvider(
       selector,
-      new CodeActionProvider(),
+      new CodeActionProvider(schemaProvider),
     ),
     // Navigation for YAML anchors/aliases: Go to Definition on a *name alias
     // jumps to the &name anchor, Find All References on an anchor lists its

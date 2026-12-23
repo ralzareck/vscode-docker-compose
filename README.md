@@ -39,6 +39,7 @@ Colors come from standard TextMate scopes, providing default color settings — 
 Allows to identify errors that are written in Docker Compose files:
 - Validates against the official [compose-spec JSON schema](https://github.com/compose-spec/compose-spec/blob/main/schema/compose-spec.json) on open and on every change.
 - Errors underline the offending key or value: unknown properties name the extra key, enum errors list the allowed values.
+- An unknown property that is one typo away from a schema-known key gets a "did you mean" **Quick Fix** (light-bulb): `enviroment` offers *Rename to 'environment'*, preserving the key's quoting style.
 - YAML syntax errors are reported first and stop schema validation until fixed.
 - YAML merge keys (`<<: *anchor`) are resolved before validation, so shared `x-` extension blocks are validated as if merged — like Docker Compose does.
 - The obsolete top-level `version:` key gets a warning (Docker Compose ignores it). A **Quick Fix** (light-bulb) removes the whole line.

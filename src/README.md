@@ -33,7 +33,8 @@ src/
 │   │                              #   + "Update Compose Schema" command + auto-update
 │   └── schemaViewer.ts            # SchemaViewer: read-only compose-schema:// content provider
 ├── features/                      # VS Code-facing feature providers
-│   ├── codeaction/                # quick fixes (remove the obsolete `version:` key)
+│   ├── codeaction/                # quick fixes (remove the obsolete `version:` key,
+│   │                              #   rename near-miss unknown properties)
 │   ├── completion/                # schema-driven IntelliSense (provider, constants, utils)
 │   ├── definition/                # definition & references for YAML anchors/aliases
 │   ├── diagnostic/                # compose-file recognition + schema diagnostics
@@ -47,6 +48,7 @@ src/
     ├── constants.ts               # shared values: file-name patterns, globs, limits, ajv options
     ├── documentSelector.ts        # composeSelector(): document selector shared by the providers
     ├── download.ts                # schema download over HTTP(S): URL policy, retry, cancellation
+    ├── editDistance.ts            # Levenshtein distance + closestMatch() for "did you mean" fixes
     ├── nodeLookup.ts              # description / type / allowed values of a schema node
     ├── schemaLookup.ts            # resolves a document path inside the schema ($ref, allOf/oneOf)
     ├── errors/                    # ajvErrors.ts (filter/describe ajv errors), downloadErrors.ts

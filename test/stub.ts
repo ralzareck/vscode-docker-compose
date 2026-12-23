@@ -42,13 +42,28 @@ export function fakeDoc(
     lineStarts.push(pos);
     pos += line.length + 1;
   }
+  const offsetAt = (position: { line: number; character: number }): number => {
+    const line = Math.min(Math.max(position.line, 0), lines.length - 1);
+    const character = Math.min(
+      Math.max(position.character, 0),
+      lines[line]?.length ?? 0,
+    );
+    return (lineStarts[line] ?? 0) + character;
+  };
   return Object.assign(
     {
       languageId: "docker-compose",
       fileName: "/proj/compose.yaml",
       uri: fileUri("/proj/compose.yaml"),
       version: 1,
-      getText: () => text,
+      // Faithful to vscode.TextDocument: without a range the whole text, with
+      // one the slice it covers (the code action provider reads the exact key
+      // token this way to detect its quoting style).
+      getText: (range?: {
+        start: { line: number; character: number };
+        end: { line: number; character: number };
+      }) =>
+        range ? text.slice(offsetAt(range.start), offsetAt(range.end)) : text,
       positionAt(offset: number) {
         let lo = 0,
           hi = lineStarts.length - 1;
@@ -59,14 +74,7 @@ export function fakeDoc(
         }
         return { line: lo, character: offset - lineStarts[lo] };
       },
-      offsetAt(position: { line: number; character: number }) {
-        const line = Math.min(Math.max(position.line, 0), lines.length - 1);
-        const character = Math.min(
-          Math.max(position.character, 0),
-          lines[line]?.length ?? 0,
-        );
-        return (lineStarts[line] ?? 0) + character;
-      },
+      offsetAt,
     },
     overrides,
   ) as unknown as TextDocument;
