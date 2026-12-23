@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **27 files, 355 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **27 files, 356 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
