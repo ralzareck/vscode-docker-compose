@@ -90,12 +90,13 @@ jobs:
           git push -u origin "${BRANCH}"
           cat > /tmp/pr-body.md <<'BODY'
           ## Summary
-          - The bundled `schemas/compose-spec.json` — the default schema shipped with the extension — differs from [compose-spec main](https://github.com/compose-spec/compose-spec/blob/master/schema/compose-spec.json).
-          - This PR refreshes the bundled copy to the current upstream file, so freshly installed extensions validate against the same schema docker compose uses.
-          - Opened automatically by the monthly **Schema freshness** workflow.
+          The bundled `schemas/compose-spec.json` differs from [compose-spec main](https://github.com/compose-spec/compose-spec/blob/master/schema/compose-spec.json).
+          This PR refreshes the bundled copy to the current upstream file, so freshly installed extensions validate against the same schema docker compose uses.
+
+          Opened automatically by the monthly **Schema freshness** workflow.
 
           ## Verification
-          - The downloaded file is validated as JSON containing a `services` schema before this PR is created; the regular Pre-Commit Tests run here and must pass before merge.
+          The downloaded file is validated as JSON containing a `services` schema before this PR is created; the regular Pre-Commit Tests run here and must pass before merge.
           BODY
           gh pr create \
             --title "build: Refresh the bundled compose-spec schema" \
