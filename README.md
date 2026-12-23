@@ -145,6 +145,7 @@ Check the exact scopes of any token with the built-in command `Developer: Inspec
 - If the Docker extension (`ms-azuretools.vscode-docker`) is installed, it already owns `docker-compose.yml` with its own language and diagnostics.
 - Compose files get the `docker-compose` language id, so `redhat.vscode-yaml` will not validate them directly (same trade-off as the Ansible extension — which is why this extension ships its own validator). A `contributes.yamlValidation` entry is also included: if you associate compose files with plain `yaml` via `files.associations`, `redhat.vscode-yaml` validates them with the same bundled schema (but keyword highlighting is lost in that case).
 - The second-layer (element names) highlighting finds keys by fixed indentation (two spaces or a tab, the Compose convention). With 4-space indentation or keys after a list dash, that layer is incomplete — a TextMate grammar limitation.
+- Because a complete jinja TextMate Language is imported (so this extension does not rely on having the jinja extension installed), a dummy language ID is created: **`dc-jinja-embedding`**. It is not ment to be used.
 
 ## Troubleshooting
 
