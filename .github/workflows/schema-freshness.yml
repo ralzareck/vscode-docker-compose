@@ -1,0 +1,104 @@
+---
+name: Schema freshness
+
+# The bundled schemas/compose-spec.json is the default schema every
+# installation validates against, and it only moves when a release is cut.
+# This workflow compares it against compose-spec/compose-spec main once a
+# month and opens a PR when upstream has changed, so the shipped default
+# stays current without anyone remembering to refresh it.
+#
+# The comparison is cheap: the GitHub API reports the upstream file's git
+# blob SHA, which must equal `git hash-object` of the local file. A no-op
+# month downloads nothing.
+
+on:
+  schedule:
+    # Monthly, on the 3rd (the day the schema was vendored into this repo).
+    - cron: "0 6 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh-schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare the bundled schema against compose-spec main
+        id: compare
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          UPSTREAM_SHA="$(
+            gh api repos/compose-spec/compose-spec/contents/schema/compose-spec.json --jq '.sha'
+          )"
+          LOCAL_SHA="$(git hash-object schemas/compose-spec.json)"
+          echo "upstream blob: ${UPSTREAM_SHA}"
+          echo "bundled  blob: ${LOCAL_SHA}"
+          if [ "${UPSTREAM_SHA}" = "${LOCAL_SHA}" ]; then
+            echo "The bundled schema is up to date with compose-spec main."
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download the fresh schema
+        if: steps.compare.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api \
+            repos/compose-spec/compose-spec/contents/schema/compose-spec.json \
+            -H "Accept: application/vnd.github.raw" \
+            > schemas/compose-spec.json
+          # Guard against a truncated or unexpected download: the file must
+          # parse as JSON and look like the Compose schema, otherwise the
+          # tests on the refresh PR would fail on a mystery artifact.
+          node -e "
+            const schema = require('./schemas/compose-spec.json');
+            if (!schema.properties || !schema.properties.services) {
+              throw new Error(
+                'Downloaded file does not look like the compose-spec schema'
+              );
+            }
+            console.log(
+              'Fresh schema OK, version:',
+              schema.properties.version?.default ?? '(none)'
+            );
+          "
+
+      - name: Open a refresh PR
+        if: steps.compare.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          DATE="$(date +%F)"
+          BRANCH="schema-refresh/${DATE}"
+          UPSTREAM="$(
+            gh api \
+              'repos/compose-spec/compose-spec/commits?path=schema/compose-spec.json&per_page=1' \
+              --jq '.[0] | "\(.commit.committer.date)  \(.html_url)"'
+          )"
+          git checkout -b "${BRANCH}"
+          git config user.name "RalZareck"
+          git config user.email "ralzareck@users.noreply.github.com"
+          git add schemas/compose-spec.json
+          git commit -m "build: Refresh the bundled compose-spec schema"
+          git push -u origin "${BRANCH}"
+          cat > /tmp/pr-body.md <<'BODY'
+          ## Summary
+          The bundled `schemas/compose-spec.json` differs from [compose-spec main](https://github.com/compose-spec/compose-spec/blob/master/schema/compose-spec.json).
+          This PR refreshes the bundled copy to the current upstream file, so freshly installed extensions validate against the same schema docker compose uses.
+
+          Opened automatically by the monthly **Schema freshness** workflow.
+
+          ## Verification
+          The downloaded file is validated as JSON containing a `services` schema before this PR is created; the regular Pre-Commit Tests run here and must pass before merge.
+          BODY
+          gh pr create \
+            --title "build: Refresh the bundled compose-spec schema" \
+            --body-file /tmp/pr-body.md \
+            --head "${BRANCH}"
