@@ -366,7 +366,9 @@ describe("recognition", () => {
     );
     expect(jinjaInjection).toBeDefined();
     expect(jinjaInjection?.injectTo).toEqual(["source.jinja-docker-compose"]);
-    expect(jinjaInjection?.path).toBe("./syntaxes/docker-compose/jinja-template.tmLanguage.json");
+    expect(jinjaInjection?.path).toBe(
+      "./syntaxes/docker-compose/jinja-template.tmLanguage.json",
+    );
   });
 
   test("package.json wires the Compose keyword injection onto both language modes", () => {

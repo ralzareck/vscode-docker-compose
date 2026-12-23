@@ -34,9 +34,12 @@ const repo = path.join(__dirname, "..", "..", "..");
 const GRAMMAR_FILES: Record<string, string> = {
   "source.docker-compose": "syntaxes/external/yaml.tmLanguage.json",
   "source.dc-jinja-embedding": "syntaxes/external/jinja.tmLanguage.json",
-  "injection.docker-compose": "syntaxes/docker-compose/docker-compose.tmLanguage.json",
-  "source.jinja-docker-compose": "syntaxes/docker-compose/jinja-docker-compose.tmLanguage.json",
-  "injection.jinja-docker-compose.jinja-template": "syntaxes/docker-compose/jinja-template.tmLanguage.json",
+  "injection.docker-compose":
+    "syntaxes/docker-compose/docker-compose.tmLanguage.json",
+  "source.jinja-docker-compose":
+    "syntaxes/docker-compose/jinja-docker-compose.tmLanguage.json",
+  "injection.jinja-docker-compose.jinja-template":
+    "syntaxes/docker-compose/jinja-template.tmLanguage.json",
 };
 
 /**
@@ -71,7 +74,10 @@ async function tokenize(
         // The Compose keyword injection must also target the Jinja wrapper
         // scope: the wrapper includes the base grammar without keeping its
         // scope name on the token stack.
-        return ["injection.docker-compose", "injection.jinja-docker-compose.jinja-template"];
+        return [
+          "injection.docker-compose",
+          "injection.jinja-docker-compose.jinja-template",
+        ];
       }
       return [];
     },
@@ -253,12 +259,10 @@ describe("Test Jinja grammar tokenization (jinja mode)", async () => {
       new Set(["version", "count", "debug", "restart_policy"]),
     );
     expect(
-      found["punctuation.section.embedded.begin.jinja"] ||
-        new Set(),
+      found["punctuation.section.embedded.begin.jinja"] || new Set(),
     ).toContain("{{");
     expect(
-      found["punctuation.section.embedded.end.jinja"] ||
-        new Set(),
+      found["punctuation.section.embedded.end.jinja"] || new Set(),
     ).toContain("}}");
   });
 
@@ -270,8 +274,7 @@ describe("Test Jinja grammar tokenization (jinja mode)", async () => {
       new Set(["if", "endif"]),
     );
     expect(
-      found["punctuation.section.embedded.begin.jinja"] ||
-        new Set(),
+      found["punctuation.section.embedded.begin.jinja"] || new Set(),
     ).toContain("{%");
     expect(
       found["punctuation.section.embedded.end.jinja"] || new Set(),
