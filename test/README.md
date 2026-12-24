@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **31 files, 399 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **33 files, 429 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -83,18 +83,22 @@ test/
     │   ├── recognition.test.ts      # compose-file recognition (language id, file names, includeYml,
     │   │                            #   recognizeComposeDocument mode + reason)
     │   ├── diagnostic.test.ts       # schema-validation diagnostics + exact ranges
+    │   ├── diagnosticReferences.test.ts  # unknown depends_on/network/config/secret warnings
     │   ├── diagnosticTemplates.test.ts  # diagnostics on jinja-docker-compose documents (template-aware validation)
     │   ├── diagnosticMultiDocument.test.ts  # multi-document streams: one error, pipeline stops
     │   ├── hover.test.ts            # cursor-path resolution + rendered Markdown (real schema)
     │   ├── completion.test.ts       # key/value suggestions, inserted text, mid-typing fallback
     │   ├── symbol.test.ts           # outline shape, symbol kinds, selection ranges
-    │   ├── definition.test.ts       # anchor/alias definition + references + merge-tag hovers
+    │   ├── definition.test.ts       # anchor/alias definition + references, merge-tag
+    │   │                            #   hovers, cross-reference definition
     │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`, rename
     │   │                            #   near-miss unknown properties)
     │   ├── folding.test.ts          # folding ranges for block mappings/sequences
     │   ├── statusBar.test.ts        # editor-scoped status bar items + mode-switch re-validation (close + open)
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
+    │   ├── compose/
+    │   │   └── composeRefs.test.ts  # reference collection, cursor lookup, resolution
     │   ├── config.test.ts           # isTooLarge boundary (UTF-8 bytes), getConfig defaults
     │   ├── logger.test.ts           # lazy singleton, cached level + setLevelFromConfig, listener refresh
     │   ├── logLevels.test.ts        # log-level string <-> enum conversion

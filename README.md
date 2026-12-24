@@ -74,6 +74,13 @@ Compose files share service configuration through YAML anchors, which Compose it
 - **Go to Definition** on a `*alias` (including `<<: *alias`) jumps to its `&anchor` definition.
 - **Find All References** on an anchor lists every alias use in the file.
 
+### Cross-reference navigation and checks
+
+Compose files wire services together through names, which the schema cannot check (any string is a valid value). This extension understands those references:
+
+- **Go to Definition** on a reference jumps to the top-level key it names: a service in `depends_on`, a network under `networks`, a named-volume mount source, a config or secret name.
+- An unknown reference gets a warning — `docker compose` fails the project at load time on an undefined service, network, config or secret, and the warning points at the exact name. Named volumes never warn (compose creates them on first use), the implicit `default` network is always fine, and files with a top-level `include:` are skipped since included files may define the names.
+
 ### Code folding
 
 Every block mapping or sequence that spans multiple lines (`services:`, each service, `environment:`, port lists, ...) is a collapsible region, starting at its key's line. Works in both language modes; regions follow the YAML structure, not just indentation.

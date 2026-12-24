@@ -7,6 +7,7 @@
 
 import * as vscode from "vscode";
 import * as YAML from "yaml";
+import type { ParsedNode } from "yaml";
 
 import {
   getConfig,
@@ -16,8 +17,18 @@ import {
 } from "@src/lib/config";
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { describeError } from "@src/lib/errors/describeError";
-import { overlapsTemplateSpan, substituteJinja } from "@src/lib/template/jinja";
-import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
+import {
+  collectComposeRefs,
+  REF_SECTIONS,
+  refMustExist,
+  refTargetExists,
+} from "@src/lib/compose/composeRefs";
+import { keyRangeAt, nodeRange, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
+import {
+  overlapsTemplateSpan,
+  substituteJinja,
+  TemplateSpan,
+} from "@src/lib/template/jinja";
 import { secondDocumentOffset } from "@src/lib/yaml/multiDocument";
 
 import {
@@ -269,7 +280,89 @@ export class DiagnosticProvider {
         }
       }
     }
+    // Cross-reference warnings last: schema errors are more specific.
+    for (const diagnostic of this.referenceDiagnostics(
+      document,
+      yamlDoc,
+      spans,
+    )) {
+      if (result.length >= MAX_DIAGNOSTICS) {
+        break;
+      }
+      result.push(diagnostic);
+    }
     return result;
+  }
+
+  /**
+   * Cross-reference warnings: a service name under `depends_on`, a network
+   * name under `networks`, or a config/secret name that resolves to no
+   * top-level key in this file. `docker compose` fails the project at load
+   * time on all three, but the schema cannot catch them (any string is a
+   * valid value). Named volumes are deliberately absent: compose creates
+   * them on first use. Files with a top-level `include:` are skipped, since
+   * included files may legitimately define the referenced names.
+   * @param document The document containing the YAML.
+   * @param yamlDoc The parsed YAML document.
+   * @param spans The Jinja template spans (templated names are skipped).
+   * @returns The reference warnings (may be empty).
+   */
+  private referenceDiagnostics(
+    document: vscode.TextDocument,
+    yamlDoc: YAML.Document.Parsed,
+    spans: TemplateSpan[],
+  ): vscode.Diagnostic[] {
+    if (yamlDoc.has("include")) {
+      return [];
+    }
+    const out: vscode.Diagnostic[] = [];
+    for (const ref of collectComposeRefs(yamlDoc)) {
+      if (!refMustExist(ref.kind)) {
+        continue;
+      }
+      if (
+        Array.isArray(ref.node.range) &&
+        overlapsTemplateSpan(spans, ref.node.range[0], ref.node.range[1])
+      ) {
+        continue;
+      }
+      if (refTargetExists(yamlDoc, ref)) {
+        continue;
+      }
+      out.push(
+        this.makeDiagnostic(
+          document,
+          this.tokenRange(document, ref.node),
+          `Unknown ${ref.kind} '${ref.name}': no matching entry under '${REF_SECTIONS[ref.kind]}'`,
+          vscode.DiagnosticSeverity.Warning,
+        ),
+      );
+    }
+    return out;
+  }
+
+  /**
+   * The range of a reference token, without the trailing line break the
+   * `yaml` package includes in block-sequence scalars' ranges (the squiggle
+   * would otherwise extend to the end of the line).
+   * @param document The document containing the YAML.
+   * @param node The node holding the reference.
+   * @returns The trimmed range.
+   */
+  private tokenRange(
+    document: vscode.TextDocument,
+    node: ParsedNode,
+  ): vscode.Range {
+    const range = nodeRange(document, node);
+    const covered = document.getText(range);
+    const trailing = covered.length - covered.trimEnd().length;
+    if (trailing === 0) {
+      return range;
+    }
+    return new vscode.Range(
+      range.start,
+      document.positionAt(document.offsetAt(range.end) - trailing),
+    );
   }
 
   /**
