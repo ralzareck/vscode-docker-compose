@@ -25,6 +25,12 @@ updates:
         update-types:
           - "version-update:semver-minor"
           - "version-update:semver-major"
+      # @types/node should track the Node version CI actually runs (22):
+      # type definitions for a newer runtime can hide API mismatches, and
+      # `npm ci` installs types the environment never executes.
+      - dependency-name: "@types/node"
+        update-types:
+          - "version-update:semver-major"
 
   # Workflow actions (actions/checkout, actions/setup-node, ...).
   - package-ecosystem: github-actions
