@@ -14,8 +14,14 @@
  * content.
  */
 
-/** Kind of Jinja token: value interpolation, control statement, comment. */
-export type TemplateSpanKind = "expression" | "statement" | "comment";
+/**
+ * Kind of templated token. The Jinja token kinds (value interpolation,
+ * control statement, comment) plus Compose's own `${VAR}` interpolation,
+ * which goes through the same length-preserving substitution machinery
+ * (see @src/lib/template/interpolation).
+ */
+export type TemplateSpanKind =
+  "expression" | "statement" | "comment" | "interpolation";
 
 /**
  * A half-open [start, end) range in the ORIGINAL text covering one Jinja
@@ -121,7 +127,9 @@ export function substituteJinja(text: string): SubstitutedText {
     // template engine only: blank them so the real content around them is
     // validated. Everything else becomes the numeric placeholder "0...01",
     // which parses as the integer 1 and is equally valid inside strings.
-    const blank = span.kind !== "expression" && isAloneOnLine(text, span);
+    const blank =
+      (span.kind === "statement" || span.kind === "comment") &&
+      isAloneOnLine(text, span);
     chars.fill(blank ? " " : "0", span.start, span.end);
     if (!blank) {
       chars[span.end - 1] = "1";

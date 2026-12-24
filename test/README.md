@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **34 files, 455 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **36 files, 483 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -85,6 +85,7 @@ test/
     │   ├── diagnostic.test.ts       # schema-validation diagnostics + exact ranges
     │   ├── diagnosticReferences.test.ts  # unknown depends_on/network/config/secret warnings
     │   ├── diagnosticTemplates.test.ts  # diagnostics on jinja-docker-compose documents (template-aware validation)
+    │   ├── diagnosticInterpolation.test.ts  # diagnostics on ${VAR} interpolation (plain + jinja modes)
     │   ├── diagnosticMultiDocument.test.ts  # multi-document streams: one error, pipeline stops
     │   ├── hover.test.ts            # cursor-path resolution + rendered Markdown (real schema)
     │   ├── completion.test.ts       # key/value suggestions, inserted text, mid-typing fallback
@@ -108,7 +109,8 @@ test/
     │   ├── download.test.ts         # fetchJson against real local HTTP servers, URL policy
     │   ├── editDistance.test.ts     # Levenshtein distances, closestMatch() thresholds
     │   ├── template/
-    │   │   └── jinja.test.ts        # Jinja span scanning, same-length substitution, overlap filter
+    │   │   ├── jinja.test.ts        # Jinja span scanning, same-length substitution, overlap filter
+    │   │   └── interpolation.test.ts  # compose ${VAR} span scanning, $$ escape, placeholders
     │   └── yaml/
     │       ├── yamlAst.test.ts      # JSON Pointer keys, node lookup, ranges, whole lines
     │       ├── yamlDocs.test.ts     # YamlDocCache: versioning, eviction, invalidation
