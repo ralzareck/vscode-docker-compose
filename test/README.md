@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **28 files, 373 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **31 files, 399 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -84,6 +84,7 @@ test/
     │   │                            #   recognizeComposeDocument mode + reason)
     │   ├── diagnostic.test.ts       # schema-validation diagnostics + exact ranges
     │   ├── diagnosticTemplates.test.ts  # diagnostics on jinja-docker-compose documents (template-aware validation)
+    │   ├── diagnosticMultiDocument.test.ts  # multi-document streams: one error, pipeline stops
     │   ├── hover.test.ts            # cursor-path resolution + rendered Markdown (real schema)
     │   ├── completion.test.ts       # key/value suggestions, inserted text, mid-typing fallback
     │   ├── symbol.test.ts           # outline shape, symbol kinds, selection ranges
@@ -91,7 +92,6 @@ test/
     │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`, rename
     │   │                            #   near-miss unknown properties)
     │   ├── folding.test.ts          # folding ranges for block mappings/sequences
-    │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`)
     │   ├── statusBar.test.ts        # editor-scoped status bar items + mode-switch re-validation (close + open)
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
@@ -107,7 +107,8 @@ test/
     │       ├── yamlAst.test.ts      # JSON Pointer keys, node lookup, ranges, whole lines
     │       ├── yamlDocs.test.ts     # YamlDocCache: versioning, eviction, invalidation
     │       ├── yamlPath.test.ts     # keyValue() of scalar/alias/complex keys
-    │       └── yamlTags.test.ts     # merge-tag recognition + hover Markdown
+    │       ├── yamlTags.test.ts     # merge-tag recognition + hover Markdown
+    │       └── multiDocument.test.ts  # second-document detection state machine
     └── schema/
         ├── autoUpdate.test.ts       # stale-schema auto-refresh at activation
         ├── schemaUtils.test.ts      # stateless schema-text functions (parse, bundled read)
