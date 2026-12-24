@@ -11,7 +11,7 @@ npm run test:watch  # watch mode
 npx vitest run test/unit/features/hover.test.ts   # one file
 ```
 
-Current state: **33 files, 429 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
+Current state: **34 files, 455 tests, all green** (plus `npm run eslint` and `npx tsc -p ./` as part of the pre-commit checks). CI (`.github/workflows/pre-commit-test.yml`) runs the linter, the suite and the packaging smoke test on every push and PR.
 
 ## Architecture
 
@@ -94,11 +94,13 @@ test/
     │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`, rename
     │   │                            #   near-miss unknown properties)
     │   ├── folding.test.ts          # folding ranges for block mappings/sequences
+    │   ├── rename.test.ts           # cross-reference rename (definition + references, quoting, guards)
     │   ├── statusBar.test.ts        # editor-scoped status bar items + mode-switch re-validation (close + open)
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
     │   ├── compose/
-    │   │   └── composeRefs.test.ts  # reference collection, cursor lookup, resolution
+    │   │   └── composeRefs.test.ts  # reference collection, cursor lookup, resolution,
+    │   │                            #   definition lookup, name offsets, name validation
     │   ├── config.test.ts           # isTooLarge boundary (UTF-8 bytes), getConfig defaults
     │   ├── logger.test.ts           # lazy singleton, cached level + setLevelFromConfig, listener refresh
     │   ├── logLevels.test.ts        # log-level string <-> enum conversion

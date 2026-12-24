@@ -401,6 +401,7 @@ export function createVscodeStub(
       registerDocumentSymbolProvider: () => ({ dispose() {} }),
       registerDefinitionProvider: () => ({ dispose() {} }),
       registerReferenceProvider: () => ({ dispose() {} }),
+      registerRenameProvider: () => ({ dispose() {} }),
       registerFoldingRangeProvider: () => ({ dispose() {} }),
       // Both spellings: the code registers via the plural name (the one
       // @types/vscode 1.102 declares), the singular is the modern runtime name.

@@ -10,7 +10,11 @@ import * as YAML from "yaml";
 
 import {
   collectComposeRefs,
+  definitionAtOffset,
+  definitionOfName,
+  isValidRefName,
   refAtOffset,
+  refNameOffsets,
   refMustExist,
   refTargetExists,
 } from "@src/lib/compose/composeRefs";
@@ -242,5 +246,141 @@ volumes:
     expect(refOn("depends_on", 1)).toBeNull();
     expect(refOn("services:", 1)).toBeNull();
     expect(refOn("networks:", 2)).toBeNull();
+  });
+});
+
+describe("definitionAtOffset", () => {
+  const TEXT = `services:
+  web:
+    image: nginx
+  db: {}
+networks:
+  frontend: {}
+volumes:
+  pgdata: {}
+`;
+
+  const defOn = (needle: string): unknown => {
+    const offset = TEXT.indexOf(needle) + 1;
+    const def = definitionAtOffset(parse(TEXT), offset);
+    return def && { kind: def.kind, name: def.name };
+  };
+
+  test("cursor on a service key resolves to the service definition", () => {
+    expect(defOn("web:")).toEqual({ kind: "service", name: "web" });
+    expect(defOn("db:")).toEqual({ kind: "service", name: "db" });
+  });
+
+  test("cursor on a network/volume key resolves to its definition", () => {
+    expect(defOn("frontend:")).toEqual({ kind: "network", name: "frontend" });
+    expect(defOn("pgdata:")).toEqual({ kind: "volume", name: "pgdata" });
+  });
+
+  test("cursors elsewhere resolve to nothing", () => {
+    expect(defOn("image:")).toBeNull();
+    expect(defOn("services:")).toBeNull();
+    expect(defOn("networks:")).toBeNull();
+    const doc = parse(TEXT);
+    expect(definitionAtOffset(doc, -1)).toBeNull();
+    expect(definitionAtOffset(doc, TEXT.length + 50)).toBeNull();
+  });
+});
+
+describe("definitionOfName", () => {
+  const TEXT = "services:\n  web: {}\n  db: {}\n";
+
+  test("finds the defined key node", () => {
+    const def = definitionOfName(parse(TEXT), "service", "db");
+    expect(def).toMatchObject({ kind: "service", name: "db" });
+    expect(def?.node).toBeDefined();
+  });
+
+  test("returns null for unknown names and sections", () => {
+    expect(definitionOfName(parse(TEXT), "service", "cache")).toBeNull();
+    expect(definitionOfName(parse(TEXT), "network", "web")).toBeNull();
+  });
+});
+
+describe("refNameOffsets", () => {
+  const TEXT = `services:
+  web:
+    depends_on:
+      - db
+      - "cache"
+    volumes:
+      - dbdata:/var/lib/mysql
+  db: {}
+volumes:
+  dbdata: {}
+`;
+
+  test("a plain block-sequence entry covers exactly the name", () => {
+    const doc = parse(TEXT);
+    const offset = TEXT.indexOf("- db") + 3;
+    const ref = refAtOffset(doc, offset);
+    expect(ref).toMatchObject({ name: "db" });
+    // Trailing newline included in the node range must NOT be covered.
+    expect(refNameOffsets(TEXT, ref!)).toEqual([
+      TEXT.indexOf("- db") + 2,
+      TEXT.indexOf("- db") + 4,
+    ]);
+  });
+
+  test("a quoted entry covers the value, not the quotes", () => {
+    const doc = parse(TEXT);
+    const ref = refAtOffset(doc, TEXT.indexOf('"cache"') + 2);
+    const [start, end] = refNameOffsets(TEXT, ref!)!;
+    expect(TEXT.slice(start, end)).toBe("cache");
+    expect(TEXT[start - 1]).toBe('"');
+    expect(TEXT[end]).toBe('"');
+  });
+
+  test("a short-syntax volume mount covers only the name prefix", () => {
+    const doc = parse(TEXT);
+    const ref = refAtOffset(doc, TEXT.indexOf("dbdata:/var") + 1);
+    const [start, end] = refNameOffsets(TEXT, ref!)!;
+    expect(TEXT.slice(start, end)).toBe("dbdata");
+    expect(TEXT[end]).toBe(":");
+  });
+
+  test("a volume definition key covers the whole name", () => {
+    const doc = parse(TEXT);
+    const def = definitionOfName(doc, "volume", "dbdata");
+    const [start, end] = refNameOffsets(TEXT, def!)!;
+    expect(TEXT.slice(start, end)).toBe("dbdata");
+  });
+
+  test("mismatches return null", () => {
+    const doc = parse(TEXT);
+    const def = definitionOfName(doc, "volume", "dbdata")!;
+    // A mount-string check against a plain name that is not a prefix.
+    expect(
+      refNameOffsets(TEXT, { ...def, kind: "volume", name: "other" }),
+    ).toBeNull();
+    expect(
+      refNameOffsets(TEXT, { ...def, kind: "service", name: "other" }),
+    ).toBeNull();
+  });
+
+  test("nodes without a range return null", () => {
+    const doc = parse(TEXT);
+    const def = definitionOfName(doc, "volume", "dbdata")!;
+    const bare = { ...def, node: { ...def.node, range: undefined } };
+    expect(refNameOffsets(TEXT, bare as unknown as typeof def)).toBeNull();
+  });
+});
+
+describe("isValidRefName", () => {
+  test("accepts compose-spec names", () => {
+    expect(isValidRefName("web")).toBe(true);
+    expect(isValidRefName("web-front_2.example")).toBe(true);
+  });
+
+  test("rejects names compose would misparse", () => {
+    expect(isValidRefName("")).toBe(false);
+    expect(isValidRefName("a b")).toBe(false);
+    expect(isValidRefName("a:b")).toBe(false);
+    expect(isValidRefName("${VAR}")).toBe(false);
+    expect(isValidRefName("a\nb")).toBe(false);
   });
 });

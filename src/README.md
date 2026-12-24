@@ -41,12 +41,15 @@ src/
 │   ├── diagnostic/                # compose-file recognition + schema diagnostics
 │   ├── hover/                     # hover documentation (provider + Markdown rendering)
 │   ├── folding/                   # folding ranges for block mappings/sequences
+│   ├── rename/                    # rename for compose cross-references (F2 on a
+│   │                              #   name updates its definition + references)
 │   ├── statusbar/                 # active-schema status bar items (update + viewer),
 │   │                              #   scoped to the active compose editor
 │   └── symbol/                    # document symbols for Outline/breadcrumbs
 └── lib/                           # shared logic and infrastructure
     ├── compose/                   # composeRefs.ts: service/network/volume/config/secret
-    │                              #   cross-references (collection, cursor lookup, resolution)
+    │                              #   cross-references (collection, cursor lookup,
+    │                              #   resolution, definition lookup, name offsets)
     ├── config.ts                  # `dockerComposeSyntax.*` settings access (getConfig),
     │                              #   compose-file recognition (isComposeDocument), size limit
     ├── constants.ts               # shared values: file-name patterns, globs, limits, ajv options

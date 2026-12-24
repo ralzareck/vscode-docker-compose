@@ -66,6 +66,17 @@ export interface ComposeRef {
 }
 
 /**
+ * Whether a name is a valid compose service/network/volume/config/secret
+ * name (the compose-spec charset). Used to validate rename targets: a new
+ * name with whitespace, `:` or template markers would corrupt the file.
+ * @param name The candidate name.
+ * @returns True when the name is acceptable.
+ */
+export function isValidRefName(name: string): boolean {
+  return NAME_PATTERN.test(name);
+}
+
+/**
  * Whether docker compose requires the reference to exist in the file. Named
  * volumes are created on the fly, so an unknown volume is legitimate; every
  * other kind fails the project at load time when unresolved.
@@ -296,6 +307,122 @@ export function refTargetExists(
     return false;
   }
   return section.items.some((pair) => keyValue(pair.key) === ref.name);
+}
+
+/**
+ * The definition of a name in its top-level section: the `db:` key under
+ * `services:` for a service, and so on. The renameable counterpart of the
+ * references refAtOffset() finds.
+ * @param yamlDoc The parsed YAML document.
+ * @param kind The reference kind.
+ * @param name The defined name.
+ * @returns The definition (its node is the key scalar), or null when the
+ *   section or the name is absent.
+ */
+export function definitionOfName(
+  yamlDoc: YAML.Document.Parsed,
+  kind: RefKind,
+  name: string,
+): ComposeRef | null {
+  const root = yamlDoc.contents;
+  if (!isMap(root)) {
+    return null;
+  }
+  const sectionPair = root.items.find(
+    (pair) => keyValue(pair.key) === REF_SECTIONS[kind],
+  );
+  if (!sectionPair || !isMap(sectionPair.value)) {
+    return null;
+  }
+  const keyPair = sectionPair.value.items.find(
+    (pair) => keyValue(pair.key) === name,
+  );
+  if (!keyPair?.key) {
+    return null;
+  }
+  return { kind, name, node: keyPair.key };
+}
+
+/**
+ * The definition under a cursor offset: a key of one of the top-level
+ * reference sections (`services`, `networks`, `volumes`, `configs`,
+ * `secrets`), i.e. the renameable counterpart of refAtOffset().
+ * @param yamlDoc The parsed YAML document.
+ * @param offset The cursor offset.
+ * @returns The definition (its node is the key scalar), or null.
+ */
+export function definitionAtOffset(
+  yamlDoc: YAML.Document.Parsed,
+  offset: number,
+): ComposeRef | null {
+  const path = pathAtOffset(yamlDoc, offset);
+  if (!path || path.length !== 2) {
+    return null;
+  }
+  const [section, name] = path;
+  if (typeof section !== "string" || typeof name !== "string") {
+    return null;
+  }
+  const kind = (Object.keys(REF_SECTIONS) as RefKind[]).find(
+    (candidate) => REF_SECTIONS[candidate] === section,
+  );
+  if (!kind) {
+    return null;
+  }
+  return definitionOfName(yamlDoc, kind, name);
+}
+
+/**
+ * The exact offsets of a reference/definition NAME inside its node: the
+ * scalar's value without quotes, and — for short-syntax volume mounts —
+ * only the volume-name prefix before the first `:`.
+ *
+ * Empirical `yaml` facts the offsets rely on (pinned by tests): for scalars,
+ * `range[1]` is the value end (only later range entries may cover the
+ * trailing line break), and the range of a quoted scalar includes the quote
+ * characters.
+ * @param text The document text the node ranges index into.
+ * @param ref The reference or definition (kind + name + node).
+ * @returns Half-open [start, end) offsets of the name, or null.
+ */
+export function refNameOffsets(
+  text: string,
+  ref: ComposeRef,
+): [number, number] | null {
+  const range = ref.node.range;
+  if (!Array.isArray(range) || range.length < 2) {
+    return null;
+  }
+  let start = range[0];
+  let end = range[1];
+  let raw = text.slice(start, end);
+  // Defensive: some node shapes include trailing whitespace in range[1].
+  const trailing = raw.length - raw.trimEnd().length;
+  if (trailing > 0) {
+    end -= trailing;
+    raw = raw.slice(0, raw.length - trailing);
+  }
+  if (
+    raw.length > 1 &&
+    (raw[0] === '"' || raw[0] === "'") &&
+    raw.endsWith(raw[0])
+  ) {
+    start += 1;
+    end -= 1;
+    raw = raw.slice(1, -1);
+  }
+  if (ref.kind === "volume") {
+    // Definitions under `volumes:` are plain names; short-syntax mount
+    // references name only the prefix before the first `:`.
+    if (!raw.startsWith(ref.name)) {
+      return null;
+    }
+    return [start, start + ref.name.length];
+  }
+  if (raw !== ref.name) {
+    return null;
+  }
+  return [start, end];
 }
 
 /**
