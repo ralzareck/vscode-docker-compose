@@ -33,7 +33,7 @@ jobs:
       # Please look up the latest version from
       # https://github.com/marketplace/actions/release-drafter
       - name: Create Release Draft
-        uses: release-drafter/release-drafter@v8
+        uses: release-drafter/release-drafter@219950ee989b0cc9e6515de35a006bb6686309b7 # v8
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
