@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0]
+
+
+### 🚀 Features
+
+- Add a rename provider for compose cross-references @ralzareck (##92)
+- Add cross-reference navigation and unknown-reference warnings @ralzareck (##89)
+- Add a "did you mean" rename quick fix for unknown properties @ralzareck (##86)
+- Add a folding range provider for block collections @ralzareck (##85)
+- Add Jinja syntax highlighting and create jinja-docker-compose language @ralzareck (##71)
+
+### ⚙️ Changes
+
+- Read the document text once per validation @ralzareck (##82)
+- Single-pass document recognition with a validation mode @ralzareck (##80)
+- Consolidate extension.ts configuration and schema-update wiring @ralzareck (##79)
+- Derive the Jinja file globs from the plain globs @ralzareck (##78)
+
+### 🐛 Bug Fixes
+
+- Reject multi-document YAML files with a clear diagnostic @ralzareck (##90)
+- Silence yaml process warnings on collection mapping keys @ralzareck (##84)
+- Scope the status bar items to the active compose editor @ralzareck (##76)
+- Exclude dependency updates from the release draft and fix the PR title tidy step @ralzareck (##70)
+
+### 🛠️ Maintenance
+
+- Polish the Marketplace gallery metadata @ralzareck (##88)
+- Clean up .vscodeignore package contents @ralzareck (##77)
+- Update package.json to include jinja-docker-compose in activationEvents @ralzareck (##75)
+- Ignore @types/vscode minor and major updates in Dependabot @ralzareck (##69)
+
 ## [0.7.1]
 
 ### Added
