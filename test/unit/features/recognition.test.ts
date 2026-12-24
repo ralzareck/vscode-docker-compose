@@ -427,7 +427,7 @@ describe("recognition", () => {
     expect(
       COMPOSE_FILE_GLOBS.every((g: string) =>
         COMPOSE_FILENAME_PATTERN.test(
-          g.replace("**/", "").replace("*", "prod"),
+          g.replace(/\*\*\//g, "").replace(/\*/g, "prod"),
         ),
       ),
     ).toBe(true);
