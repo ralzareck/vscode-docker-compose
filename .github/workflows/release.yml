@@ -103,7 +103,7 @@ jobs:
         # token is exchanged for a short-lived Marketplace credential. Requires
         # a Trusted Publishing policy for this repository and workflow on the
         # Marketplace publisher management page; no VSCE_PAT secret involved.
-        run: npx --yes @vscode/vsce@4 publish --oidc --no-dependencies
+        run: npx --yes @vscode/vsce@4 publish --oidc --no-dependencies --skip-duplicate
 
       - name: Package vsix for Open VSX
         run: npx --yes @vscode/vsce@4 package --no-dependencies
