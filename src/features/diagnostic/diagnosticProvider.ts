@@ -18,6 +18,7 @@ import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { describeError } from "@src/lib/errors/describeError";
 import { overlapsTemplateSpan, substituteJinja } from "@src/lib/template/jinja";
 import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
+import { secondDocumentOffset } from "@src/lib/yaml/multiDocument";
 
 import {
   VALID_URI_SCHEMES,
@@ -37,6 +38,10 @@ import { SchemaProvider } from "@src/schema/schemaProvider";
 
 import { Logger } from "@src/lib/logger/logProvider";
 const logger = Logger.getInstance();
+
+/** Shown on the second `---` of a multi-document YAML stream. */
+const MULTIPLE_DOCUMENTS_MESSAGE =
+  "Invalid YAML: multiple documents are not supported \u2014 Docker Compose expects a single document per file; only the first one is validated";
 
 export class DiagnosticProvider {
   private static _instance: DiagnosticProvider | undefined;
@@ -162,6 +167,20 @@ export class DiagnosticProvider {
     const { text, spans } = isJinjaComposeDocument(document)
       ? substituteJinja(rawText)
       : { text: rawText, spans: [] };
+    // Docker Compose rejects multi-document streams, but parseDocument()
+    // would silently validate only the first one and hide the problem.
+    // Report the second document and stop before any parsing/validation:
+    // ajv errors computed on document #1 alone would be misleading.
+    const secondDocOffset = secondDocumentOffset(text);
+    if (secondDocOffset !== null) {
+      return [
+        this.makeDiagnostic(
+          document,
+          rangeFromOffsets(document, secondDocOffset, secondDocOffset + 3),
+          MULTIPLE_DOCUMENTS_MESSAGE,
+        ),
+      ];
+    }
     let yamlDoc: YAML.Document.Parsed;
     try {
       // merge: true resolves YAML merge keys (<<: *anchor), which Compose files
