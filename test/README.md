@@ -89,7 +89,9 @@ test/
     │   ├── symbol.test.ts           # outline shape, symbol kinds, selection ranges
     │   ├── definition.test.ts       # anchor/alias definition + references + merge-tag hovers
     │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`, rename
-│   │                            #   near-miss unknown properties)
+    │   │                            #   near-miss unknown properties)
+    │   ├── folding.test.ts          # folding ranges for block mappings/sequences
+    │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`)
     │   ├── statusBar.test.ts        # editor-scoped status bar items + mode-switch re-validation (close + open)
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
@@ -98,7 +100,7 @@ test/
     │   ├── logLevels.test.ts        # log-level string <-> enum conversion
     │   ├── schemaLookup.test.ts     # $ref / branchesOf / path resolution (+ real bundled schema)
     │   ├── download.test.ts         # fetchJson against real local HTTP servers, URL policy
-│   ├── editDistance.test.ts     # Levenshtein distances, closestMatch() thresholds
+    │   ├── editDistance.test.ts     # Levenshtein distances, closestMatch() thresholds
     │   ├── template/
     │   │   └── jinja.test.ts        # Jinja span scanning, same-length substitution, overlap filter
     │   └── yaml/

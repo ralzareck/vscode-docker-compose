@@ -39,6 +39,7 @@ src/
 │   ├── definition/                # definition & references for YAML anchors/aliases
 │   ├── diagnostic/                # compose-file recognition + schema diagnostics
 │   ├── hover/                     # hover documentation (provider + Markdown rendering)
+│   ├── folding/                   # folding ranges for block mappings/sequences
 │   ├── statusbar/                 # active-schema status bar items (update + viewer),
 │   │                              #   scoped to the active compose editor
 │   └── symbol/                    # document symbols for Outline/breadcrumbs
