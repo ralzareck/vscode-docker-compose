@@ -58,8 +58,11 @@ const offsetOf = (text: string, needle: string, within = 0): number => {
 /** The text an edit range covers, via the document's offset math. */
 const covered = (
   document: TextDocument,
-  range: { start: unknown; end: unknown },
+  range: { start: unknown; end: unknown } | null | undefined,
 ): string => {
+  if (!range) {
+    return "";
+  }
   const at = (position: unknown) =>
     document.offsetAt(position as Parameters<typeof document.offsetAt>[0]);
   return document.getText().slice(at(range.start), at(range.end));
@@ -87,7 +90,7 @@ describe("rename: prepareRename", () => {
       document.positionAt(offsetOf(REFS_TEXT, "  db:", 2)),
     );
     expect(prepared?.placeholder).toBe("db");
-    expect(covered(document, prepared!.range)).toBe("db");
+    expect(covered(document, prepared?.range)).toBe("db");
   });
 
   test("on a reference: same name token as placeholder", () => {
@@ -97,7 +100,7 @@ describe("rename: prepareRename", () => {
       document.positionAt(offsetOf(REFS_TEXT, "- db", 3)),
     );
     expect(prepared?.placeholder).toBe("db");
-    expect(covered(document, prepared!.range)).toBe("db");
+    expect(covered(document, prepared?.range)).toBe("db");
   });
 
   test("the implicit default network is not renameable", () => {

@@ -19,6 +19,7 @@ import {
   refTargetExists,
 } from "@src/lib/compose/composeRefs";
 import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
+import type { ComposeRef } from "@src/lib/compose/composeRefs";
 
 vi.mock("vscode", async () => {
   const { createVscodeStub } = await import("@test/mocks/vscode");
@@ -314,13 +315,31 @@ volumes:
   dbdata: {}
 `;
 
+  /**
+   * refNameOffsets with the null cases turned into hard failures, so the
+   * destructuring below never needs a non-null assertion.
+   */
+  const offsetsOf = (
+    text: string,
+    ref: ComposeRef | null,
+  ): [number, number] => {
+    if (!ref) {
+      throw new Error("expected a reference");
+    }
+    const offsets = refNameOffsets(text, ref);
+    if (!offsets) {
+      throw new Error("expected name offsets");
+    }
+    return offsets;
+  };
+
   test("a plain block-sequence entry covers exactly the name", () => {
     const doc = parse(TEXT);
     const offset = TEXT.indexOf("- db") + 3;
     const ref = refAtOffset(doc, offset);
     expect(ref).toMatchObject({ name: "db" });
     // Trailing newline included in the node range must NOT be covered.
-    expect(refNameOffsets(TEXT, ref!)).toEqual([
+    expect(offsetsOf(TEXT, ref)).toEqual([
       TEXT.indexOf("- db") + 2,
       TEXT.indexOf("- db") + 4,
     ]);
@@ -329,7 +348,7 @@ volumes:
   test("a quoted entry covers the value, not the quotes", () => {
     const doc = parse(TEXT);
     const ref = refAtOffset(doc, TEXT.indexOf('"cache"') + 2);
-    const [start, end] = refNameOffsets(TEXT, ref!)!;
+    const [start, end] = offsetsOf(TEXT, ref);
     expect(TEXT.slice(start, end)).toBe("cache");
     expect(TEXT[start - 1]).toBe('"');
     expect(TEXT[end]).toBe('"');
@@ -338,21 +357,26 @@ volumes:
   test("a short-syntax volume mount covers only the name prefix", () => {
     const doc = parse(TEXT);
     const ref = refAtOffset(doc, TEXT.indexOf("dbdata:/var") + 1);
-    const [start, end] = refNameOffsets(TEXT, ref!)!;
+    const [start, end] = offsetsOf(TEXT, ref);
     expect(TEXT.slice(start, end)).toBe("dbdata");
     expect(TEXT[end]).toBe(":");
   });
 
   test("a volume definition key covers the whole name", () => {
     const doc = parse(TEXT);
-    const def = definitionOfName(doc, "volume", "dbdata");
-    const [start, end] = refNameOffsets(TEXT, def!)!;
+    const [start, end] = offsetsOf(
+      TEXT,
+      definitionOfName(doc, "volume", "dbdata"),
+    );
     expect(TEXT.slice(start, end)).toBe("dbdata");
   });
 
   test("mismatches return null", () => {
     const doc = parse(TEXT);
-    const def = definitionOfName(doc, "volume", "dbdata")!;
+    const def = definitionOfName(doc, "volume", "dbdata");
+    if (!def) {
+      throw new Error("expected a definition");
+    }
     // A mount-string check against a plain name that is not a prefix.
     expect(
       refNameOffsets(TEXT, { ...def, kind: "volume", name: "other" }),
@@ -364,7 +388,10 @@ volumes:
 
   test("nodes without a range return null", () => {
     const doc = parse(TEXT);
-    const def = definitionOfName(doc, "volume", "dbdata")!;
+    const def = definitionOfName(doc, "volume", "dbdata");
+    if (!def) {
+      throw new Error("expected a definition");
+    }
     const bare = { ...def, node: { ...def.node, range: undefined } };
     expect(refNameOffsets(TEXT, bare as unknown as typeof def)).toBeNull();
   });
