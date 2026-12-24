@@ -7,7 +7,10 @@ on:
   pull_request:
 
 jobs:
+  # Explicit name: the check run reports under the workflow name the
+  # "Main" ruleset requires, instead of the bare job id ("validation").
   validation:
+    name: Pre-Commit Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
