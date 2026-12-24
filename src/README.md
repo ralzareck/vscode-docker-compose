@@ -37,6 +37,7 @@ src/
 │   │                              #   rename near-miss unknown properties)
 │   ├── completion/                # schema-driven IntelliSense (provider, constants, utils)
 │   ├── definition/                # definition & references for YAML anchors/aliases
+│   │                              #   + cross-references (depends_on, networks, ...)
 │   ├── diagnostic/                # compose-file recognition + schema diagnostics
 │   ├── hover/                     # hover documentation (provider + Markdown rendering)
 │   ├── folding/                   # folding ranges for block mappings/sequences
@@ -44,6 +45,8 @@ src/
 │   │                              #   scoped to the active compose editor
 │   └── symbol/                    # document symbols for Outline/breadcrumbs
 └── lib/                           # shared logic and infrastructure
+    ├── compose/                   # composeRefs.ts: service/network/volume/config/secret
+    │                              #   cross-references (collection, cursor lookup, resolution)
     ├── config.ts                  # `dockerComposeSyntax.*` settings access (getConfig),
     │                              #   compose-file recognition (isComposeDocument), size limit
     ├── constants.ts               # shared values: file-name patterns, globs, limits, ajv options

@@ -219,6 +219,126 @@ describe("definition & references providers", () => {
   });
 });
 
+describe("compose cross-references (definition)", () => {
+  /** A compose file wiring services, networks, volumes and configs together. */
+  const REFS_TEXT = `services:
+  web:
+    depends_on:
+      - db
+    networks:
+      frontend:
+        aliases: [web]
+    volumes:
+      - dbdata:/var/lib/mysql
+    configs:
+      - source: httpd
+        target: /etc/site.conf
+  db:
+    image: postgres
+networks:
+  frontend:
+volumes:
+  dbdata:
+configs:
+  httpd:
+    file: ./httpd.conf
+`;
+
+  const refsDocFor = (name: string) =>
+    fakeDoc(REFS_TEXT, { uri: fileUri(`/proj/${name}/compose.yaml`) });
+
+  /** Offset of the nth (1-based) occurrence of `needle` in REFS_TEXT. */
+  const offsetOf = (needle: string, occurrence = 1): number => {
+    let index = -1;
+    for (let i = 0; i < occurrence; i++) {
+      index = REFS_TEXT.indexOf(needle, index + 1);
+    }
+    if (index < 0) {
+      throw new Error(`not found: ${needle} #${occurrence}`);
+    }
+    return index;
+  };
+
+  const provider = new DefinitionProvider();
+
+  /** The text the definition range covers. */
+  const target = (
+    document: ReturnType<typeof refsDocFor>,
+    location: unknown,
+  ) => {
+    const range = (location as { range: { start: Position; end: Position } })
+      .range;
+    const at = (position: { line: number; character: number }) =>
+      document.offsetAt(
+        position as unknown as Parameters<typeof document.offsetAt>[0],
+      );
+    return REFS_TEXT.slice(at(range.start), at(range.end));
+  };
+
+  test("depends_on entry jumps to the service key", () => {
+    const document = refsDocFor("ref-def-svc");
+    const location = provider.provideDefinition(
+      document,
+      document.positionAt(offsetOf("db") + 1),
+    );
+    expect(location).not.toBeNull();
+    expect(target(document, location)).toBe("db");
+  });
+
+  test("networks map key jumps to the network key", () => {
+    const document = refsDocFor("ref-def-net");
+    const location = provider.provideDefinition(
+      document,
+      document.positionAt(offsetOf("frontend") + 1),
+    );
+    expect(location).not.toBeNull();
+    expect(target(document, location)).toBe("frontend");
+  });
+
+  test("named-volume mount source jumps to the volume key", () => {
+    const document = refsDocFor("ref-def-vol");
+    const location = provider.provideDefinition(
+      document,
+      document.positionAt(offsetOf("dbdata:/") + 1),
+    );
+    expect(location).not.toBeNull();
+    expect(target(document, location)).toBe("dbdata");
+  });
+
+  test("configs long-syntax source jumps to the config key", () => {
+    const document = refsDocFor("ref-def-cfg");
+    const location = provider.provideDefinition(
+      document,
+      document.positionAt(offsetOf("httpd") + 1),
+    );
+    expect(location).not.toBeNull();
+    expect(target(document, location)).toBe("httpd");
+  });
+
+  test("an undefined reference gives no definition", () => {
+    const text = REFS_TEXT.replace("- db", "- nosuch");
+    const document = fakeDoc(text, {
+      uri: fileUri("/proj/ref-def-missing/compose.yaml"),
+    });
+    expect(
+      provider.provideDefinition(
+        document,
+        document.positionAt(text.indexOf("nosuch") + 1),
+      ),
+    ).toBeNull();
+  });
+
+  test("the cursor off any reference still gives no definition", () => {
+    const document = refsDocFor("ref-def-none");
+    expect(
+      provider.provideDefinition(
+        document,
+        document.positionAt(REFS_TEXT.indexOf("postgres") + 1),
+      ),
+    ).toBeNull();
+  });
+});
+
 describe("merge-tag hover", () => {
   // A real schema provider loading the bundled schema, like extension.test.
   const schemaProvider = SchemaProvider.create();
