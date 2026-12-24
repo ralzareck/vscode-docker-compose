@@ -12,7 +12,10 @@ permissions:
   contents: read
 
 jobs:
+  # Explicit name: the check run reports under the workflow name the
+  # "Main" ruleset requires, instead of the bare job id ("validation").
   validation:
+    name: Pre-Commit Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
