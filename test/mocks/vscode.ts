@@ -115,6 +115,18 @@ export class Location {
   }
 }
 
+/** Mock of vscode.FoldingRange: a start/end line pair (kind unused so far). */
+export class FoldingRange {
+  start: number;
+  end: number;
+  kind?: number;
+  constructor(start: number, end: number, kind?: number) {
+    this.start = start;
+    this.end = end;
+    this.kind = kind;
+  }
+}
+
 export class Diagnostic {
   range: Range;
   message: string;
@@ -363,6 +375,7 @@ export function createVscodeStub(
     Diagnostic,
     Hover,
     MarkdownString,
+    FoldingRange,
     CompletionItem,
     DocumentSymbol,
     TextEdit,
@@ -388,6 +401,7 @@ export function createVscodeStub(
       registerDocumentSymbolProvider: () => ({ dispose() {} }),
       registerDefinitionProvider: () => ({ dispose() {} }),
       registerReferenceProvider: () => ({ dispose() {} }),
+      registerFoldingRangeProvider: () => ({ dispose() {} }),
       // Both spellings: the code registers via the plural name (the one
       // @types/vscode 1.102 declares), the singular is the modern runtime name.
       registerCodeActionProvider: () => ({ dispose() {} }),

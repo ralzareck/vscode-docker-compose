@@ -71,6 +71,10 @@ Compose files share service configuration through YAML anchors, which Compose it
 - **Go to Definition** on a `*alias` (including `<<: *alias`) jumps to its `&anchor` definition.
 - **Find All References** on an anchor lists every alias use in the file.
 
+### Code folding
+
+Every block mapping or sequence that spans multiple lines (`services:`, each service, `environment:`, port lists, ...) is a collapsible region, starting at its key's line. Works in both language modes; regions follow the YAML structure, not just indentation.
+
 ### Schema status bar
 
 Two status bar items appear while a compose file is the active editor (they hide when focus moves to any other file, since the schema only applies to compose documents):
