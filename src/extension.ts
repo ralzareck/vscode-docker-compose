@@ -13,6 +13,8 @@
  * - @src/features/symbol      document symbol provider (Outline, breadcrumbs, Ctrl+Shift+O)
  * - @src/features/definition   definition & references providers for YAML
  *                             anchors/aliases (*alias -> &anchor and back)
+ * - @src/features/rename       rename provider for compose cross-references
+ *                             (services, networks, volumes, configs, secrets)
  */
 import * as vscode from "vscode";
 import { isComposeDocument } from "@src/lib/config";
@@ -28,6 +30,7 @@ import { DiagnosticProvider } from "@src/features/diagnostic/diagnosticProvider"
 import { CodeActionProvider } from "@src/features/codeaction/codeActionProvider";
 import { DefinitionProvider } from "@src/features/definition/definitionProvider";
 import { ReferencesProvider } from "@src/features/definition/referencesProvider";
+import { RenameProvider } from "@src/features/rename/renameProvider";
 import { FoldingRangeProvider } from "@src/features/folding/foldingRangeProvider";
 import { SchemaStatusBar } from "@src/features/statusbar/schemaStatusBar";
 import {
@@ -286,6 +289,10 @@ export function activate(context: vscode.ExtensionContext): void {
       selector,
       new ReferencesProvider(),
     ),
+    // Rename for compose cross-references: F2 on a service/network/volume/
+    // config/secret name (definition or reference) updates every occurrence
+    // in the document. AST-only, like the navigation above.
+    vscode.languages.registerRenameProvider(selector, new RenameProvider()),
   );
 
   // Validate documents that were already open before activation.

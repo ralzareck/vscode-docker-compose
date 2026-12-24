@@ -79,6 +79,7 @@ Compose files share service configuration through YAML anchors, which Compose it
 Compose files wire services together through names, which the schema cannot check (any string is a valid value). This extension understands those references:
 
 - **Go to Definition** on a reference jumps to the top-level key it names: a service in `depends_on`, a network under `networks`, a named-volume mount source, a config or secret name.
+- **Rename** (F2) on a name — at its definition or at any reference — updates every occurrence in the document: the `db:` key plus its `depends_on` entries, a network key plus its uses, a named volume plus its mount sources, a config/secret plus its grants. Quoting is preserved, and short-syntax volume mounts only edit the volume-name prefix. Like the checks below, the edits are scoped to the current document (files using `include:` rename their local occurrences only), the implicit `default` network is not renameable, and names inside Jinja template spans are left alone.
 - An unknown reference gets a warning — `docker compose` fails the project at load time on an undefined service, network, config or secret, and the warning points at the exact name. Named volumes never warn (compose creates them on first use), the implicit `default` network is always fine, and files with a top-level `include:` are skipped since included files may define the names.
 
 ### Code folding
