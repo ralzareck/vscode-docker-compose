@@ -9,9 +9,10 @@
 import * as vscode from "vscode";
 import * as YAML from "yaml";
 
-import { isJinjaComposeDocument, isTooLarge } from "@src/lib/config";
+import { isTooLarge } from "@src/lib/config";
 import { PARSE_DOCUMENT_OPTIONS } from "@src/lib/constants";
-import { substituteJinja, TemplateSpan } from "@src/lib/template/jinja";
+import { substituteDocumentTemplates } from "@src/lib/template/prepare";
+import { TemplateSpan } from "@src/lib/template/jinja";
 
 /** A cached YAML AST together with the document version it was parsed from. */
 interface CachedDoc {
@@ -72,14 +73,13 @@ export class YamlDocCache {
       this.entries.delete(key);
       return null;
     }
-    // Only the dedicated Jinja compose language goes through the
-    // substitution: inline tokens are replaced by same-length placeholders,
-    // so the parsed document keeps the original coordinates and every
-    // consumer of the cache (hover, completion, symbols, validation) works
-    // unchanged. Plain compose files are parsed as-is.
-    const { text, spans } = isJinjaComposeDocument(document)
-      ? substituteJinja(raw)
-      : { text: raw, spans: [] };
+    // Every compose document goes through the length-preserving template
+    // substitution: compose `${VAR}` interpolation in plain files (docker
+    // compose interpolates them before applying the schema), Jinja tokens
+    // additionally in the dedicated jinja-docker-compose mode. The parsed
+    // document keeps the original coordinates and every consumer of the
+    // cache (hover, completion, symbols, validation) works unchanged.
+    const { text, spans } = substituteDocumentTemplates(document, raw);
     let yamlDoc: YAML.Document.Parsed | null;
     try {
       // merge: true keeps the AST consistent with validation (see

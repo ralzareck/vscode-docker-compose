@@ -44,6 +44,7 @@ Allows to identify errors that are written in Docker Compose files:
 - YAML syntax errors are reported first and stop schema validation until fixed.
 - Multi-document YAML files (a second `---` after content) are rejected the way `docker compose` does: a single error marks the second document instead of silently validating only the first one.
 - YAML merge keys (`<<: *anchor`) are resolved before validation, so shared `x-` extension blocks are validated as if merged — like Docker Compose does.
+- Compose **variable interpolation** is tolerated the way `docker compose` applies it: `${VAR}` spans (including `${VAR:-default}` / `${VAR:?err}` forms) are substituted with same-length placeholders before validation, so templated values produce no false type/enum errors. The `$$` escape is respected (left as literal text, like `docker compose`), and bare `$VAR` is left alone. Errors pointing outside interpolations are still reported.
 - The obsolete top-level `version:` key gets a warning (Docker Compose ignores it). A **Quick Fix** (light-bulb) removes the whole line.
 - **Works offline**: the schema is bundled with the extension.
 

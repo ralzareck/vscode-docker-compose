@@ -11,7 +11,6 @@ import type { ParsedNode } from "yaml";
 
 import {
   getConfig,
-  isJinjaComposeDocument,
   isTooLarge,
   recognizeComposeDocument,
 } from "@src/lib/config";
@@ -24,11 +23,8 @@ import {
   refTargetExists,
 } from "@src/lib/compose/composeRefs";
 import { keyRangeAt, nodeRange, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
-import {
-  overlapsTemplateSpan,
-  substituteJinja,
-  TemplateSpan,
-} from "@src/lib/template/jinja";
+import { overlapsTemplateSpan, TemplateSpan } from "@src/lib/template/jinja";
+import { substituteDocumentTemplates } from "@src/lib/template/prepare";
 import { secondDocumentOffset } from "@src/lib/yaml/multiDocument";
 
 import {
@@ -169,15 +165,13 @@ export class DiagnosticProvider {
     if (!currentValidator) {
       return [];
     }
-    // Only the dedicated Jinja compose language is validated through the
-    // substitution: inline tokens are replaced by same-length placeholders,
-    // so the parse succeeds on templated files and every offset below is a
-    // valid original coordinate; errors pointing at templated content are
-    // dropped via the span overlap filter. Plain compose files keep the
-    // strict single-pass validation.
-    const { text, spans } = isJinjaComposeDocument(document)
-      ? substituteJinja(rawText)
-      : { text: rawText, spans: [] };
+    // Every compose document is validated through the length-preserving
+    // template substitution: compose `${VAR}` interpolation in plain files
+    // (docker compose interpolates them before applying the schema), Jinja
+    // tokens additionally in the dedicated jinja-docker-compose mode. Every
+    // offset below is a valid original coordinate; errors pointing at
+    // templated content are dropped via the span overlap filter.
+    const { text, spans } = substituteDocumentTemplates(document, rawText);
     // Docker Compose rejects multi-document streams, but parseDocument()
     // would silently validate only the first one and hide the problem.
     // Report the second document and stop before any parsing/validation:
