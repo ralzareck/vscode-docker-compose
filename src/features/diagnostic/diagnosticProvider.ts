@@ -18,19 +18,17 @@ import {
 import { describeAjvError, filterAjvErrors } from "@src/lib/errors/ajvErrors";
 import { describeError } from "@src/lib/errors/describeError";
 import {
-  overlapsTemplateSpan,
-  substituteJinja,
-  type TemplateSpan,
-} from "@src/lib/template/jinja";
-import {
   collectComposeRefs,
   REF_SECTIONS,
   refMustExist,
   refTargetExists,
 } from "@src/lib/compose/composeRefs";
 import { keyRangeAt, nodeRange, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
-import { overlapsTemplateSpan, substituteJinja } from "@src/lib/template/jinja";
-import { keyRangeAt, rangeFromOffsets } from "@src/lib/yaml/yamlAst";
+import {
+  overlapsTemplateSpan,
+  substituteJinja,
+  TemplateSpan,
+} from "@src/lib/template/jinja";
 import { secondDocumentOffset } from "@src/lib/yaml/multiDocument";
 
 import {
