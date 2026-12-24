@@ -6,6 +6,11 @@ on:
     branches: [main]
   pull_request:
 
+# The workflow only reads the repo and runs checks; keep the least
+# privilege explicitly instead of inheriting the repository default.
+permissions:
+  contents: read
+
 jobs:
   validation:
     runs-on: ubuntu-latest
