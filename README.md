@@ -42,6 +42,7 @@ Allows to identify errors that are written in Docker Compose files:
 - Errors underline the offending key or value: unknown properties name the extra key, enum errors list the allowed values.
 - An unknown property that is one typo away from a schema-known key gets a "did you mean" **Quick Fix** (light-bulb): `enviroment` offers *Rename to 'environment'*, preserving the key's quoting style.
 - YAML syntax errors are reported first and stop schema validation until fixed.
+- Multi-document YAML files (a second `---` after content) are rejected the way `docker compose` does: a single error marks the second document instead of silently validating only the first one.
 - YAML merge keys (`<<: *anchor`) are resolved before validation, so shared `x-` extension blocks are validated as if merged — like Docker Compose does.
 - The obsolete top-level `version:` key gets a warning (Docker Compose ignores it). A **Quick Fix** (light-bulb) removes the whole line.
 - **Works offline**: the schema is bundled with the extension.

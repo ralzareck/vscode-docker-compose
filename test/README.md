@@ -85,6 +85,7 @@ test/
     │   ├── diagnostic.test.ts       # schema-validation diagnostics + exact ranges
     │   ├── diagnosticReferences.test.ts  # unknown depends_on/network/config/secret warnings
     │   ├── diagnosticTemplates.test.ts  # diagnostics on jinja-docker-compose documents (template-aware validation)
+    │   ├── diagnosticMultiDocument.test.ts  # multi-document streams: one error, pipeline stops
     │   ├── hover.test.ts            # cursor-path resolution + rendered Markdown (real schema)
     │   ├── completion.test.ts       # key/value suggestions, inserted text, mid-typing fallback
     │   ├── symbol.test.ts           # outline shape, symbol kinds, selection ranges
@@ -93,7 +94,6 @@ test/
     │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`, rename
     │   │                            #   near-miss unknown properties)
     │   ├── folding.test.ts          # folding ranges for block mappings/sequences
-    │   ├── codeAction.test.ts       # quick fixes (remove obsolete `version:`)
     │   ├── statusBar.test.ts        # editor-scoped status bar items + mode-switch re-validation (close + open)
     │   └── grammar.test.ts          # TextMate tokenization with the real engine
     ├── lib/
@@ -111,7 +111,8 @@ test/
     │       ├── yamlAst.test.ts      # JSON Pointer keys, node lookup, ranges, whole lines
     │       ├── yamlDocs.test.ts     # YamlDocCache: versioning, eviction, invalidation
     │       ├── yamlPath.test.ts     # keyValue() of scalar/alias/complex keys
-    │       └── yamlTags.test.ts     # merge-tag recognition + hover Markdown
+    │       ├── yamlTags.test.ts     # merge-tag recognition + hover Markdown
+    │       └── multiDocument.test.ts  # second-document detection state machine
     └── schema/
         ├── autoUpdate.test.ts       # stale-schema auto-refresh at activation
         ├── schemaUtils.test.ts      # stateless schema-text functions (parse, bundled read)

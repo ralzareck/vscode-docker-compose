@@ -63,7 +63,8 @@ src/
     └── yaml/                      # yamlAst.ts (node/range helpers), yamlDocs.ts (per-document
                                    #   AST cache), yamlPath.ts (key path / node under the
                                    #   cursor), yamlAnchors.ts (anchors & aliases),
-                                   #   yamlTags.ts (merge tag documentation)
+                                   #   yamlTags.ts (merge tag documentation),
+                                   #   multiDocument.ts (second-document detection)
 ```
 
 ## Key classes and flows
@@ -80,13 +81,14 @@ src/
 
 `validateText` runs the pipeline on every relevant document change:
 
-1. **Parse** — only documents in the dedicated `jinja-docker-compose` language mode (`.yaml.j2` files, or any file the user switches to that mode) go through `substituteJinja()`: inline Jinja tokens (`{{ }}`, `{% %}`, `{# #}`) are replaced with same-length placeholders (numeric `0…01`, or blanked lines for stand-alone statements), so a templated file still parses and every offset stays an original coordinate. Plain compose files are parsed as-is: there, `{{ ... }}` stays a syntax error, as `docker compose` would reject it. `YAML.parseDocument(text, PARSE_DOCUMENT_OPTIONS)` then runs on the (possibly substituted) text — `keepSourceTokens: true`, `merge: true` (resolves merge keys the way Compose does) and `logLevel: "silent"` (yaml's own warnings are not consumed — diagnostics come from `doc.errors` and ajv — and a collection mapping key like the `{{ count }}` of a plain-mode templated file would otherwise emit a Node process warning when `toJS()` stringifies it). Parse errors become `Invalid YAML` diagnostics and stop the pipeline, unless they point inside a template span. The `YamlDocCache` substitutes identically, so hover/completion/symbols work on templated files too (`getTemplateSpans()` exposes the spans).
+1. **Multi-document guard** — before any parsing, `secondDocumentOffset()` (`lib/yaml/multiDocument.ts`) scans the text for a second YAML document (a column-0 `---` after content, or content after a `...` terminator — the state machine ignores indented markers, comments and directives, so a `---` inside a block scalar cannot false-trigger). `docker compose` rejects such files, while `parseDocument()` would silently validate only the first document; the guard reports one error on the second document's marker and stops the pipeline.
+2. **Parse** — only documents in the dedicated `jinja-docker-compose` language mode (`.yaml.j2` files, or any file the user switches to that mode) go through `substituteJinja()`: inline Jinja tokens (`{{ }}`, `{% %}`, `{# #}`) are replaced with same-length placeholders (numeric `0…01`, or blanked lines for stand-alone statements), so a templated file still parses and every offset stays an original coordinate. Plain compose files are parsed as-is: there, `{{ ... }}` stays a syntax error, as `docker compose` would reject it. `YAML.parseDocument(text, PARSE_DOCUMENT_OPTIONS)` then runs on the (possibly substituted) text — `keepSourceTokens: true`, `merge: true` (resolves merge keys the way Compose does) and `logLevel: "silent"` (yaml's own warnings are not consumed — diagnostics come from `doc.errors` and ajv — and a collection mapping key like the `{{ count }}` of a plain-mode templated file would otherwise emit a Node process warning when `toJS()` stringifies it). Parse errors become `Invalid YAML` diagnostics and stop the pipeline, unless they point inside a template span. The `YamlDocCache` substitutes identically, so hover/completion/symbols work on templated files too (`getTemplateSpans()` exposes the spans).
    *Note: the validator parses independently of the shared `YamlDocCache` — it mutates the AST in step 3 and must not poison the cache that hover/completion read.*
-2. **Obsolete `version:` warning** (setting-gated).
-3. **`stripComposeTags`** — Compose's custom tags, unknown to the YAML core schema, are neutralized in place: `!override` keeps the plain value, `!reset` removes the entry.
-4. **`toJS({ maxAliasCount: MAX_ALIAS_COUNT })`** — the alias budget is raised because real compose files share service blocks through anchors and the default of 100 is too low.
-5. **ajv validation** — errors are filtered (`filterAjvErrors`: drops the `oneOf` parent noise and the false `unevaluatedProperties` cascade for siblings of a genuinely broken property) and described (`describeAjvError`: names the offending property for `additionalProperties`, lists enum values).
-6. **Ranges** — the JSON Pointer `instancePath` is walked to the exact node (`lib/yaml/yamlAst.ts`), so the squiggle underlines the key (not the value) where appropriate. Diagnostics whose range overlaps a template span are dropped: typed fields the numeric placeholder cannot satisfy (booleans, enums, pattern-bound strings) would otherwise be false positives on templated files.
+3. **Obsolete `version:` warning** (setting-gated).
+4. **`stripComposeTags`** — Compose's custom tags, unknown to the YAML core schema, are neutralized in place: `!override` keeps the plain value, `!reset` removes the entry.
+5. **`toJS({ maxAliasCount: MAX_ALIAS_COUNT })`** — the alias budget is raised because real compose files share service blocks through anchors and the default of 100 is too low.
+6. **ajv validation** — errors are filtered (`filterAjvErrors`: drops the `oneOf` parent noise and the false `unevaluatedProperties` cascade for siblings of a genuinely broken property) and described (`describeAjvError`: names the offending property for `additionalProperties`, lists enum values).
+7. **Ranges** — the JSON Pointer `instancePath` is walked to the exact node (`lib/yaml/yamlAst.ts`), so the squiggle underlines the key (not the value) where appropriate. Diagnostics whose range overlaps a template span are dropped: typed fields the numeric placeholder cannot satisfy (booleans, enums, pattern-bound strings) would otherwise be false positives on templated files.
 
 ### Hover and completion (`features/hover/`, `features/completion/` + `lib/`)
 
