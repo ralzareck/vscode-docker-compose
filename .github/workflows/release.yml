@@ -4,10 +4,17 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  # Manual dry-run: same pipeline (lint, test, package) but the vsix lands
-  # in a workflow artifact instead of a GitHub release, and the Marketplace
-  # job is skipped.
+  # Manual run: same pipeline (lint, test, package). By default it is a
+  # dry-run - the vsix lands in a workflow artifact instead of a GitHub
+  # release and the registries are skipped. Ticking the "publish" input
+  # re-runs the registry publishing without moving a tag (e.g. to publish
+  # with a freshly configured Trusted Publishing policy).
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to the VS Code Marketplace and Open VSX"
+        type: boolean
+        default: false
 
 jobs:
   release:
@@ -47,7 +54,7 @@ jobs:
           fi
 
       - name: Package vsix
-        run: npx --yes @vscode/vsce@3 package --no-dependencies -o "docker-compose-syntax-${VERSION}.vsix"
+        run: npx --yes @vscode/vsce@4 package --no-dependencies -o "docker-compose-syntax-${VERSION}.vsix"
 
       - name: Create or Update & Publish GitHub release
         if: github.event_name == 'push'
@@ -71,11 +78,15 @@ jobs:
   marketplace:
     runs-on: ubuntu-latest
     needs: release
-    # Only real tag pushes publish to the registries (VS Code Marketplace and
-    # Open VSX); a manual dry-run stops at the packaged vsix artifact.
-    if: github.event_name == 'push'
+    # Real tag pushes always publish to the registries (VS Code Marketplace
+    # and Open VSX); a manual run publishes only when the "publish" input is
+    # set, otherwise it stays a dry-run.
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
     permissions:
       contents: read
+      # OIDC trusted publishing: the job exchanges its GitHub Actions ID token
+      # for a short-lived registry credential, so no PAT secret is stored.
+      id-token: write
     steps:
       - uses: actions/checkout@v7
 
@@ -87,42 +98,30 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check for Marketplace PAT
-        id: pat
-        run: |
-          if [ -z "${VSCE_PAT}" ]; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "VSCE_PAT secret is not set - skipping Marketplace publishing"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-
       - name: Publish to VS Code Marketplace
-        if: steps.pat.outputs.publish == 'true'
-        run: npx --yes @vscode/vsce@3 publish --no-dependencies
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+        # OIDC trusted publishing (vsce >= 4): the job's GitHub Actions ID
+        # token is exchanged for a short-lived Marketplace credential. Requires
+        # a Trusted Publishing policy for this repository and workflow on the
+        # Marketplace publisher management page; no VSCE_PAT secret involved.
+        run: npx --yes @vscode/vsce@4 publish --oidc --no-dependencies
 
-      - name: Check for Open VSX PAT
-        id: ovsx-pat
-        run: |
-          if [ -z "${OPEN_VSX_PAT}" ]; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "OPEN_VSX_PAT secret is not set - skipping Open VSX publishing"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          OPEN_VSX_PAT: ${{ secrets.OPEN_VSX_PAT }}
+      - name: Package vsix for Open VSX
+        run: npx --yes @vscode/vsce@4 package --no-dependencies
 
       - name: Publish to Open VSX
-        if: steps.ovsx-pat.outputs.publish == 'true'
-        # Same shape as the Marketplace job: package explicitly with the
-        # pinned vsce, then hand the vsix to ovsx (no implicit packaging).
+        # Open VSX trusted publishing (ovsx >= 1.4) requires the extension to
+        # already have an active version, so the very first publish must use a
+        # personal access token. While OPEN_VSX_PAT is set it takes precedence
+        # (ovsx honours it over OIDC); once the extension exists, remove the
+        # secret and register a trusted publisher - this step then publishes
+        # via OIDC.
         run: |
-          npx --yes @vscode/vsce@3 package --no-dependencies
-          npx --yes ovsx@1.5.0 publish docker-compose-syntax-*.vsix --pat "$OPEN_VSX_PAT"
+          if [ -n "${OPEN_VSX_PAT}" ]; then
+            echo "OPEN_VSX_PAT set - publishing with an access token"
+            npx --yes ovsx@1.5.0 publish docker-compose-syntax-*.vsix --pat "${OPEN_VSX_PAT}"
+          else
+            echo "OPEN_VSX_PAT unset - publishing with OIDC trusted publishing"
+            npx --yes ovsx@1.5.0 publish docker-compose-syntax-*.vsix --trusted-publishing
+          fi
         env:
           OPEN_VSX_PAT: ${{ secrets.OPEN_VSX_PAT }}
