@@ -13,7 +13,15 @@
   "publisher": "ralzareck",
   "license": "MIT",
   "categories": [
-    "Other"
+    "Programming Languages",
+    "Linters"
+  ],
+  "badges": [
+    {
+      "url": "https://img.shields.io/github/actions/workflow/status/ralzareck/vscode-docker-compose/pre-commit-test.yml?branch=main&style=flat-square&logo=github",
+      "href": "https://github.com/ralzareck/vscode-docker-compose/actions?query=workflow:%22Pre-Commit+Tests%22",
+      "description": "CI status"
+    }
   ],
   "repository": {
     "type": "git",
