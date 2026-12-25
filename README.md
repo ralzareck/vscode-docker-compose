@@ -2,7 +2,7 @@
 [![License](https://img.shields.io/github/license/ralzareck/vscode-docker-compose?style=flat-square)](https://github.com/ralzareck/vscode-docker-compose/blob/main/LICENSE)
 [![Tag](https://img.shields.io/github/v/tag/ralzareck/vscode-docker-compose?style=flat-square)](https://github.com/ralzareck/vscode-docker-compose/releases/latest)
 [![Visual Studio Marketplace](https://img.shields.io/badge/Visual%20Studio%20Marketplace-Available-green?style=flat-square&logo=vscodium)](https://marketplace.visualstudio.com/publishers/ralzareck)
-[![Open VSX Registry](https://img.shields.io/badge/Open%20VSX%20Registry-Unavailable-red?style=flat-square)](https://open-vsx.org/namespace/ralzareck)
+[![Open VSX Registry](https://img.shields.io/badge/Open%20VSX%20Registry-Available-green?style=flat-square&logo=openvsx)](https://open-vsx.org/namespace/ralzareck)
 
 # Docker Compose Syntax
 
