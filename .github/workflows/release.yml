@@ -121,7 +121,7 @@ jobs:
             npx --yes ovsx@1.5.0 publish docker-compose-syntax-*.vsix --pat "${OPEN_VSX_PAT}"
           else
             echo "OPEN_VSX_PAT unset - publishing with OIDC trusted publishing"
-            npx --yes ovsx@1.5.0 publish docker-compose-syntax-*.vsix --trusted-publishing
+            npx --yes ovsx@1.5.0 publish docker-compose-syntax-*.vsix --trusted-publishing --no-dependencies --skip-duplicate
           fi
         env:
           OPEN_VSX_PAT: ${{ secrets.OPEN_VSX_PAT }}
