@@ -1,82 +1,84 @@
-name-template: 'v$RESOLVED_VERSION'
-tag-template: 'v$RESOLVED_VERSION'
+name-template: "v$RESOLVED_VERSION"
+tag-template: "v$RESOLVED_VERSION"
 
-change-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)'
-category-template: '### $TITLE'
-commit-template: '- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)'
+change-template: "- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)"
+category-template: "### $TITLE"
+commit-template: "- $CHANGE_TITLE @$CHANGE_AUTHOR (#$CHANGE_REFERENCE)"
 change-title-escapes: '\<*_&' # You can add # and @ to disable mentions, and add ` to disable code blocks.
 
 include-commits: false
 change-authors-exclude-bots: true
 
-categories: 
+categories:
   # Drop dependency updates (e.g. Dependabot PRs, which always carry the
   # `dependencies` label) before categorisation and version resolution,
   # so they neither appear in the release notes nor bump the version.
-  - type: 'pre-exclude'
+  - type: "pre-exclude"
     when:
-      label: 'dependencies'
+      labels:
+        - "dependencies"
+        - "publish"
 
-  - title: '🚀 Features'
+  - title: "🚀 Features"
     when:
       - labels:
-          - 'feature'
-          - 'enhancement'
+          - "feature"
+          - "enhancement"
       - conventional:
-          types: 
-            - 'feat'
-  - title: '⚙️ Changes'
+          types:
+            - "feat"
+  - title: "⚙️ Changes"
     when:
       - labels:
-          - 'refactor'
-          - 'revert'
+          - "refactor"
+          - "revert"
       - conventional:
-          types: 
-            - 'refactor'
-            - 'revert'
-  - title: '🐛 Bug Fixes'
+          types:
+            - "refactor"
+            - "revert"
+  - title: "🐛 Bug Fixes"
     when:
       - labels:
-          - 'fix'
-          - 'bugfix'
-          - 'bug'
+          - "fix"
+          - "bugfix"
+          - "bug"
       - conventional:
-          types: 
-            - 'fix'
-            - 'bugfix'
-            - 'bug'
-  - title: '📖 Documentation'
+          types:
+            - "fix"
+            - "bugfix"
+            - "bug"
+  - title: "📖 Documentation"
     when:
-      - label: 'docs'
+      - label: "docs"
       - conventional:
-          type: 'docs'
-  - title: '🛠️ Maintenance'
+          type: "docs"
+  - title: "🛠️ Maintenance"
     when:
       - labels:
-        - 'chore'
-        - 'misc'
-        - 'style'
+          - "chore"
+          - "misc"
+          - "style"
       - conventional:
-          types: 
-            - 'chore'
-            - 'misc'
-            - 'style'
-  - title: '🧰 CI'
+          types:
+            - "chore"
+            - "misc"
+            - "style"
+  - title: "🧰 CI"
     when:
-      - label: 'ci'
+      - label: "ci"
       - conventional:
-          type: 'ci'
+          type: "ci"
 
-  - type: 'version-resolver'
-    semver-increment: 'major'
+  - type: "version-resolver"
+    semver-increment: "major"
     when:
-      label: 'major'
-  - type: 'version-resolver'
-    semver-increment: 'minor'
+      label: "major"
+  - type: "version-resolver"
+    semver-increment: "minor"
     when:
-      label: 'minor'
-  - type: 'version-resolver'
-    semver-increment: 'patch'
+      label: "minor"
+  - type: "version-resolver"
+    semver-increment: "patch"
 
 template: |
   ## What's Changed
